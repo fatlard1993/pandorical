@@ -41,7 +41,7 @@ public final class QuickActions {
 	public static void open(ServerPlayer player) {
 		int waiting = PandoricalApi.notices().waiting(player);
 		SimpleForm form = SimpleForm.titled("Quick actions")
-			.button("brief", "Welcome")
+			.button("brief", "About this server")
 			.button("changes", "What's new")
 			.button("mods", "Mods")
 			.button("settings", "Settings")

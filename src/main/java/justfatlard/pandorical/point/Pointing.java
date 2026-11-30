@@ -72,6 +72,8 @@ public final class Pointing {
 			.describe("A key, or /point, outlines what a player looks at in their colour for a few seconds");
 		PandoricalApi.keybinds().register(KEYBIND, KeybindApi.letter('Z'), "Point at something", Pointing::point);
 		PandoricalApi.keybinds().bindByDefault(KEYBIND);
+		// A spectral arrow outlines what it hits, which is what pointing does.
+		PandoricalApi.actionMenus().promoteKeybind(KEYBIND, "minecraft:spectral_arrow");
 		PandoricalApi.commandHelp().describe("/point", "Outline what you are looking at, in your colour, for everyone nearby.");
 	}
 
