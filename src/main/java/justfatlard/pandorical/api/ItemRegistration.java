@@ -1,5 +1,7 @@
 package justfatlard.pandorical.api;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.world.item.ToolMaterial;
 
 public class ItemRegistration {
@@ -36,17 +38,31 @@ public class ItemRegistration {
      */
     public ItemRegistration tool(String kind, ToolMaterial material,
             float attackDamage, float attackSpeed) {
-        this.toolSpec = String.join("|",
+        this.toolSpec = spec(kind, material, attackDamage, attackSpeed);
+        return this;
+    }
+
+    /**
+     * Declare the item a spear, with the same {@link Spear} its server item was built with.
+     * Without it the client's stand-in has no reach, no stab and no charge, and jabs like a fist.
+     * A client older than 15.41.0 leaves it plain.
+     */
+    public ItemRegistration spear(ToolMaterial material, Spear spear) {
+        this.toolSpec = spec("spear", material, spear.numbers());
+        return this;
+    }
+
+    private static String spec(String kind, ToolMaterial material, float... numbers) {
+        var fields = new ArrayList<>(List.of(
             kind,
             material.incorrectBlocksForDrops().location().toString(),
             String.valueOf(material.durability()),
             String.valueOf(material.speed()),
             String.valueOf(material.attackDamageBonus()),
             String.valueOf(material.enchantmentValue()),
-            material.repairItems().location().toString(),
-            String.valueOf(attackDamage),
-            String.valueOf(attackSpeed));
-        return this;
+            material.repairItems().location().toString()));
+        for (float n : numbers) fields.add(String.valueOf(n));
+        return String.join("|", fields);
     }
 
     public String getToolSpec() { return toolSpec; }
