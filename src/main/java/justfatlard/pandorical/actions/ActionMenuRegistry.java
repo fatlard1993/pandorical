@@ -38,6 +38,7 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 	private final List<Button> topButtons = new CopyOnWriteArrayList<>();
 	private final Map<String, String> promotedKeybinds = new LinkedHashMap<>();
 	private final Map<String, ActionMenusS2C.Menu> declaredMenus = new LinkedHashMap<>();
+	private final java.util.Set<String> topMenus = new java.util.LinkedHashSet<>();
 
 	private ActionMenuRegistry() {}
 
@@ -85,6 +86,13 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 		declaredMenus.put(id, new ActionMenusS2C.Menu(id, text(name), "", wire));
 		Pandorical.LOGGER.info("Action menu suggested: '{}' (\"{}\", {} buttons)",
 			id, name, wire.size());
+	}
+
+	@Override
+	public void suggestTopMenu(String id, String name, List<Button> buttons) {
+		int before = declaredMenus.size();
+		suggestMenu(id, name, buttons);
+		if (declaredMenus.size() > before) topMenus.add(id);
 	}
 
 	@Override
@@ -185,6 +193,9 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 	public void offerTo(ServerPlayer player) {
 		if (!ServerPlayNetworking.canSend(player, ActionMenusS2C.TYPE)) return;
 
+		// The order the first page shows them in: a mod's leading menu, then every other mod's by
+		// name, then the server's and the game's, which a player reaches for least. Load order
+		// would put them wherever the mod loader happened to, different on every server.
 		List<ActionMenusS2C.Menu> menus = new ArrayList<>();
 		if (!topButtons.isEmpty()) {
 			List<ActionMenusS2C.Button> top = new ArrayList<>();
@@ -193,10 +204,16 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 			}
 			menus.add(new ActionMenusS2C.Menu(ActionMenusS2C.TOP_MENU_ID, "Menus", "", top));
 		}
-		menus.add(gameMenu());
+		List<ActionMenusS2C.Menu> rest = new ArrayList<>();
+		for (ActionMenusS2C.Menu menu : declaredMenus.values()) {
+			if (topMenus.contains(menu.id())) menus.add(menu);
+			else rest.add(menu);
+		}
+		rest.sort(java.util.Comparator.comparing(menu -> menu.name().toLowerCase(java.util.Locale.ROOT)));
+		menus.addAll(rest);
 		ActionMenusS2C.Menu server = serverMenu();
 		if (!server.buttons().isEmpty()) menus.add(server);
-		menus.addAll(declaredMenus.values());
+		menus.add(gameMenu());
 
 		if (menus.isEmpty()) return;
 		if (menus.size() > MAX_MENUS) menus = menus.subList(0, MAX_MENUS);

@@ -14,9 +14,9 @@ import java.util.List;
  * the life of the connection, so a player can put one into a menu of their own long after the
  * first join - which makes a promoted button worth declaring even for a mod that wants no menu.
  *
- * <p>Offered once each and then never again. The client records the id of every menu it has been
- * given, so a menu the player deletes stays deleted and one they rearrange stays rearranged. A
- * server cannot rewrite a player's menus from here; it can only suggest one they have never seen.
+ * <p>Rebuilt from scratch on every join and gone when the player leaves. A suggested menu is the
+ * server's: the player can give it a key but cannot edit it, and the menus they build themselves
+ * are never touched from here.
  *
  * <p>Call during server-side mod initialisation, before any player connects: suggestions are
  * assembled and pushed at the handshake, like keybind declarations.
@@ -85,6 +85,18 @@ public interface ActionMenuApi {
      * @param buttons in the order they should sit in the grid, at most 64
      */
     void suggestMenu(String id, String name, List<Button> buttons);
+
+    /**
+     * A menu of this mod's own that leads the first page, ahead of every other menu.
+     *
+     * <p>For the mod a player opens the menus to reach, whose way in is more than one button. The
+     * rest of the first page is in order of name, so this is the only way to sit at its head; a
+     * mod has one at most, and most mods none.
+     *
+     * <p>An older Pandorical has no such method; a mod that runs on one catches the
+     * {@link NoSuchMethodError} and calls {@link #suggestMenu} instead.
+     */
+    void suggestTopMenu(String id, String name, List<Button> buttons);
 
     /**
      * Put one of this mod's keybinds on the server's menu.

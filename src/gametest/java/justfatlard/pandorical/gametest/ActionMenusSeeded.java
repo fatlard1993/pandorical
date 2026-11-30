@@ -47,6 +47,18 @@ public final class ActionMenusSeeded implements FabricClientGameTest {
 					.noneMatch(menu -> menu.id.equals(justfatlard.pandorical.protocol.ActionMenusS2C.TOP_MENU_ID))),
 				"the first-page buttons arrived as a menu of their own");
 
+			// The menus on the first page: the top menu first, though its name sorts last; the rest
+			// by name; then Server and Game, last.
+			List<String> opened = context.computeOnClient(client -> ActionMenus.menuById("pandorical:menus").buttons.stream()
+				.filter(entry -> ActionMenus.MENU.equals(entry.type)).map(entry -> entry.menu).toList());
+			check(opened.size() >= 4 && opened.getFirst().equals(ActionMenuProbe.TOP_MENU_ID),
+				"the top menu does not lead the first page: " + opened);
+			check(opened.subList(opened.size() - 2, opened.size()).equals(List.of("pandorical:server", "pandorical:game")),
+				"Server and Game are not last on the first page: " + opened);
+			List<String> middle = context.computeOnClient(client -> opened.subList(1, opened.size() - 2).stream()
+				.map(id -> ActionMenus.menuById(id).name.toLowerCase(java.util.Locale.ROOT)).toList());
+			check(middle.equals(middle.stream().sorted().toList()), "the mods' menus are not in order of name: " + middle);
+
 			// The server's menu opens with Pandorical's own: the brief, what's new and the mods screen.
 			List<String> serverMenu = context.computeOnClient(client -> ActionMenus.menuById("pandorical:server").buttons.stream()
 				.limit(3).map(entry -> entry.command).toList());

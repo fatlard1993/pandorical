@@ -994,6 +994,9 @@ PandoricalApi.actionMenus().suggestButton(
 // Or, for the one thing your mod is the way into, a button on the first page J opens.
 PandoricalApi.actionMenus().suggestTopButton(
     ActionMenuApi.Button.runs("minecraft:book", "Learning Blocks", "learn"));
+
+// Or, when that way in is a whole menu, the menu itself at the head of the first page.
+PandoricalApi.actionMenus().suggestTopMenu("mymod:lessons", "Lessons", List.of(...));
 ```
 
 An icon is an item id, or `sprite:` and a GUI sprite's id for a picture of your own:
@@ -1006,10 +1009,13 @@ once for each (`"chest-lock share {players}"`). Nobody types a name.
 
 A first-page button sits on **Menus** itself, ahead of the menus, rather than a page down in
 **Server**. Every one crowds the menus, so keep it to the one thing a player opens the menus for.
+A top menu is the same idea for a mod whose way in is a handful of buttons: it leads the menus on
+the first page. The rest of the first page is in order of name, then **Server**, then **Game**.
 
 A suggested menu is the server's: the player can give it a key but cannot edit it, and it is gone
-the moment they leave. A suggested button is an offer - it shows up in the editor's **Add what
-this server offers...** list and only becomes real if the player picks it.
+the moment they leave. A suggested button goes on **Server**, after Pandorical's own pages and any
+promoted keys. Every suggested button, in a menu or not, is also in the editor's **Add what this
+server offers...** list, for a player putting together a menu of their own.
 
 Do not suggest a key. The field exists, but a key the game already uses is refused on the client,
 and the player reaching the menu through the one key that opens all of them is the design. Anything
