@@ -63,7 +63,7 @@ public final class ActionMenusSeeded implements FabricClientGameTest {
 			List<String> serverMenu = context.computeOnClient(client -> ActionMenus.menuById("pandorical:server").buttons.stream()
 				.limit(3).map(entry -> entry.command).toList());
 			check(serverMenu.equals(List.of("pandorical brief", "pandorical changes", "pandorical mods")),
-				"the server menu does not open with Welcome, What's new and Mods: " + serverMenu);
+				"the server menu does not open with About this server, What's new and Mods: " + serverMenu);
 
 			check(context.computeOnClient(client -> ActionMenus.menuById("pandorical:menus").buttons.stream()
 					.anyMatch(entry -> "pandorical:server".equals(entry.menu) && entry.icon.equals("minecraft:beacon"))),

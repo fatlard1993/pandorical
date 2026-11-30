@@ -131,7 +131,7 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 	}
 
 	/**
-	 * The server's own menu: Pandorical's own three, a button for every claimed keybind, then every
+	 * The server's own menu: Pandorical's own pages, a button for every claimed keybind, then every
 	 * declared command.
 	 *
 	 * <p>Only keybinds a mod actually put forward, never every one it claimed. A menu that mirrored
@@ -146,9 +146,11 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 
 		// Pandorical's own way back to what it showed once - the brief, what changed, the mods
 		// screen - first, before anything a mod put here.
-		buttons.add(new ActionMenusS2C.Button("minecraft:oak_sign", "Welcome", "pandorical brief", ""));
+		buttons.add(new ActionMenusS2C.Button("minecraft:oak_sign", "About this server", "pandorical brief", ""));
 		buttons.add(new ActionMenusS2C.Button("minecraft:writable_book", "What's new", "pandorical changes", ""));
 		buttons.add(new ActionMenusS2C.Button("minecraft:bookshelf", "Mods", "pandorical mods", ""));
+		buttons.add(new ActionMenusS2C.Button("minecraft:comparator", "Settings", "pandorical settings", ""));
+		buttons.add(new ActionMenusS2C.Button("minecraft:bell", "Notices", "pandorical notices", ""));
 
 		for (KeybindPool.Claim claim : KeybindPool.INSTANCE.claims()) {
 			String icon = promotedKeybinds.get(claim.id());
@@ -178,7 +180,8 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 	 */
 	private static ActionMenusS2C.Menu gameMenu() {
 		List<ActionMenusS2C.Button> buttons = new ArrayList<>();
-		buttons.add(key("minecraft:player_head", "Players", "key.socialInteractions"));
+		// Not a head: a head on a button means "pick somebody", and this picks nobody.
+		buttons.add(key("minecraft:name_tag", "Players", "key.socialInteractions"));
 		buttons.add(key("minecraft:knowledge_book", "Advancements", "key.advancements"));
 		buttons.add(key("minecraft:spyglass", "Perspective", "key.togglePerspective"));
 		buttons.add(key("minecraft:painting", "Screenshot", "key.screenshot"));

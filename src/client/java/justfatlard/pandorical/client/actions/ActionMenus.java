@@ -412,7 +412,7 @@ public final class ActionMenus {
 			Entry open = new Entry();
 			// The first thing on a menu stands for it: Emotes wears a heart, Arena a sword. The two
 			// built from the server's side start with a button that says nothing about the menu -
-			// Pandorical's welcome sign, the players' head - so they wear their own.
+			// Pandorical's sign, the players' name tag - so they wear their own.
 			String own = BUILT_IN_ICONS.get(target.id);
 			open.icon = own != null ? own
 				: target.buttons.isEmpty() ? "minecraft:book" : target.buttons.getFirst().icon;

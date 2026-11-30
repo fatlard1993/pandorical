@@ -1003,6 +1003,11 @@ An icon is an item id, or `sprite:` and a GUI sprite's id for a picture of your 
 `sprite:mymod:emote/love` draws `assets/mymod/textures/gui/sprites/emote/love.png`, which goes to the
 client with your mod's assets. Particle Emote's buttons wear the particles they throw this way.
 
+The grid draws icons alone; the label only shows when the pointer rests on a button, so the icon is
+what a player reads. Two buttons in reach of each other wearing the same thing for different jobs
+read as one. The suite's menus keep a few icons to one meaning each: a player head is "pick
+somebody", a skeleton skull is "take somebody off", a chain and a tripwire hook are lock and unlock.
+
 A command for somebody takes a placeholder, and the button asks who by face before running it:
 `{player}` picks one (`"tpme ask {player}"`), and `{players}` ticks several and runs the command
 once for each (`"chest-lock share {players}"`). Nobody types a name.
