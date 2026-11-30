@@ -16,6 +16,8 @@ public final class ActionMenuProbe implements ModInitializer {
 
 	/** What a mod promoting a button looks like, for the test that checks one arrives. */
 	static final String MENU_ID = "pandorical-gametest:probe";
+	/** Named to sort last, so leading the first page can only be the top menu's doing. */
+	static final String TOP_MENU_ID = "pandorical-gametest:probe_top";
 
 	@Override
 	public void onInitialize() {
@@ -25,6 +27,8 @@ public final class ActionMenuProbe implements ModInitializer {
 		PandoricalApi.actionMenus().suggestMenu(MENU_ID, "Probe menu", List.of(
 			ActionMenuApi.Button.runs("minecraft:paper", "Probe", "actionmenuprobe"),
 			ActionMenuApi.Button.runs("sprite:minecraft:icon/checkmark", "Probe sprite", "actionmenuprobe")));
+		PandoricalApi.actionMenus().suggestTopMenu(TOP_MENU_ID, "Zz probe top", List.of(
+			ActionMenuApi.Button.runs("minecraft:emerald", "Probe top", "actionmenuprobe top")));
 		PandoricalApi.actionMenus().suggestButton(
 			ActionMenuApi.Button.runs("minecraft:stone", "Probe again", "actionmenuprobe"));
 		PandoricalApi.actionMenus().suggestTopButton(
