@@ -1122,15 +1122,16 @@ public class ContentManager {
                 Float.parseFloat(p[4]),
                 Integer.parseInt(p[5]),
                 TagKey.create(Registries.ITEM, Identifier.parse(p[6])));
-            float damage = Float.parseFloat(p[7]);
-            float speed = Float.parseFloat(p[8]);
+            float[] n = new float[p.length - 7];
+            for (int i = 0; i < n.length; i++) n[i] = Float.parseFloat(p[7 + i]);
 
             switch (p[0]) {
-                case "axe"     -> props.axe(material, damage, speed);
-                case "pickaxe" -> props.pickaxe(material, damage, speed);
-                case "shovel"  -> props.shovel(material, damage, speed);
-                case "hoe"     -> props.hoe(material, damage, speed);
-                case "sword"   -> props.sword(material, damage, speed);
+                case "axe"     -> props.axe(material, n[0], n[1]);
+                case "pickaxe" -> props.pickaxe(material, n[0], n[1]);
+                case "shovel"  -> props.shovel(material, n[0], n[1]);
+                case "hoe"     -> props.hoe(material, n[0], n[1]);
+                case "sword"   -> props.sword(material, n[0], n[1]);
+                case "spear"   -> props.spear(material, n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8]);
                 default -> justfatlard.pandorical.client.ClientNotices.report(
                     justfatlard.pandorical.api.NotUnderstood.TOOL_KIND, p[0]);
             }
