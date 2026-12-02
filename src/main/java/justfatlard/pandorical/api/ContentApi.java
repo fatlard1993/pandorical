@@ -38,8 +38,11 @@ public interface ContentApi {
     void registerServerOnlyNamespace(String namespace);
 
     /**
-     * Every rail holds players up: two pixels of deck on a flat one, steps on a slope. Players
-     * only; carts and mobs are unaffected. Synced to clients with the rest of the content.
+     * Rails are track a bridge is built of. Every rail holds players up: two pixels of deck on a
+     * flat one, steps on a slope; players only, carts and mobs are unaffected. And a rail needs
+     * nothing under it, so the client predicts a rail laid out over a drop as landing, the way
+     * the server, which must let rails stand alone itself, will lay it. Synced to clients with
+     * the rest of the content.
      */
     void solidRails();
 

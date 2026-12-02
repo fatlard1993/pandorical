@@ -16,9 +16,10 @@ import java.util.Map;
 import java.util.function.IntFunction;
 
 /**
- * A floor on rails for players only, when a server asks for one; carts, mobs and items pass
- * through as in vanilla. The flag travels with the content sync so the client predicts the floor
- * the server enforces.
+ * Rails a bridge is built of, when a server asks for them: a floor for players only, carts, mobs
+ * and items passing through as in vanilla, and standing on nothing. The flag travels with the
+ * content sync so the client predicts the floor the server enforces, and a rail laid over a drop
+ * landing as the server lays it.
  */
 public final class RailCollision {
 	private RailCollision() {}
