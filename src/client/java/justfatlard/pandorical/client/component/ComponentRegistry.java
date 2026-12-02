@@ -42,5 +42,6 @@ public final class ComponentRegistry {
         register(ComponentType.DIAL, DialComponent::new);
         register(ComponentType.PIXEL_CANVAS, PixelCanvasComponent::new);
         register(ComponentType.PLAYER_FACE, PlayerFaceComponent::new);
+        register(ComponentType.KEYS, KeysComponent::new);
     }
 }
