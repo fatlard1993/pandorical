@@ -4,6 +4,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.42.0": [
+      "A mod's screen can be played with the keyboard, such as walking about a dream with WASD or the arrow keys and acting with space or E.",
+      "A mod's server settings hold even with nobody online, such as how rare a dream's hidden miniatures are while new land generates."
+    ],
     "15.41.1": [
       "Solid rails stand on nothing on the client too, so a rail laid out over a drop is predicted to land.",
       "A minecart rider's view is carried round the track's turns and eased onto walls and ceilings, never jumping at the top of a loop."
