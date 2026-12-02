@@ -250,7 +250,7 @@ Screens and HUD overlays are composed from these component types:
 
 `panel` · `scroll_panel` · `text` · `button` · `text_input` · `sprite` · `item_slot` ·
 `item_icon` · `inventory_grid` · `map` · `radar` · `particle_burst` · `dial` · `pixel_canvas` ·
-`player_face`
+`player_face` · `keys`
 
 `ScreenBuilder` and `HudBuilder` carry shorthand for the ones used most. The rest,
 `text_input` and `item_slot` among them, are built with `ComponentBuilder` and passed to
@@ -367,6 +367,22 @@ hud.update(player, OVERLAY, List.of(new ComponentUpdateBuilder("map")
 ```
 
 An orbit is `particle_burst`, already declared: count, radius and speed, and the client turns it.
+
+### Played with the keys
+
+`keys` draws nothing. While it is on screen the client holds the movement and use keys for
+the server: WASD or the arrows for up, down, left and right, and space, E or enter for use.
+Each time the set held changes it reports `held`, the names comma-separated, and once more,
+empty, as the screen closes. Keep the set and act on it from your own tick, so holding a
+direction walks at the server's pace however slow the connection. The keys it holds do
+nothing else on that screen, so E does not close it; Escape still does. Offer it only to a
+client declaring `Capabilities.HELD_KEYS`.
+
+```java
+screen.component(new ComponentBuilder("keys", ComponentType.KEYS));
+screens.onAction(SCREEN_TYPE, "keys", (player, data) ->
+    held.put(player.getUUID(), Set.of(data.getOrDefault(ComponentType.KEYS_HELD, "").split(","))));
+```
 
 ### Painting by hand
 

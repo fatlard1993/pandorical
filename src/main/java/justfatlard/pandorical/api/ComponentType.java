@@ -92,6 +92,20 @@ public final class ComponentType {
      */
     public static final String PROP_CANVAS_ACK = "ack";
 
+    /**
+     * Nothing drawn: while it is on screen it holds the keyboard's movement and use keys for the
+     * server, for a screen played rather than clicked. Up is W or the up arrow, down S or down,
+     * left A or left, right D or right, and use space, E or enter. The client watches which are
+     * held and reports {@link #KEYS_HELD} each time that set changes, and once more, empty, when
+     * the screen closes; the server keeps the set and acts on it at its own pace. The keys it
+     * holds do nothing else on that screen (E does not close it); Escape still does.
+     *
+     * <p>Only clients declaring {@link Capabilities#HELD_KEYS} know it.
+     */
+    public static final String KEYS = "keys";
+    /** Keys: the report key carrying what is held, comma-separated from up, down, left, right and use. */
+    public static final String KEYS_HELD = "held";
+
     // --- Common prop keys ---
 
     /**
