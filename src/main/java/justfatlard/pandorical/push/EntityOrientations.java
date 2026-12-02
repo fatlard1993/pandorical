@@ -15,6 +15,7 @@ import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -128,13 +129,22 @@ public final class EntityOrientations implements EntityOrientationApi {
 	 * the length laid flat less the top laid flat as far as the length points up.
 	 */
 	public static Quaternionf tilt(Quaternionfc orientation) {
+		return tilt(orientation, heading(orientation));
+	}
+
+	/** The heading of an entity turned this way: its length laid flat, or standing on end, the one it came up with. */
+	public static Vector3f heading(Quaternionfc orientation) {
 		Vector3f length = orientation.transform(new Vector3f(1, 0, 0));
 		Vector3f top = orientation.transform(new Vector3f(0, 1, 0));
 		Vector3f heading = new Vector3f(length.x - length.y * top.x, 0, length.z - length.y * top.z);
 		if (heading.lengthSquared() < 1.0e-8F) heading.set(1, 0, 0);
-		heading.normalize();
+		return heading.normalize();
+	}
+
+	/** The turn that takes an upright entity heading along {@code heading}, a flat unit vector, to this orientation. */
+	public static Quaternionf tilt(Quaternionfc orientation, Vector3fc heading) {
 		Vector3f side = new Vector3f(heading).cross(0, 1, 0);
-		Quaternionf upright = new Matrix3f(heading, new Vector3f(0, 1, 0), side).getNormalizedRotation(new Quaternionf());
+		Quaternionf upright = new Matrix3f(new Vector3f(heading), new Vector3f(0, 1, 0), side).getNormalizedRotation(new Quaternionf());
 		return new Quaternionf(orientation).mul(upright.conjugate());
 	}
 

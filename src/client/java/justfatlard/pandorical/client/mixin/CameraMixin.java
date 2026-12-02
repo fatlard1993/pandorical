@@ -4,7 +4,7 @@ import justfatlard.pandorical.client.camera.CameraManager;
 import justfatlard.pandorical.client.capture.ViewCaptures;
 import net.minecraft.client.Camera;
 import justfatlard.pandorical.client.animation.ClientOrientations;
-import justfatlard.pandorical.push.EntityOrientations;
+import justfatlard.pandorical.client.animation.RiderView;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -62,14 +62,14 @@ public abstract class CameraMixin {
     /**
      * Looking out of the eyes of a rider on something turned, the view turns with it, tilted after
      * the rider's own yaw and pitch, so the mouse still looks about from wherever the seat now
-     * points. The eyes themselves are already where the seating carried them.
+     * points; eased, as {@link RiderView} has it. The eyes themselves are already where the
+     * seating carried them.
      */
     @Unique
     private void pandorical$turnWithVehicle() {
         if (detached || entity == null || entity.getVehicle() == null || !ClientOrientations.viewTurns()) return;
-        Quaternionfc turned = ClientOrientations.now(entity.getVehicle().getId());
-        if (turned == null) return;
-        Quaternionf tilt = EntityOrientations.tilt(turned);
+        Quaternionfc tilt = RiderView.tilt(entity.getVehicle());
+        if (tilt == null) return;
         tilt.mul(rotation, rotation);
         rotation.transform(0F, 0F, -1F, forwards);
         rotation.transform(0F, 1F, 0F, up);
