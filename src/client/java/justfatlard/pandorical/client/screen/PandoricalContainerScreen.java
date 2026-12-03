@@ -148,8 +148,14 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
         return screenDef != null ? screenDef.screenId() : null;
     }
 
+    /** Whether the components have already been told the screen is going. */
+    private boolean componentsRemoved;
+
     @Override
     public void onClose() {
+        // Components first: what they report on the way out must reach the server before the
+        // close does, which forgets the screen and drops anything after it.
+        removeComponents();
         if (screenDef != null) {
             sendAction("_screen", Map.of());
         }
@@ -159,6 +165,12 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
     @Override
     public void removed() {
         super.removed();
+        removeComponents();
+    }
+
+    private void removeComponents() {
+        if (componentsRemoved) return;
+        componentsRemoved = true;
         components.removed();
     }
 
