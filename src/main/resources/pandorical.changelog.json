@@ -4,6 +4,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.42.1": [
+      "A painting closed mid-stroke keeps its last stroke, such as on an easel, and a screen played with the keys that closes while a key is held no longer leaves it held."
+    ],
     "15.42.0": [
       "A mod's screen can be played with the keyboard, such as walking about a dream with WASD or the arrow keys and acting with space or E.",
       "A mod's server settings hold even with nobody online, such as how rare a dream's hidden miniatures are while new land generates."
