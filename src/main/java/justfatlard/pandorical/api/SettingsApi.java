@@ -1,5 +1,6 @@
 package justfatlard.pandorical.api;
 
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Map;
@@ -57,6 +58,13 @@ public interface SettingsApi {
 
     interface Setting<T> {
         T get(ServerPlayer player);
+
+        /**
+         * A server setting's value with nobody to read it through: chunk generation, a timer, a
+         * server with no one on. Throws for a per-player setting or one backed by the mod's own
+         * store, which only a player can answer.
+         */
+        T get(MinecraftServer server);
 
         /** Stores the value and tells the listeners, the same as a change from the screen. */
         void set(ServerPlayer player, T value);

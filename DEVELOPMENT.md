@@ -1376,7 +1376,9 @@ back to the client to apply. `changed()` tells the server the values moved some 
 under their own heading on the mod's page, and refused to anyone else from the command too. They
 are for what a mod would otherwise keep in a config file - rates, cooldowns, world-shaping
 switches - and `backedBy` points each at the mod's own config with a setter that writes the file,
-so the file stays the record. Unbacked ones are kept by Pandorical on the overworld.
+so the file stays the record. Unbacked ones are kept by Pandorical on the overworld, and
+`get(server)` reads one with no player to read it through (chunk generation, an empty server);
+a backed or per-player setting throws there, since only a player can answer it.
 
 A setting can say when it is shown: `shownWith("village-mail")` only while that mod is
 installed, `shownWhen(other, value)` only while a setting declared before it has that value, or

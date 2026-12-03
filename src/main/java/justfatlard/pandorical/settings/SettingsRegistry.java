@@ -1281,6 +1281,15 @@ public final class SettingsRegistry implements SettingsApi {
         }
 
         @Override
+        public T get(net.minecraft.server.MinecraftServer server) {
+            if (!group.server || getter != null) {
+                throw new UnsupportedOperationException(id() + " is answered per player, not by the server");
+            }
+            String stored = ServerSettings.get(server).get(id());
+            return stored == null ? fallback : decode(stored);
+        }
+
+        @Override
         public void set(ServerPlayer player, T value) {
             if (setter != null) {
                 setter.accept(player, value);
