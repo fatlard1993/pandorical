@@ -4,6 +4,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.41.1": [
+      "Solid rails stand on nothing on the client too, so a rail laid out over a drop is predicted to land.",
+      "A minecart rider's view is carried round the track's turns and eased onto walls and ceilings, never jumping at the top of a loop."
+    ],
     "15.41.0": [
       "A spear from a mod, such as an emerald spear, reaches, stabs and charges in your hand the way the server swings it."
     ],
