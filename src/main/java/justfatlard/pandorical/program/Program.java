@@ -28,6 +28,8 @@ public record Program(Trigger trigger, List<Step> steps) {
 	public static final int LONGEST_WAIT = 1200;
 	/** The most times a {@code repeat} runs its lines. */
 	public static final int MOST_REPEATS = 1000;
+	/** The longest line a say step says, as chat's own limit. */
+	public static final int LONGEST_SAID = 256;
 
 	public Program {
 		steps = List.copyOf(steps);
@@ -67,6 +69,12 @@ public record Program(Trigger trigger, List<Step> steps) {
 				String words = part.trim().toLowerCase(java.util.Locale.ROOT);
 				if (words.isEmpty()) continue;
 				try {
+					// What a say step says keeps its case, where every other word is read lower case.
+					if (words.equals("say") || words.startsWith("say ") || words.startsWith("say\t")) {
+						steps.add(say(part.trim().substring(3).strip()));
+						stepLines.add(i + 1);
+						continue;
+					}
 					String[] w = words.split("\\s+");
 					if (w[0].equals("when") || w[0].equals("while")) {
 						if (!(trigger instanceof Trigger.Always)) throw new IllegalArgumentException("only one when or while line");
@@ -168,6 +176,12 @@ public record Program(Trigger trigger, List<Step> steps) {
 	}
 
 	/** A player's name, a mob's id or a tag of them, as near and use on take one: which, the world says when it is asked. */
+	private static Step say(String text) {
+		if (text.isEmpty()) throw new IllegalArgumentException("say <words>");
+		if (text.length() > LONGEST_SAID) throw new IllegalArgumentException("say at most " + LONGEST_SAID + " characters");
+		return new Step.Say(text);
+	}
+
 	private static String who(String word) {
 		if (word.startsWith("#")) return "#" + Words.shown(Words.namespaced(word.substring(1)));
 		if (word.equals("player")) return word;
@@ -220,6 +234,11 @@ public record Program(Trigger trigger, List<Step> steps) {
 			case "walk" -> {
 				if (w.length < 2 || !w[1].equals("to")) throw new IllegalArgumentException("walk to <where>");
 				yield new Step.Walk(target(w, 2));
+			}
+			case "look" -> {
+				String usage = "look at <where>, or look at nearest <block, mob, player or #tag>";
+				if (w.length < 3 || !w[1].equals("at")) throw new IllegalArgumentException(usage);
+				yield new Step.Look(target(w, 2));
 			}
 			case "wait" -> {
 				if (w.length != 2) throw new IllegalArgumentException("wait <ticks>");

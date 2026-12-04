@@ -26,14 +26,39 @@ class ProgramTest {
 			break nearest stone
 			place -4 70 12
 			walk to nearest lodestone
+			look at nearest player
+			look at 4 64 2
+			say Welcome to the Market, friend!
 			wait 40
 			sort
 			""";
 		Program.Parsed parsed = Program.parse(text);
 		assertTrue(parsed.ok(), parsed.problems().toString());
-		assertEquals(14, parsed.program().steps().size());
+		assertEquals(17, parsed.program().steps().size());
 		assertEquals(text, parsed.program().print());
 		assertEquals(parsed.program(), Program.parse(parsed.program().print()).program());
+	}
+
+	@Test
+	void whatIsSaidKeepsItsCaseAndItsLength() {
+		Program.Parsed parsed = Program.parse("SAY Mind The Stalls; say   two  spaces; Say");
+		assertEquals(List.of(new Program.Problem(1, "say <words>")), parsed.problems());
+		parsed = Program.parse("SAY Mind The Stalls; say   two  spaces");
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		assertEquals(new Step.Say("Mind The Stalls"), parsed.program().steps().get(0));
+		assertEquals(new Step.Say("two  spaces"), parsed.program().steps().get(1));
+		assertFalse(Program.parse("say " + "a".repeat(Program.LONGEST_SAID + 1)).ok());
+		assertTrue(Program.parse("say " + "a".repeat(Program.LONGEST_SAID)).ok());
+		// "sayings" is not say: it is no step at all.
+		assertFalse(Program.parse("sayings").ok());
+	}
+
+	@Test
+	void lookNamesAPlaceOrAKindLikeEveryOtherStep() {
+		assertEquals(new Step.Look(new Target.Nearest(new BlockMatch("minecraft:player", false))), Program.parse("look at nearest player").program().steps().get(0));
+		assertEquals(new Step.Look(new Target.Nearest(new BlockMatch("minecraft:raiders", true))), Program.parse("look at nearest #raiders").program().steps().get(0));
+		assertFalse(Program.parse("look nearest player").ok());
+		assertFalse(Program.parse("look at").ok());
 	}
 
 	@Test

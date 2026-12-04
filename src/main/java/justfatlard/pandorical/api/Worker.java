@@ -80,4 +80,14 @@ public interface Worker {
 
 	/** The container it had open is shut. */
 	default void closed() {}
+
+	/** Turns to face a creature; by default, the block it stands in. */
+	default void lookAt(Entity target) {
+		lookAt(target.blockPosition());
+	}
+
+	/** Says a line to those near, as itself; false for a worker that cannot speak, which fails the step. */
+	default boolean say(String text) {
+		return false;
+	}
 }
