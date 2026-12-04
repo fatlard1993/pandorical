@@ -4,6 +4,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.43.0": [
+      "Copper golem programs can be run by other mods' workers too, such as an NPC carrying from a barrel to a chest, with the same steps and the same locks respected.",
+      "A program can turn a worker to look at a place, the nearest player or the nearest of a mob, and a worker that can speak can say a line."
+    ],
     "15.42.1": [
       "A painting closed mid-stroke keeps its last stroke, such as on an easel, and a screen played with the keys that closes while a key is held no longer leaves it held."
     ],
