@@ -77,8 +77,10 @@ apply from: file("../pandorical/gradle/dependent.gradle")
 Build Pandorical first (`./gradlew build -p ../pandorical`), and keep everything that touches its
 types behind `FabricLoader.isModLoaded("pandorical")`.
 
-Version targets live in `gradle.properties` (Minecraft, loader, Fabric API) and
-`fabric.mod.json` (Java). Match them.
+Version targets live in `gradle.properties` (Minecraft, loader, Fabric API), and a mod's
+`fabric.mod.json` takes them from there through `processResources` (`${minecraftDependency}`,
+`${fabricApiVersion}`, `>=${loaderVersion}`) rather than writing them out; copy a current mod's
+`build.gradle` for the derivation.
 
 ## Strings that fail silently
 
@@ -187,9 +189,10 @@ if (!PandoricalApi.hasCapability(player, Capabilities.HUD_ELEMENTS)) return;
 ```
 
 `isAvailable(player)` and `hasCapability(...)` return false until the client's capability
-handshake completes, which lands shortly *after* the player's JOIN event, not before.
-Do not push a screen or HUD straight from a JOIN handler. Defer it a tick or two, or
-trigger off the player's own first action, or the push silently no-ops.
+handshake completes, which lands *after* the player's JOIN event, not before.
+Do not push a screen or HUD straight from a JOIN handler: register it with
+`PandoricalApi.onPlayerReady(player -> ...)`, which runs once the handshake is done. A fixed
+delay of a few ticks is a guess that a slow handshake loses, and the push silently no-ops.
 
 Content sync is tracked separately. Wait for it before opening anything that draws your
 own blocks, items, or textures:
@@ -441,6 +444,11 @@ screens.onContainerRemoved(SCREEN_TYPE, player -> { /* return items */ });
 
 `onContainerRemoved` is where items get handed back. A container screen closed without
 returning its contents strands them on the server.
+
+`onClose` runs only when the client closes the screen. A player who disconnects with it open, a
+screen the server closes or replaces, and a server that stops never reach it, so state a mod keeps
+per open screen is also dropped on `ServerPlayConnectionEvents.DISCONNECT` and
+`ServerLifecycleEvents.SERVER_STOPPED`; kept only in `onClose`, it leaks into the next world.
 
 ## HUD
 
@@ -1263,6 +1271,14 @@ Two reasons it matters. A player being asked for a password does not need a bell
 a list of forty mods over the one instruction they are trying to read. And that list is the whole
 inventory of the server, which is not a thing to hand to somebody who has not answered yet.
 
+The other side of the same gate: a mod that says something to a player on the way in, opens
+something for them, or moves them (a teleport to where the mod wants them pulls them out of the
+pen) asks first, and waits while the answer is yes:
+
+```java
+if (PandoricalApi.isHeld(player)) return; // try again on a later tick
+```
+
 `onPlayerReady` is a different moment - it means the client has finished its handshake, not that
 the player is free to play. A mod can want both.
 
@@ -1528,5 +1544,7 @@ Only `client.api` is kept stable; the rest are classes a client mod can reach, a
 ## Checking a build
 
 `./gradlew build` compiles, which proves nothing about mixins: they bind at launch.
-`xvfb-run -a ./gradlew runClientGameTest` launches a client off-screen, applies every mixin,
-joins a world and opens a screen, and fails on any mixin whose target has moved.
+`xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest` launches a client
+off-screen, applies every mixin, joins a world, and fails on any mixin whose target has moved.
+That is the smoke level, which runs no test body; `-Ptest.level=full` runs them, screens and
+clicks included.
