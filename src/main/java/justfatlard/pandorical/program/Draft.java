@@ -18,8 +18,11 @@ public final class Draft {
 	/** A line taken apart for the blocks view: its verb, the fixed words between fields, and the fields. */
 	public record Shape(String verb, List<String> joins, List<String> fields) {}
 
-	/** Every verb, in the order the blocks view offers them. */
-	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "break", "place", "place on", "walk", "wait", "sort", "repeat", "if", "else", "end", "when", "while");
+	/**
+	 * Every verb, in the order the blocks view offers them. Not {@code say}, which only some workers
+	 * can do: a line of it is shown and kept, but never offered to a worker that would fail on it.
+	 */
+	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "break", "place", "place on", "walk", "look", "wait", "sort", "repeat", "if", "else", "end", "when", "while");
 
 	private final List<String> lines;
 
@@ -140,6 +143,8 @@ public final class Draft {
 			case "else", "end" -> new Shape(verb, List.of(), List.of());
 			case "press", "flip" -> new Shape("use", List.of(), List.of(String.join(" ", rest)));
 			case "walk" -> new Shape(verb, List.of("to"), List.of(after("to", rest)));
+			case "look" -> new Shape(verb, List.of("at"), List.of(after("at", rest)));
+			case "say" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
 			case "throw" -> new Shape(verb, List.of("toward"), List.of(after("toward", rest)));
 			case "when", "while" -> new Shape(verb, List.of("powered"), List.of(after("powered", rest)));
 			case "sort" -> new Shape(verb, List.of(), List.of());
@@ -151,7 +156,7 @@ public final class Draft {
 	public static int placeField(String verb) {
 		return switch (verb) {
 			case "take", "put", "pick up" -> 1;
-			case "walk", "throw", "when", "while", "use", "break", "place", "place on" -> 0;
+			case "walk", "look", "throw", "when", "while", "use", "break", "place", "place on" -> 0;
 			default -> -1;
 		};
 	}
@@ -163,6 +168,8 @@ public final class Draft {
 			case "put" -> "put any into nearest chest";
 			case "use" -> "use nearest #buttons";
 			case "walk" -> "walk to " + here;
+			case "look" -> "look at nearest player";
+			case "say" -> "say Hello";
 			case "throw" -> "throw toward " + here;
 			case "pick up" -> "pick up any";
 			case "use on" -> "use on nearest sheep";

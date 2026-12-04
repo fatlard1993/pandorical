@@ -86,6 +86,29 @@ public sealed interface Step {
 		}
 	}
 
+	/**
+	 * Turn to face a place: a block, or the nearest of a kind. {@code nearest} also names a creature,
+	 * {@code nearest player}, {@code nearest cow}, {@code nearest #raiders}, when no block goes by that
+	 * name. Done at once; with nothing of the kind near, it goes on.
+	 */
+	record Look(Target at) implements Step {
+		@Override
+		public String toString() {
+			return "look at " + this.at;
+		}
+	}
+
+	/**
+	 * Say a line in chat, to those near, as the worker. Only a worker that can speak does it (an NPC);
+	 * any other fails the run. The text is kept as written, its case and all.
+	 */
+	record Say(String text) implements Step {
+		@Override
+		public String toString() {
+			return "say " + this.text;
+		}
+	}
+
 	/** Stand still for a number of ticks. */
 	record Wait(int ticks) implements Step {
 		@Override

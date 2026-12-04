@@ -184,6 +184,11 @@ public final class Runner {
 		if (this.worker.handles(step)) return;
 		switch (step) {
 			case Step.Wait wait -> this.waitFor(body, wait.ticks());
+			case Step.Look look -> this.look(level, body, look.at());
+			case Step.Say say -> {
+				if (this.worker.say(say.text())) this.next();
+				else this.fail(level, body, "it cannot speak");
+			}
 			case Step.Sort sort -> this.fail(level, body, "this worker does not sort");
 			case Step.Take take -> this.atContainer(level, body, take.from(), take.item(), true);
 			case Step.Put put -> this.atContainer(level, body, put.into(), put.item(), false);
@@ -799,6 +804,38 @@ public final class Runner {
 				yield best;
 			}
 		};
+	}
+
+	/** Faces what it names, at once, and goes on; with nothing of the kind near, it goes on all the same. */
+	private void look(ServerLevel level, LivingEntity body, Target at) {
+		if (at instanceof Target.Nearest nearest && !nearest.grown() && namesCreature(nearest.block())) {
+			BlockMatch match = nearest.block();
+			String who = match.tag() ? "#" + match.id() : match.id().equals("minecraft:player") ? "player" : match.id();
+			java.util.function.Predicate<Entity> kind = whoMatches(body, who);
+			level.getEntitiesOfClass(Entity.class, body.getBoundingBox().inflate(NEAREST_ACROSS, NEAREST_UP, NEAREST_ACROSS),
+					entity -> entity != body && kind.test(entity))
+				.stream().min(java.util.Comparator.comparingDouble(entity -> body.distanceToSqr(entity)))
+				.ifPresent(this.worker::lookAt);
+		} else {
+			BlockPos pos = this.findWhere(level, body, at, candidate -> true, false);
+			if (pos != null) this.worker.lookAt(pos);
+		}
+		this.next();
+	}
+
+	/**
+	 * Whether {@code nearest <name>} means a creature: {@code player}, or an entity's id or tag that no
+	 * block goes by. A block wins a name both share, tnt, as every other step reads it as a block.
+	 */
+	private static boolean namesCreature(BlockMatch match) {
+		if (!match.tag() && match.id().equals("minecraft:player")) return true;
+		Identifier id = Identifier.tryParse(match.id());
+		if (id == null) return false;
+		if (match.tag()) {
+			if (BuiltInRegistries.BLOCK.get(TagKey.create(Registries.BLOCK, id)).isPresent()) return false;
+			return BuiltInRegistries.ENTITY_TYPE.get(TagKey.create(Registries.ENTITY_TYPE, id)).isPresent();
+		}
+		return !BuiltInRegistries.BLOCK.containsKey(id) && BuiltInRegistries.ENTITY_TYPE.containsKey(id);
 	}
 
 	private static @Nullable Predicate<BlockState> blockMatcher(BlockMatch match) {
