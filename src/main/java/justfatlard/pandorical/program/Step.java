@@ -1,0 +1,136 @@
+package justfatlard.pandorical.program;
+
+/**
+ * One thing a worker does. Each is an intent, not a motion: the worker finds its own way to where the
+ * step acts, so a program survives a mob in the path or a door left open.
+ */
+public sealed interface Step {
+
+	/** Take a whole stack of a matching item from a container. Needs an empty hand. */
+	record Take(ItemMatch item, Target from) implements Step {
+		@Override
+		public String toString() {
+			return "take " + this.item + " from " + this.from;
+		}
+	}
+
+	/** Put what it holds into a container, if it matches. */
+	record Put(ItemMatch item, Target into) implements Step {
+		@Override
+		public String toString() {
+			return "put " + this.item + " into " + this.into;
+		}
+	}
+
+	/** Use a block as a hand would: a button pressed, a lever flipped. */
+	record Use(Target at) implements Step {
+		@Override
+		public String toString() {
+			return "use " + this.at;
+		}
+	}
+
+	/** Break a block, as a copper pickaxe breaks it: at its speed, and with drops only where it is the right tool. */
+	record Break(Target at) implements Step {
+		@Override
+		public String toString() {
+			return "break " + this.at;
+		}
+	}
+
+	/** Place the block it holds. */
+	record Place(Target at) implements Step {
+		@Override
+		public String toString() {
+			return "place " + this.at;
+		}
+	}
+
+	/** Use what it holds on the nearest creature of a kind: shears on a sheep, a bucket on a cow. {@code who} as {@code near} takes it. */
+	record UseOn(String who) implements Step {
+		@Override
+		public String toString() {
+			return "use on nearest " + this.who;
+		}
+	}
+
+	/** Items lying around a place, or with no place anywhere in the worker's reach. */
+	record PickUp(ItemMatch item, @org.jspecify.annotations.Nullable Target near) implements Step {
+		@Override
+		public String toString() {
+			return "pick up " + this.item + (this.near == null ? "" : " near " + this.near);
+		}
+	}
+
+	/** Place the block it holds on top of a block, in the empty space above it: a sapling on grass, a torch on a post. */
+	record PlaceOn(Target on) implements Step {
+		@Override
+		public String toString() {
+			return "place on " + this.on;
+		}
+	}
+
+	/** Throw the whole stack it holds toward a block, as a player throws with the drop key. */
+	record Throw(Target toward) implements Step {
+		@Override
+		public String toString() {
+			return "throw toward " + this.toward;
+		}
+	}
+
+	/** Walk to a block, to stand on a pressure plate or simply to be somewhere. */
+	record Walk(Target to) implements Step {
+		@Override
+		public String toString() {
+			return "walk to " + this.to;
+		}
+	}
+
+	/** Stand still for a number of ticks. */
+	record Wait(int ticks) implements Step {
+		@Override
+		public String toString() {
+			return "wait " + this.ticks;
+		}
+	}
+
+	/** Runs the lines from here to its {@code end} this many times, then goes on. */
+	record Repeat(int times) implements Step {
+		@Override
+		public String toString() {
+			return "repeat " + this.times;
+		}
+	}
+
+	/** Runs the lines up to its {@code else} or {@code end} only when the condition holds; else, the ones after the else. */
+	record If(Condition condition) implements Step {
+		@Override
+		public String toString() {
+			return "if " + this.condition;
+		}
+	}
+
+	/** Where an {@code if}'s lines for when it does not hold begin. */
+	record Else() implements Step {
+		@Override
+		public String toString() {
+			return "else";
+		}
+	}
+
+	/** Where a {@code repeat} or an {@code if} ends. */
+	record End() implements Step {
+		@Override
+		public String toString() {
+			return "end";
+		}
+	}
+
+	/** File what it holds the way a sorting golem would. Only a worker that handles it does it; any other fails the run. */
+	record Sort() implements Step {
+		@Override
+		public String toString() {
+			return "sort";
+		}
+	}
+}

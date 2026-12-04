@@ -1344,6 +1344,52 @@ if (!PandoricalApi.maps().shown(server, player.getUUID())) return;
 
 A map should also leave off spectators and invisible players, which `maps()` does not decide.
 
+## Programs and workers
+
+Copper Golem Workers' program language runs on any body a mod gives it: a copper golem, an NPC, anything a `LivingEntity` can be. The program is plain data (`justfatlard.pandorical.program`: `Program.parse`, `print`, the steps), testable without the game. The `Runner` carries one out, a step a tick, and decides everything: what to look for, where to walk, when a step is done or the run has failed. The body only answers how it moves, as a `Worker`:
+
+```java
+final class RobotWorker implements Worker {
+	public LivingEntity body() { return robot; }
+	public @Nullable UUID owner() { return robot.ownerId(); }       // whose rights it works with; null for nobody's
+	public BlockPos home() { return robot.home(); }                   // where a failed run sends it to start over
+	public void walkToward(BlockPos pos) { robot.pathTo(pos); }       // asked every tick: keep walking, do not re-plan each time
+	public void walkToward(Entity target) { robot.pathTo(target.blockPosition()); }
+	public void lookAt(BlockPos pos) { robot.face(pos); }
+	public void stand() { robot.stopMoving(); }
+	public @Nullable BlockPos pathEnd(BlockPos pos) { return robot.whereAPathEnds(pos); } // null for no way
+	public void failed(String why) { robot.lastFailure = why; }      // "step 3 (put any into nearest chest): ..."
+}
+
+Runner runner = new Runner(new RobotWorker(robot));
+// every server tick, while it has a program:
+runner.tick(level, program);
+// when something else takes over the body:
+runner.stop();
+```
+
+The defaults cover the rest, and a body overrides only what it does its own way:
+
+- `hold(stack)` puts a stack in its hand. A golem also marks it to drop if it dies.
+- `rest(ticks)` after a failed run: return true if the body rests on its own (a golem's brain cooldown); otherwise the runner stands it still that long.
+- `is(word)` answers condition words the runner does not know, a golem's `exposed` and `oxidized`.
+- `handles(step)` claims a step the body carries out itself, a golem's `sort`. While `awaitsWorker()`, the runner waits, and the body calls `stepDone()` or `stepFailed(level, why)`.
+- `say(text)` speaks a `say` step. False, the default, fails the run: a golem cannot speak.
+- `lookAt(entity)`, `showOpen` and `closed` for turning to a creature and for lid animations.
+
+What a worker may open or break is its owner's right, asked by id, so it works while they are offline and never with an operator's pass. Vanilla's key lock is built in. A mod that locks things its own way registers its rule once, at init:
+
+```java
+PandoricalApi.workRights().register(new WorkRightsApi.Rights() {
+	@Override
+	public boolean refusesOpening(ServerLevel level, @Nullable UUID owner, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
+		return MyLocks.get(level).lockedAgainst(pos, owner);   // owner null: a worker nobody owns
+	}
+});
+```
+
+Every registered rule must allow. chest-utils, moredoor and Kragle register theirs.
+
 ## Settings
 
 Per-player settings a server mod would otherwise put behind a command, on the mod's own page of

@@ -321,6 +321,9 @@ public final class PandoricalApi {
 
     public static SettingsApi settings() { return SETTINGS; }
 
+    /** What a worker running a program (a golem, an NPC) may open or break, by its owner. */
+    public static WorkRightsApi workRights() { return justfatlard.pandorical.work.WorkRights.INSTANCE; }
+
     public static TrustApi trust() { return justfatlard.pandorical.trust.TrustRules.INSTANCE; }
 
     public static KeepsakeApi keepsakes() { return Keepsakes.INSTANCE; }
