@@ -34,7 +34,10 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
-// src/test: the program model's unit tests, plain Java with no game running.
+// src/test: unit tests, plain Java with no game running - the program model's, and the client's
+// arithmetic that needs no client up (context models' turning), so the client classes are on the path.
+sourceSets.test.compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath
 test {
     useJUnitPlatform()
     workingDir = layout.buildDirectory.dir("test-run").get().asFile

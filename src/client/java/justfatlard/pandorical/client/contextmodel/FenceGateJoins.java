@@ -9,7 +9,6 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.Variant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,7 +45,8 @@ import java.util.Map;
 public final class FenceGateJoins implements ContextModels.Provider {
 	private record Key(Block block, String suffix, Direction facing) {}
 
-	private static final Map<Key, ExtraModelKey<BlockStateModel>> KEYS = new HashMap<>();
+	private static final Map<Key, Turned.Pick> KEYS = new HashMap<>();
+	private static final java.util.Set<Block> BLOCKS = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
 	private static final String[] SIDES = {"left", "right"};
 	private static final String[] PIECES = {"hinge", "hinge_tip", "seg", "tip"};
@@ -76,6 +76,7 @@ public final class FenceGateJoins implements ContextModels.Provider {
 	@Override
 	public void scan(ResourceManager resources, ContextModels.Registrar add) {
 		KEYS.clear();
+		BLOCKS.clear();
 		List<String> suffixes = suffixes();
 		for (Block block : BuiltInRegistries.BLOCK) {
 			if (!(block instanceof FenceGateBlock)) continue;
@@ -84,11 +85,12 @@ public final class FenceGateJoins implements ContextModels.Provider {
 				String path = id.getPath() + suffix;
 				Identifier file = Identifier.fromNamespaceAndPath(id.getNamespace(), "models/block/" + path + ".json");
 				if (resources.getResource(file).isEmpty()) continue;
-				Identifier model = Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path);
+				// Baked once, turned to each facing as it is drawn.
+				ExtraModelKey<BlockStateModel> model = add.add(Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path));
 				for (Direction facing : Direction.Plane.HORIZONTAL) {
-					KEYS.put(new Key(block, suffix, facing),
-						add.add(model, new Variant.SimpleModelState(Quadrant.R0, turn(facing), Quadrant.R0, false).asModelState()));
+					KEYS.put(new Key(block, suffix, facing), new Turned.Pick(model, turn(facing)));
 				}
+				BLOCKS.add(block);
 			}
 		}
 	}
@@ -105,7 +107,7 @@ public final class FenceGateJoins implements ContextModels.Provider {
 
 	@Override
 	public boolean covers(Block block) {
-		return KEYS.keySet().stream().anyMatch(key -> key.block() == block);
+		return BLOCKS.contains(block);
 	}
 
 	@Override
@@ -133,8 +135,8 @@ public final class FenceGateJoins implements ContextModels.Provider {
 			String join = left && right ? "both" : left ? "left" : right ? "right" : "none";
 			suffix = wall + "_join_" + join + tall;
 		}
-		ExtraModelKey<BlockStateModel> key = KEYS.get(new Key(state.getBlock(), suffix, facing));
-		return key == null ? null : models.get(key);
+		Turned.Pick key = KEYS.get(new Key(state.getBlock(), suffix, facing));
+		return key == null ? null : key.get(models);
 	}
 
 	private static boolean joined(BlockState mine, BlockState other) {

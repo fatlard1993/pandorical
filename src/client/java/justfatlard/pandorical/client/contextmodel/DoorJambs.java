@@ -1,8 +1,8 @@
 package justfatlard.pandorical.client.contextmodel;
 
+import com.mojang.math.Quadrant;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.core.BlockPos;
@@ -24,18 +24,23 @@ import java.util.Map;
 /**
  * A fence arm ends aimed at the middle of the door's block, but the panel hugs its far edge, so a
  * door with a fence arm reaching it takes
- * {@code <door>_<lower|upper>_<hinge>[_open]_jamb_<left|right|both>_<facing>}, facing baked in.
+ * {@code <door>_<lower|upper>_<hinge>[_open]_jamb_<left|right|both>}, drawn facing east and turned
+ * to the door's facing the way vanilla's door blockstate turns it (no uvlock). A model with the
+ * facing baked into its name, {@code ..._jamb_<side>_<facing>}, is taken over the turned one where
+ * it exists.
  */
 @Environment(EnvType.CLIENT)
 public final class DoorJambs implements ContextModels.Provider {
 	private record Key(Block block, DoubleBlockHalf half, DoorHingeSide hinge, boolean open, String side, Direction facing) {}
 
-	private static final Map<Key, ExtraModelKey<BlockStateModel>> KEYS = new HashMap<>();
+	private static final Map<Key, Turned.Pick> KEYS = new HashMap<>();
+	private static final java.util.Set<Block> BLOCKS = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 	private static final String[] SIDES = {"left", "right", "both"};
 
 	@Override
 	public void scan(ResourceManager resources, ContextModels.Registrar add) {
 		KEYS.clear();
+		BLOCKS.clear();
 		for (Block block : BuiltInRegistries.BLOCK) {
 			if (!isDoor(block.defaultBlockState())) continue;
 			Identifier id = BuiltInRegistries.BLOCK.getKey(block);
@@ -44,12 +49,17 @@ public final class DoorJambs implements ContextModels.Provider {
 					for (boolean open : new boolean[] {false, true}) {
 						for (String side : SIDES) {
 							for (Direction facing : Direction.Plane.HORIZONTAL) {
-								String path = id.getPath() + "_" + half.getSerializedName() + "_" + hinge.getSerializedName()
-									+ (open ? "_open" : "") + "_jamb_" + side + "_" + facing.getSerializedName();
-								Identifier file = Identifier.fromNamespaceAndPath(id.getNamespace(), "models/block/" + path + ".json");
-								if (resources.getResource(file).isPresent()) {
-									KEYS.put(new Key(block, half, hinge, open, side, facing),
-										add.add(Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path)));
+								String turned = id.getPath() + "_" + half.getSerializedName() + "_" + hinge.getSerializedName()
+									+ (open ? "_open" : "") + "_jamb_" + side;
+								String baked = turned + "_" + facing.getSerializedName();
+								Key key = new Key(block, half, hinge, open, side, facing);
+								if (exists(resources, id, baked)) {
+									KEYS.put(key, new Turned.Pick(add.add(Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + baked)), Quadrant.R0));
+									BLOCKS.add(block);
+								} else if (exists(resources, id, turned)) {
+									// Baked once - the registrar hands back the same key for the same model - and turned as it is drawn.
+									KEYS.put(key, new Turned.Pick(add.add(Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + turned)), turn(facing)));
+									BLOCKS.add(block);
 								}
 							}
 						}
@@ -59,9 +69,23 @@ public final class DoorJambs implements ContextModels.Provider {
 		}
 	}
 
+	private static boolean exists(ResourceManager resources, Identifier block, String model) {
+		return resources.getResource(Identifier.fromNamespaceAndPath(block.getNamespace(), "models/block/" + model + ".json")).isPresent();
+	}
+
+	/** Vanilla's door blockstate turn for a closed door of this facing; the jamb model is drawn facing east. */
+	private static Quadrant turn(Direction facing) {
+		return switch (facing) {
+			case SOUTH -> Quadrant.R90;
+			case WEST -> Quadrant.R180;
+			case NORTH -> Quadrant.R270;
+			default -> Quadrant.R0;
+		};
+	}
+
 	@Override
 	public boolean covers(Block block) {
-		return KEYS.keySet().stream().anyMatch(key -> key.block() == block);
+		return BLOCKS.contains(block);
 	}
 
 	@Override
@@ -73,9 +97,9 @@ public final class DoorJambs implements ContextModels.Provider {
 		boolean right = fenceReaches(level, pos, facing.getClockWise());
 		if (!left && !right) return null;
 		String side = left && right ? "both" : (left ? "left" : "right");
-		ExtraModelKey<BlockStateModel> key = KEYS.get(new Key(state.getBlock(), half,
+		Turned.Pick key = KEYS.get(new Key(state.getBlock(), half,
 			state.getValue(DoorBlock.HINGE), state.getValue(DoorBlock.OPEN), side, facing));
-		return key == null ? null : models.get(key);
+		return key == null ? null : key.get(models);
 	}
 
 	private static boolean fenceReaches(BlockAndTintGetter level, BlockPos door, Direction side) {

@@ -5,9 +5,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.Variant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,13 +31,15 @@ import java.util.Set;
 public final class TrapdoorBanks implements ContextModels.Provider {
 	private record Key(Block block, String state, String flags, Direction facing) {}
 
-	private static final Map<Key, ExtraModelKey<BlockStateModel>> KEYS = new HashMap<>();
+	private static final Map<Key, Turned.Pick> KEYS = new HashMap<>();
+	private static final java.util.Set<Block> BLOCKS = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 	private static final int MAX_TILES = 64;
 	private static final String[] FLAGS = {"x", "b", "t", "tb", "r", "rb", "rt", "rtb", "l", "lb", "lt", "ltb", "lr", "lrb", "lrt", "lrtb"};
 
 	@Override
 	public void scan(ResourceManager resources, ContextModels.Registrar add) {
 		KEYS.clear();
+		BLOCKS.clear();
 		for (Block block : BuiltInRegistries.BLOCK) {
 			if (!(block instanceof TrapDoorBlock)) continue;
 			Identifier id = BuiltInRegistries.BLOCK.getKey(block);
@@ -48,16 +48,17 @@ public final class TrapdoorBanks implements ContextModels.Provider {
 					String path = id.getPath() + "_mega_" + state + "_" + flags;
 					Identifier file = Identifier.fromNamespaceAndPath(id.getNamespace(), "models/block/" + path + ".json");
 					if (resources.getResource(file).isEmpty()) continue;
-					Identifier model = Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path);
+					// Baked once; an open one is turned to its facing as it is drawn.
+					ExtraModelKey<BlockStateModel> model = add.add(Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path));
 					if (state.equals("open")) {
 						// Vanilla's open-trapdoor turns: north as drawn, a quarter turn per facing.
 						for (Direction facing : Direction.Plane.HORIZONTAL) {
-							KEYS.put(new Key(block, state, flags, facing),
-								add.add(model, new Variant.SimpleModelState(Quadrant.R0, turn(facing), Quadrant.R0, false).asModelState()));
+							KEYS.put(new Key(block, state, flags, facing), new Turned.Pick(model, turn(facing)));
 						}
 					} else {
-						KEYS.put(new Key(block, state, flags, Direction.NORTH), add.add(model, BlockModelRotation.IDENTITY));
+						KEYS.put(new Key(block, state, flags, Direction.NORTH), new Turned.Pick(model, Quadrant.R0));
 					}
+					BLOCKS.add(block);
 				}
 			}
 		}
@@ -74,7 +75,7 @@ public final class TrapdoorBanks implements ContextModels.Provider {
 
 	@Override
 	public boolean covers(Block block) {
-		return KEYS.keySet().stream().anyMatch(key -> key.block() == block);
+		return BLOCKS.contains(block);
 	}
 
 	@Override
@@ -118,9 +119,9 @@ public final class TrapdoorBanks implements ContextModels.Provider {
 		if (flags.isEmpty()) flags.append('x');
 
 		String which = open ? "open" : state.getValue(TrapDoorBlock.HALF) == Half.TOP ? "top" : "bottom";
-		ExtraModelKey<BlockStateModel> key = KEYS.get(new Key(state.getBlock(), which, flags.toString(),
+		Turned.Pick key = KEYS.get(new Key(state.getBlock(), which, flags.toString(),
 			open ? facing : Direction.NORTH));
-		return key == null ? null : models.get(key);
+		return key == null ? null : key.get(models);
 	}
 
 	/** The world direction of the open template's west side, once turned for its facing. */

@@ -27,8 +27,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
@@ -63,7 +65,31 @@ public final class ContextModels {
 		BlockStateModel get(ExtraModelKey<BlockStateModel> key);
 	}
 
-	private record Wanted(ExtraModelKey<BlockStateModel> key, Identifier model, ModelState state) {}
+	record Wanted(ExtraModelKey<BlockStateModel> key, Identifier model, ModelState state) {}
+
+	/**
+	 * What every provider's scan asks for, one key per model and state however many times it is
+	 * asked: a provider that draws one model at four turns asks four times, and each key is a model
+	 * baked.
+	 */
+	static final class Collecting implements Registrar {
+		final List<Wanted> wanted = new ArrayList<>();
+		private final Map<List<Object>, ExtraModelKey<BlockStateModel>> keys = new HashMap<>();
+
+		@Override
+		public ExtraModelKey<BlockStateModel> add(Identifier model) {
+			return add(model, BlockModelRotation.IDENTITY);
+		}
+
+		@Override
+		public ExtraModelKey<BlockStateModel> add(Identifier model, ModelState state) {
+			return keys.computeIfAbsent(List.of(model, state), unused -> {
+				ExtraModelKey<BlockStateModel> key = ExtraModelKey.create(() -> model + "@" + state);
+				wanted.add(new Wanted(key, model, state));
+				return key;
+			});
+		}
+	}
 
 	/** What the scans found: the models to load, and the blocks some provider draws by context. */
 	private record Scanned(List<Wanted> wanted, Set<Block> covered) {}
@@ -76,22 +102,9 @@ public final class ContextModels {
 	public static void init() {
 		PreparableModelLoadingPlugin.register(
 			(shared, executor) -> CompletableFuture.supplyAsync(() -> {
-				List<Wanted> wanted = new ArrayList<>();
-				for (Provider provider : PROVIDERS) {
-					provider.scan(shared.resourceManager(), new Registrar() {
-						@Override
-						public ExtraModelKey<BlockStateModel> add(Identifier model) {
-							return add(model, BlockModelRotation.IDENTITY);
-						}
-
-						@Override
-						public ExtraModelKey<BlockStateModel> add(Identifier model, ModelState state) {
-							ExtraModelKey<BlockStateModel> key = ExtraModelKey.create(() -> model + "@" + state);
-							wanted.add(new Wanted(key, model, state));
-							return key;
-						}
-					});
-				}
+				Collecting registrar = new Collecting();
+				for (Provider provider : PROVIDERS) provider.scan(shared.resourceManager(), registrar);
+				List<Wanted> wanted = registrar.wanted;
 				// Asked once per block here rather than once per state at bake: a provider's
 				// answer can cost a walk of everything it scanned, and there are far more states.
 				Set<Block> covered = Collections.newSetFromMap(new IdentityHashMap<>());
