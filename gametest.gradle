@@ -5,10 +5,20 @@
 // Kept here rather than copied into sixty-eight build files, so the window size, the run levels
 // and the check wiring are one decision instead of sixty-eight that drift.
 //
-// Two levels, chosen with -Ptest.level:
+// Two kinds of test, chosen by the mod's own src/gametest/resources/fabric.mod.json rather than by
+// anything written here, so moving a mod from one kind to the other is an edit to its tests alone:
+//
+//     only "fabric-client-gametest"   client tests: a client is launched and joins worlds
+//     any "fabric-gametest"           server tests: a headless server runs them, in about half the
+//                                     time of the lightest client run. Such a mod may also list
+//                                     "fabric-client-gametest" entries; those are its pictures,
+//                                     and only a pictures run (-Ppictures) runs them
+//
+// Two levels, chosen with -Ptest.level, for either kind:
 //
 //     ./gradlew runClientGameTest                    smoke: does this mod load and reach a world
 //     ./gradlew runClientGameTest -Ptest.level=full  full:  everything, including screens and clicks
+//     ./gradlew runGameTest [-Ptest.level=full]      the same two, for server tests
 //
 // The level reaches the test through a system property, because the test runs in the game's own
 // process and not in Gradle's.
@@ -18,12 +28,25 @@
 // on a classpath that has no Pandorical on it: NoClassDefFoundError on its own API.
 if (project == rootProject) {
 
+// Which kinds of test this mod has, read from its test manifest. No manifest, or one with no server
+// tests in it, is a client mod, as every mod was before server tests: unchanged.
+def testManifest = file("src/gametest/resources/fabric.mod.json")
+def testEntrypoints = testManifest.exists()
+	? (new groovy.json.JsonSlurper().parse(testManifest, "UTF-8").entrypoints ?: [:])
+	: [:]
+def serverTests = !(testEntrypoints["fabric-gametest"] ?: []).isEmpty()
+def clientTests = !serverTests || !(testEntrypoints["fabric-client-gametest"] ?: []).isEmpty()
+// A mod with server tests keeps client tests for its pictures and nothing else. A mod with any
+// behaviour that needs a client keeps every test on the client: the client launch is paid either
+// way, so splitting it adds a server launch and saves nothing.
+def clientIsPictures = serverTests
+
 fabricApi {
 	configureTests {
 		createSourceSet = true
 		modId = "${project.name}-gametest"
-		enableGameTests = false
-		enableClientGameTests = true
+		enableGameTests = serverTests
+		enableClientGameTests = clientTests
 		eula = true
 	}
 }
@@ -66,17 +89,41 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 
 }
 
-// Compiling the tests, which is what catches an API change the tests no longer match: a renamed
-// method fails here rather than at the next launch. It does not run them - a client gametest
-// starts a real Minecraft and takes minutes, and `check` is on the path of every build of all
-// forty mods. Running them is `runClientGameTest`, and it is a deliberate act.
-tasks.named('check') { dependsOn 'gametestClasses' }
+// The headless server that runs "fabric-gametest" tests: every test of every loaded test mod in one
+// world, each reported whatever else fails, the exit status the number of required tests failed.
+tasks.matching { it.name == "runGameTest" }.configureEach {
+	// The same level as a client run, read by ServerSmoke.full() in Pandorical's test kit.
+	systemProperty("pandorical.test.level", project.findProperty("test.level") ?: "smoke")
+	// A server has nothing to draw, so a test that asks whether pictures are wanted is told no.
+	systemProperty("pandorical.pictures", false)
+	// For mc-test's combined server: other mods and their test jars, loaded beside this one.
+	if (project.hasProperty("test.addMods")) systemProperty("fabric.addMods", project.property("test.addMods"))
+	// A JUnit-style file of every test and its failure, which is how mc-test tells whose test failed.
+	if (project.hasProperty("test.report")) systemProperty("fabric-api.gametest.report-file", project.property("test.report"))
+}
 
-// Runs them, under the screen size they need, for when you mean it: ./gradlew verify
+// Compiling the tests, which is what catches an API change the tests no longer match: a renamed
+// method fails here rather than at the next launch. It does not run them - a gametest starts a real
+// Minecraft and takes a minute, and `check` is on the path of every build of all forty mods.
+// Running them is a deliberate act. Loom puts runGameTest on check when server tests are enabled,
+// so that is taken back off, once Loom has added it.
+afterEvaluate {
+	tasks.named('check') {
+		dependsOn.removeIf { it.toString().contains('runGameTest') }
+		dependsOn 'gametestClasses'
+	}
+}
+
+// Runs them, for when you mean it: ./gradlew verify. A mod with server tests runs those, and its
+// client tests, which are pictures, only with -Ppictures.
 tasks.register('verify') {
 	group = 'verification'
-	description = 'Compiles and runs this mod\'s client gametests'
-	dependsOn 'check', 'runClientGameTest'
+	description = serverTests
+		? 'Compiles and runs this mod\'s server gametests, and its pictures with -Ppictures'
+		: 'Compiles and runs this mod\'s client gametests'
+	dependsOn 'check'
+	if (serverTests) dependsOn 'runGameTest'
+	if (clientTests && (!clientIsPictures || project.hasProperty("pictures"))) dependsOn 'runClientGameTest'
 }
 
 }
