@@ -102,6 +102,17 @@ tasks.matching { it.name == "runGameTest" }.configureEach {
 	if (project.hasProperty("test.report")) systemProperty("fabric-api.gametest.report-file", project.property("test.report"))
 }
 
+// The game's memory. Unset, Java takes a quarter of the box for its heap and holds what it grows
+// into: one mod's test client reached 2 GB on the vps, beside the live server. A test game needs far
+// less, so its heap is capped (-Ptest.heap, which mc-test raises for its shared game of every mod).
+// The serial collector and the quick compiler alone cut the JVM's own overhead - collector threads
+// and their memory, the optimising compiler's code cache - which a run of a few minutes never earns
+// back. -Ptest.jvm=default puts both back, to compare.
+tasks.matching { it.name in ["runClientGameTest", "runGameTest"] }.configureEach {
+	jvmArgs("-Xmx" + (project.findProperty("test.heap") ?: "1536m"))
+	if (project.findProperty("test.jvm") != "default") jvmArgs("-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1")
+}
+
 // Compiling the tests, which is what catches an API change the tests no longer match: a renamed
 // method fails here rather than at the next launch. It does not run them - a gametest starts a real
 // Minecraft and takes a minute, and `check` is on the path of every build of all forty mods.
