@@ -58,6 +58,8 @@
     "LeafCullingMixin",
     "DynamicLightsBlockMixin",
     "DynamicLightsEntityMixin",
+    "EffectTimersHudMixin",
+    "EffectTimersInventoryMixin",
     "LivingEntityRendererMixin",
     "LoomScreenBedMixin",
     "MerchantStackSizeMixin",
