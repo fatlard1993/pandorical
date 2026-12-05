@@ -97,7 +97,8 @@ public class PandoricalClient implements ClientModInitializer {
             System.getProperty("pandorical.skip", "").split(","))
         .map(String::trim).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
     private static final Set<String> SKIPPABLE = Set.of(
-        "keybinds", "contextmodels", "suppressor", "hud", "structures", "decals", "pictures", "maprelief", "captures", "portalviews", "all");
+        "keybinds", "contextmodels", "suppressor", "hud", "structures", "structuremeshes", "decals", "pictures", "maprelief", "captures",
+        "portalviews", "all");
 
     private static boolean skipped(String piece) {
         Diagnostics.mark("startup: " + piece);
@@ -168,7 +169,11 @@ public class PandoricalClient implements ClientModInitializer {
         registerClientHandlers();
 
         if (!skipped("hud")) HudRenderer.register();
-        if (!skipped("structures")) StructureRenderer.register();
+        if (!skipped("structures")) {
+            StructureRenderer.register();
+            // Left out, every structure is drawn block by block, as before meshes: a picture of each tells them apart.
+            if (!skipped("structuremeshes")) justfatlard.pandorical.client.structure.StructureMeshes.register();
+        }
         if (!skipped("itemmodels")) justfatlard.pandorical.client.item.PandoricalItemModels.register();
         if (!skipped("decals")) BannerDecalRenderer.register();
         if (!skipped("pictures")) ClientPictures.register();
