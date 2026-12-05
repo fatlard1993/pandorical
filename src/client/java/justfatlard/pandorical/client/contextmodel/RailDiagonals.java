@@ -46,8 +46,8 @@ import java.util.Set;
  * chord eased toward a straight beyond that face; {@code <rail>_diagonal_end_<ne|nw>} is the
  * straight's half, modelled for a diagonal arriving through its south face and turned for the
  * others; {@code <rail>_diagonal_<rise|fall>_<ne|nw>} is a slope's half, for a diagonal arriving
- * at its foot or its top, modelled and turned the same way; {@code <rail>_diagonal_bend_<0|1>_<ne|nw>}
- * is the bend's half, in the bend's own model frame, for a diagonal arriving at its first or
+ * at its foot or its top, modelled and turned the same way; {@code <rail>_diagonal_<piece>_<0|1>_<ne|nw>}
+ * is a bend's half, in the bend's own model frame, for a diagonal arriving at its first or
  * second end. All are drawn on the floor and turned onto the face the track lies on. A rail
  * without them keeps its bends.
  *
@@ -57,7 +57,8 @@ import java.util.Set;
  * models sit under; {@code keys}, the properties that pick a state; and {@code states}, from
  * {@code key=value,...} to either {@code up}, {@code exits} and, on a slope, {@code rising} (the
  * exit going up the incline), all world directions, or {@code bend} ({@code x} and {@code y}
- * turns, as a blockstate gives them) and {@code ends}, each an {@code exit} and the {@code up} there.
+ * turns, as a blockstate gives them), {@code piece} (the name its pieces go by, {@code bend} if
+ * not given) and {@code ends}, each an {@code exit} and the {@code up} there.
  */
 @Environment(EnvType.CLIENT)
 public final class RailDiagonals implements ContextModels.Provider {
@@ -86,8 +87,8 @@ public final class RailDiagonals implements ContextModels.Provider {
 
 	private record BendEnd(Direction exit, Direction up) {}
 
-	/** Track bending off one face onto another, drawn turned by {@code turn}. */
-	private record Bend(OctahedralGroup turn, List<BendEnd> ends) implements Track {}
+	/** Track bending off one face onto another, drawn turned by {@code turn}, its pieces named {@code piece}. */
+	private record Bend(OctahedralGroup turn, String piece, List<BendEnd> ends) implements Track {}
 
 	private record State(Identifier models, boolean powered, Track track) {}
 
@@ -124,7 +125,7 @@ public final class RailDiagonals implements ContextModels.Provider {
 		BENT.clear();
 		Map<Baked, ExtraModelKey<BlockStateModel>> baked = new HashMap<>();
 		Map<Identifier, Set<OctahedralGroup>> frames = new HashMap<>();
-		Map<Identifier, Set<OctahedralGroup>> bendTurns = new HashMap<>();
+		Map<Identifier, Set<Bend>> bends = new HashMap<>();
 		Map<Identifier, Set<Boolean>> powers = new HashMap<>();
 		Map<Identifier, List<Block>> blocksByModels = new HashMap<>();
 
@@ -165,7 +166,7 @@ public final class RailDiagonals implements ContextModels.Provider {
 				if (entry.getValue() instanceof Lie lie) {
 					frames.computeIfAbsent(models, m -> new HashSet<>()).add(frame(lie.up()));
 				} else if (entry.getValue() instanceof Bend bend) {
-					bendTurns.computeIfAbsent(models, m -> new HashSet<>()).add(bend.turn());
+					bends.computeIfAbsent(models, m -> new HashSet<>()).add(bend);
 				}
 			}
 			if (!tracks.isEmpty()) blocksByModels.computeIfAbsent(models, m -> new ArrayList<>()).add(block);
@@ -192,10 +193,12 @@ public final class RailDiagonals implements ContextModels.Provider {
 						}
 					}
 				}
-				for (OctahedralGroup turn : bendTurns.getOrDefault(models, Set.of())) {
-					for (int end = 0; end < 2; end++) {
+				for (Bend bend : bends.getOrDefault(models, Set.of())) {
+					for (int end = 0; end < bend.ends().size(); end++) {
 						for (String hand : HANDS) {
-							if (register(resources, add, baked, models, powered, "bend_" + end + "_" + hand, turn)) BENT.add(models);
+							if (register(resources, add, baked, models, powered, bend.piece() + "_" + end + "_" + hand, bend.turn())) {
+								BENT.add(models);
+							}
 						}
 					}
 				}
@@ -232,7 +235,7 @@ public final class RailDiagonals implements ContextModels.Provider {
 				BendEnd at = bend.ends().get(end);
 				String hand = handOf(level, pos.relative(at.exit()), at.exit(), at.up());
 				if (hand == null) continue;
-				BlockStateModel model = piece(models, here, "bend_" + end + "_" + hand, bend.turn());
+				BlockStateModel model = piece(models, here, bend.piece() + "_" + end + "_" + hand, bend.turn());
 				if (model != null) return model;
 			}
 			return null;
@@ -412,7 +415,8 @@ public final class RailDiagonals implements ContextModels.Provider {
 			List<BendEnd> ends = new ArrayList<>();
 			json.getAsJsonArray("ends").forEach(end -> ends.add(new BendEnd(
 				direction(end.getAsJsonObject().get("exit")), direction(end.getAsJsonObject().get("up")))));
-			return new Bend(Quadrant.fromXYAngles(x, y), List.copyOf(ends));
+			String piece = json.has("piece") ? json.get("piece").getAsString() : "bend";
+			return new Bend(Quadrant.fromXYAngles(x, y), piece, List.copyOf(ends));
 		}
 		var exits = json.getAsJsonArray("exits");
 		return new Lie(direction(json.get("up")), direction(exits.get(0)), direction(exits.get(1)),

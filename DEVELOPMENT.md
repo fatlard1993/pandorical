@@ -906,10 +906,10 @@ Track on a wall or a ceiling says how it lies in `pandorical/rails/<block>.json`
 `diagonals`, the model name its diagonal models sit under (a floor rail's, whose models are then
 turned onto the face); `keys`, the properties that pick a state; and `states`, from
 `key=value,...` to `up`, `exits` and, on a slope, `rising` (the exit going up the incline), all
-world directions. A bend off one face onto another gives `bend` (its blockstate `x` and `y`) and
-`ends` (each an `exit` and the `up` there) instead, and shares a diagonal's bend with
-`<rail>_diagonal_bend_<0|1>_<ne|nw>`, drawn in the bend's own model frame for a diagonal
-arriving at that end. Minecart Mania ships chords for vanilla's four rails and its own, and
+world directions. A bend off one face onto another gives `bend` (its blockstate `x` and `y`),
+`piece` (a name for its kind of bend, `bend` if not given) and `ends` (each an `exit` and the
+`up` there) instead, and shares a diagonal's bend with `<rail>_diagonal_<piece>_<0|1>_<ne|nw>`,
+drawn in the bend's own model frame for a diagonal arriving at that end. Minecart Mania ships chords for vanilla's four rails and its own, and
 describes its wall and ceiling track.
 
 **Joined fence gates.** A gate with the same gate beside it on its line, or below it, takes a
