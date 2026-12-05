@@ -1619,6 +1619,11 @@ off-screen, applies every mixin, joins a world, and fails on any mixin whose tar
 That is the smoke level, which runs no test body; `-Ptest.level=full` runs them, screens and
 clicks included.
 
+A test client is told not to throttle itself when idle (`inactivityFpsLimit` is set to
+`MINIMIZED` whenever `pandorical.test.level` is set). Nothing types under xvfb, so ten minutes in
+it would cap itself at 10 frames a second, and a client test ticks once a frame: every long run,
+`mc-test`'s one client for the whole suite above all, went at half speed. `AwakeClient` checks it.
+
 A mod whose tests need no client lists them under `"fabric-gametest"` in its
 `src/gametest/resources/fabric.mod.json` instead, and `gametest.gradle` gives it
 `./gradlew runGameTest`: a headless server, no xvfb, about half the time of a client run, with

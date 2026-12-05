@@ -17,6 +17,7 @@
 		],
 		"fabric-client-gametest": [
 			"justfatlard.pandorical.gametest.ShipFrames",
+			"justfatlard.pandorical.gametest.AwakeClient",
 			"justfatlard.pandorical.gametest.LaunchGate",
 			"justfatlard.pandorical.gametest.PackedContent",
 			"justfatlard.pandorical.gametest.NoticesAnswer",
