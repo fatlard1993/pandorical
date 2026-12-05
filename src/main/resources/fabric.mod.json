@@ -38,12 +38,12 @@
 		"fabric-api": "${fabricApiVersion}"
 	},
 	"conflicts": {
-		"chat_heads": "*",
 		"lambdynlights": "*",
 		"modmenu": "*"
 	},
 	"breaks": {
 		"moredoor-justfatlard": "<=1.0.17",
+		"chat_heads": "*",
 		"clumps": "*",
 		"drop-stacker": "*",
 		"getittogetherdrops": "*",

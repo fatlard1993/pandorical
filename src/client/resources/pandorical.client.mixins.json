@@ -81,6 +81,7 @@
     "ChatFacesMessageMixin",
     "ChatFacesSplitMixin",
     "ChatFacesLineMixin",
+    "ChatFacesSuggestionsMixin",
     "ChatDrawingAccessor",
     "ChatFocusedAccessor"
   ],
