@@ -1,11 +1,22 @@
 #!/usr/bin/env python3
-"""Generate Pandorical's mod menu icon: a Minecraft screen, which is what
-the library exists to let a server draw on your client.
+"""Generate Pandorical's mod menu icon: a screen the server sends, rising out
+of a command block.
+
+Pandorical lets a server draw screens, overlays and blocks on your client that
+vanilla has no way to show. So the icon is one of those screens in Pandorical's
+own colours (the slate panel and purple border its HUD and showcase draw), with
+a slot holding an item and two bars, coming up out of the block that stands for
+the server's side of it: a command block, drawn the way an inventory block is.
+
+The block is rendered isometrically with every face a vanilla texture at two
+icon pixels to a texel, sheared to the view, never resampled or smoothed, lit
+top, left and right like the game's block icons. The panel is drawn at the same
+two pixels to a GUI pixel, so the item in its slot is the vanilla sprite at x2.
 
 Pure stdlib PNG reader and writer (zlib + struct) so it runs without Pillow,
-the same script generated art approach as the rest of the suite. Deterministic:
-re-running produces identical bytes. Source pixels are read straight out of the
-vanilla Minecraft jar and scaled nearest neighbour, never smoothed.
+the same script generated art approach as the rest of the suite.
+Deterministic: re-running produces identical bytes. Source pixels are read
+straight out of the vanilla Minecraft jar.
 
 Usage: python3 generate_icon.py [path/to/minecraft.jar]
 """
@@ -189,84 +200,123 @@ def write_png(path, pixels):
     print("wrote %s (%dx%d)" % (path, width, height))
 
 
-def scale(pixels, n):
-    """Nearest neighbour only: these are pixel textures, never smooth them."""
-    return [[px for px in row for _ in range(n)] for row in pixels for _ in range(n)]
+SIZE = 128
+K = 2  # icon pixels to a texel, and to a GUI pixel
 
-def blank(width, height):
-    return [[CLEAR] * width for _ in range(height)]
-
-def rect(pixels, x0, y0, x1, y1, colour):
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            pixels[y][x] = colour
-
-
-# Vanilla widget palette, so the icon reads as a Minecraft screen rather than
-# as generic UI chrome.
+SKY = (0x8E, 0xB4, 0xEC, 0xFF)
+RIM = (0x16, 0x17, 0x1C, 0xFF)
 BLACK = (0x00, 0x00, 0x00, 0xFF)
-PANEL = (0xC6, 0xC6, 0xC6, 0xFF)
-LIGHT = (0xFF, 0xFF, 0xFF, 0xFF)
-SHADE = (0x55, 0x55, 0x55, 0xFF)
+# Pandorical's own panel colours, as its HUD and component showcase draw them.
+SLATE = (0x30, 0x38, 0x4C, 0xFF)
+PURPLE = (0x8C, 0x5A, 0xC6, 0xFF)
+GREEN = (0x17, 0xC8, 0x56, 0xFF)
+TITLE = (0xF0, 0xF0, 0xF0, 0xFF)
+# Vanilla slot bevel, as Pandorical's item slot component draws it.
 SLOT = (0x8B, 0x8B, 0x8B, 0xFF)
 SLOT_DARK = (0x37, 0x37, 0x37, 0xFF)
-BUTTON = (0x6A, 0x6A, 0x6A, 0xFF)
-BUTTON_LIGHT = (0xA8, 0xA8, 0xA8, 0xFF)
-BUTTON_DARK = (0x2E, 0x2E, 0x2E, 0xFF)
-ACCENT = (0x8C, 0x5A, 0xC6, 0xFF)
-ACCENT_DARK = (0x5E, 0x3B, 0x86, 0xFF)
-CONTENT = (0x17, 0xC8, 0x56, 0xFF)
-CONTENT_LIGHT = (0x6B, 0xEE, 0x9A, 0xFF)
+SLOT_LIGHT = (0xFF, 0xFF, 0xFF, 0xFF)
+LIGHT = (1.0, 0.82, 0.6)  # top, left, right, as the game lights block icons
 
-SLOT_COLUMNS = (4, 13, 22)
-SLOT_ROW = 14
+
+def shade(px, factor):
+    return (min(255, int(px[0] * factor)), min(255, int(px[1] * factor)),
+            min(255, int(px[2] * factor)), px[3])
+
+
+def frame(name):
+    """First frame of a texture; the command block's are animated strips."""
+    return vanilla(name)[:16]
+
+
+def iso_block(canvas, ox, oy, top, left, right):
+    """One full block in the isometric view of an inventory block: x runs
+    down to the right, z down to the left, y up. (ox, oy) is where the top
+    face's back corner lands. Returns the set of pixels it covers, for the
+    rim."""
+    s = 16 * K
+    covered = set()
+    for sy in range(oy, oy + 2 * s + 1):
+        for sx in range(ox - s, ox + s):
+            if not (0 <= sx < SIZE and 0 <= sy < SIZE):
+                continue
+            X = sx - ox + 0.5
+            Y = sy - oy + 0.5
+            x, z = Y + X / 2, Y - X / 2            # top face, y = s
+            if 0 <= x < s and 0 <= z < s:
+                tex, u, v, f = top, x, z, LIGHT[0]
+            else:
+                z = s - X                          # face toward +x
+                y = (s + z) / 2 + s - Y
+                if 0 <= z < s and 0 <= y < s:
+                    tex, u, v, f = right, s - z, s - y, LIGHT[2]
+                else:
+                    x = X + s                      # face toward +z
+                    y = (x + s) / 2 + s - Y
+                    if 0 <= x < s and 0 <= y < s:
+                        tex, u, v, f = left, x, s - y, LIGHT[1]
+                    else:
+                        continue
+            canvas[sy][sx] = shade(tex[int(v // K)][int(u // K)], f)
+            covered.add((sx, sy))
+    return covered
+
+
+def rim(canvas, covered):
+    """A dark line round the block so it holds against the sky at 32px."""
+    for sx, sy in list(covered):
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            nx, ny = sx + dx, sy + dy
+            if 0 <= nx < SIZE and 0 <= ny < SIZE and (nx, ny) not in covered:
+                canvas[ny][nx] = RIM
+
+
+def rect(canvas, x0, y0, x1, y1, colour):
+    """Fill x0 <= x < x1, y0 <= y < y1."""
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            canvas[y][x] = colour
+
+
+def sprite(canvas, art, left, top, n):
+    """Lay an item sprite at n pixels to a texel, nearest neighbour."""
+    for v, row in enumerate(art):
+        for u, px in enumerate(row):
+            if px[3] < 128:
+                continue
+            rect(canvas, left + u * n, top + v * n, left + (u + 1) * n, top + (v + 1) * n,
+                 px[:3] + (0xFF,))
+
+
+def screen(canvas, x0, y0, x1, y1):
+    """A Pandorical panel: black edge, purple border, slate body; a title
+    line and its purple rule; a vanilla slot with an enchanted book in it;
+    a purple bar and a shorter green one beside it."""
+    rect(canvas, x0 - 1, y0 - 1, x1 + 1, y1 + 1, BLACK)
+    rect(canvas, x0, y0, x1, y1, PURPLE)
+    rect(canvas, x0 + K, y0 + K, x1 - K, y1 - K, SLATE)
+    rect(canvas, x0 + 8, y0 + 7, x0 + 50, y0 + 10, TITLE)
+    rect(canvas, x0 + 6, y0 + 14, x1 - 6, y0 + 16, PURPLE)
+    sx, sy, inner = x0 + 8, y0 + 21, 16 * K
+    rect(canvas, sx, sy, sx + inner + 4, sy + inner + 4, SLOT)
+    rect(canvas, sx, sy, sx + inner + 4, sy + 2, SLOT_DARK)
+    rect(canvas, sx, sy, sx + 2, sy + inner + 4, SLOT_DARK)
+    rect(canvas, sx, sy + inner + 2, sx + inner + 4, sy + inner + 4, SLOT_LIGHT)
+    rect(canvas, sx + inner + 2, sy, sx + inner + 4, sy + inner + 4, SLOT_LIGHT)
+    sprite(canvas, vanilla("item/enchanted_book.png"), sx + 2, sy + 2, K)
+    rect(canvas, x0 + 50, y0 + 23, x1 - 8, y0 + 31, PURPLE)
+    rect(canvas, x0 + 50, y0 + 37, x0 + 82, y0 + 45, GREEN)
 
 
 def build_icon():
-    """Pandorical ships no content textures of its own: it draws other mods'
-    UI on the client. So the icon is a screen. Title bar, a row of slots with
-    one server pushed item sitting in the middle one, and a button. Composed
-    at 32x32 and scaled by four, which keeps every feature at least two pixels
-    wide once the mod menu draws it small."""
-    canvas = blank(32, 32)
-    x0, y0, x1, y1 = 1, 2, 30, 29
-
-    rect(canvas, x0, y0, x1, y1, BLACK)
-    rect(canvas, x0 + 1, y0 + 1, x1 - 1, y1 - 1, PANEL)
-    for x in range(x0 + 1, x1):
-        canvas[y0 + 1][x] = LIGHT
-        canvas[y1 - 1][x] = SHADE
-    for y in range(y0 + 1, y1):
-        canvas[y][x0 + 1] = LIGHT
-        canvas[y][x1 - 1] = SHADE
-
-    rect(canvas, x0 + 2, y0 + 2, x1 - 2, y0 + 7, ACCENT)
-    rect(canvas, x0 + 2, y0 + 7, x1 - 2, y0 + 7, ACCENT_DARK)
-    rect(canvas, x0 + 4, y0 + 4, x0 + 13, y0 + 5, LIGHT)   # title line
-
-    for index, sx in enumerate(SLOT_COLUMNS):
-        sy = SLOT_ROW
-        rect(canvas, sx, sy, sx + 6, sy + 6, SLOT)
-        for k in range(7):
-            canvas[sy][sx + k] = SLOT_DARK
-            canvas[sy + k][sx] = SLOT_DARK
-            canvas[sy + 6][sx + k] = LIGHT
-            canvas[sy + k][sx + 6] = LIGHT
-        canvas[sy + 6][sx] = SLOT_DARK
-        if index == 1:
-            rect(canvas, sx + 1, sy + 1, sx + 5, sy + 5, CONTENT)
-            rect(canvas, sx + 2, sy + 2, sx + 3, sy + 3, CONTENT_LIGHT)
-
-    bx0, by0, bx1, by1 = 8, 23, 23, 26
-    rect(canvas, bx0, by0, bx1, by1, BUTTON)
-    for x in range(bx0, bx1 + 1):
-        canvas[by0][x] = BUTTON_LIGHT
-        canvas[by1][x] = BUTTON_DARK
-    for y in range(by0, by1 + 1):
-        canvas[y][bx0] = BUTTON_LIGHT
-        canvas[y][bx1] = BUTTON_DARK
-    rect(canvas, bx0 + 4, by0 + 2, bx1 - 4, by0 + 2, LIGHT)   # button label
-    return scale(canvas, 4)
+    """The block sits at the foot, centred; the panel fills the top and
+    overlaps the block's top corner, so it reads as coming up out of it."""
+    canvas = [[SKY] * SIZE for _ in range(SIZE)]
+    covered = iso_block(canvas, 64, 64, frame("block/command_block_back.png"),
+                        frame("block/command_block_side.png"),
+                        frame("block/command_block_front.png"))
+    rim(canvas, covered)
+    screen(canvas, 12, 3, 116, 65)
+    return canvas
 
 
 if __name__ == "__main__":
