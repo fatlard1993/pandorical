@@ -25,7 +25,7 @@ None of this is Pandorical's own content: no items, no blocks, no recipes, nothi
 ## Do I need it?
 
 - **Playing on a server that uses it**: yes, and you will usually be told. Without it, a mod built on Pandorical either degrades quietly (an item shows a raw name instead of a proper one) or refuses outright, telling you in chat that Pandorical is required.
-- **Playing on a vanilla or unrelated server**: the handshake never happens and nothing draws. What it leaves is sixteen rebindable "Pandorical Action" rows in your controls screen, which sit there unused until a server names them, and one habit in every container screen: dragging with an empty hand moves every stack you cross. `container_habits=false` in `config/pandorical-client.properties` turns it off.
+- **Playing on a vanilla or unrelated server**: the handshake never happens and nothing draws. What it leaves is sixteen rebindable "Pandorical Action" rows in your controls screen, which sit there unused until a server names them, and one habit in every container screen: dragging with an empty hand moves every stack you cross, though a crafting, furnace or trade output only with shift held, so a stray drag does not spend a stack of ingredients. `container_habits=false` in `config/pandorical-client.properties` turns it off.
 - **Running a server**: install it on the server too, alongside whichever mods depend on it. It is the one mod in this suite that belongs on both sides.
 
 ## The Mod Menu
