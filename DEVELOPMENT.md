@@ -1549,3 +1549,11 @@ Only `client.api` is kept stable; the rest are classes a client mod can reach, a
 off-screen, applies every mixin, joins a world, and fails on any mixin whose target has moved.
 That is the smoke level, which runs no test body; `-Ptest.level=full` runs them, screens and
 clicks included.
+
+A mod whose tests need no client lists them under `"fabric-gametest"` in its
+`src/gametest/resources/fabric.mod.json` instead, and `gametest.gradle` gives it
+`./gradlew runGameTest`: a headless server, no xvfb, about half the time of a client run, with
+the same `-Ptest.level`. Its tests are `@GameTest` methods; `ServerSmoke` in the test kit is
+`Smoke`'s server half (`loaded`, `run`, `full`, and `player` for a survival player whose tick runs).
+Any `"fabric-client-gametest"` entries such a mod keeps are its pictures, run only with
+`-Ppictures`.

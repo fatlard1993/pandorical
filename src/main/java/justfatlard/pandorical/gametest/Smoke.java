@@ -31,9 +31,6 @@ import java.util.function.Consumer;
 public final class Smoke {
 	private Smoke() {}
 
-	/** Chosen by {@code -Ptest.level=full}; anything else is a smoke run. */
-	private static final String LEVEL = System.getProperty("pandorical.test.level", "smoke");
-
 	/**
 	 * Whether this is the thorough run.
 	 *
@@ -47,7 +44,8 @@ public final class Smoke {
 	 * unless this is true.
 	 */
 	public static boolean full() {
-		return "full".equalsIgnoreCase(LEVEL);
+		// Chosen by -Ptest.level=full, and read in one place for client and server tests alike.
+		return ServerSmoke.full();
 	}
 
 	/** Set once a smoke run has been into a world: one join answers "does it load" for the run. */

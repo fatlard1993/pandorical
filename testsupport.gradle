@@ -1,5 +1,5 @@
-// Pandorical's test kit on a mod's game tests: Smoke and the rest from the main source set, and
-// Pictures from the client one, all in the testsupport jar. Applied by gametest.gradle, and by the
+// Pandorical's test kit on a mod's game tests: Smoke, ServerSmoke and the rest from the main source
+// set, and Pictures from the client one, all in the testsupport jar. Applied by gametest.gradle, and by the
 // mods that set their game tests up for themselves, which otherwise never saw the kit at all:
 //
 //     apply from: file("../pandorical/testsupport.gradle")
@@ -34,7 +34,7 @@ if (sourceSets.findByName('gametest') != null && pandoricalRoot.exists()
 	// evaluated and this runs before that: a path is looked up when the graph is built, a task is
 	// looked up now and is not there yet.
 	if (rootProject.findProject(':pandorical') != null) {
-		tasks.matching { it.name in ['compileGametestJava', 'runClientGameTest'] }
+		tasks.matching { it.name in ['compileGametestJava', 'runClientGameTest', 'runGameTest'] }
 			.configureEach { dependsOn ':pandorical:testSupportJar' }
 	}
 }
