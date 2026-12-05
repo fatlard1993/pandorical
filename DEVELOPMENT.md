@@ -1534,6 +1534,42 @@ is said under the setting. `changed()` tells the server the values moved some ot
 setting given no `defaultsTo` has no reset, since whatever it held when declared need not be its
 default.
 
+### Config files
+
+A mod whose settings are a config file can hand Pandorical the class and let it keep both:
+
+```java
+public final class MyConfig {
+    @Section("Bars")
+    @Entry(description = "In pixels")
+    @Range(min = 1, max = 4, step = 0.5)
+    public double height = 2;
+
+    @Color
+    public int tint = 0xFFE0E0E0;
+
+    public Mode mode = Mode.ALWAYS;      // an enum is a choice; @Label names a constant
+
+    @Text(maxLength = 32)
+    public List<String> hidden = new ArrayList<>();
+
+    @Restart
+    public boolean fancy = true;
+}
+
+ConfigFile<MyConfig> config = PandoricalClientApi.config("my-mod", "My Mod", MyConfig.class);
+config.get().height;                     // the live values
+```
+
+`PandoricalApi.config(...)` does the same for a server config, as server settings for ops. The
+file is `config/<modId>.json`; every field that is not static or transient is a setting, in the
+order declared, its label made from its name unless `@Entry` gives one, and its default the value
+a new instance holds. Fields are `boolean`, `int` (with `@Color`, a colour), `double`, `float`,
+`String`, an enum or `List<String>`; anything else is refused at init, naming the field. A file
+that will not parse is set aside beside itself and the defaults used. The JSON is the fields by
+name, so a file Cloth Config's AutoConfig wrote with its Gson serializer reads as it is; see
+[MIGRATING-FROM-CLOTH.md](MIGRATING-FROM-CLOTH.md).
+
 `serverGroup` declares a mod's **server settings**: one value for everyone, shown to ops alone
 under their own heading on the mod's page, and refused to anyone else from the command too. They
 are for what a mod would otherwise keep in a config file - rates, cooldowns, world-shaping
@@ -1656,6 +1692,7 @@ the dead player's copy.
 A mod with no server half reaches Pandorical from the client. What the suite's client mods use:
 
 - `PandoricalClientApi.settings()`: a page in the mod menu, see Settings.
+- `PandoricalClientApi.config(...)`: a config file shown as that page, see Config files.
 - `NavigableScreen`: where a Pandorical screen's interactive parts are, for a navigator.
 - `PandoricalContainerScreen#getRecipeStation()`: what a crafting screen crafts, for a recipe book.
 - `InputHints`: whether the hands in use are a pad or a keyboard, which hint lines read.

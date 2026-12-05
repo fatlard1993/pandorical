@@ -321,6 +321,15 @@ public final class PandoricalApi {
 
     public static SettingsApi settings() { return SETTINGS; }
 
+    /**
+     * A server config kept in {@code config/<modId>.json} and shown as the mod's server settings,
+     * to ops. Declare once at init; read the live values with
+     * {@link justfatlard.pandorical.api.config.ConfigFile#get()}, which the settings write through.
+     */
+    public static <T> justfatlard.pandorical.api.config.ConfigFile<T> config(String modId, String modName, Class<T> type) {
+        return justfatlard.pandorical.config.ServerConfigs.bind(SETTINGS, modId, modName, type);
+    }
+
     /** What a worker running a program (a golem, an NPC) may open or break, by its owner. */
     public static WorkRightsApi workRights() { return justfatlard.pandorical.work.WorkRights.INSTANCE; }
 
