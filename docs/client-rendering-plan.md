@@ -70,6 +70,25 @@ A torch, a glowing item or a burning mob lights the blocks around it while it mo
   Read how it does it before choosing a lightmap approach, and test with Sodium from the first spike.
 - Bedrock players see nothing from it (Geyser has no dynamic lights); nothing breaks for them.
 
+## Moving structures (built)
+
+A structure is drawn from one baked mesh per structure, rebuilt when its blocks or the light where
+it stands change [V: `client/structure/StructureMesh.java`, `StructureMeshes.java`]. The solid and
+cutout layers are drawn by Pandorical's own feature renderer, registered through Fabric's
+`FeatureRendererRegistry`, in the frame's solid phase with vanilla's moving-block pipelines and
+textures [V: `StructureMeshRenderer.java`], the structure's turn in the model-view and where it
+stands from the camera in the model offset, so the fog measures from the camera; translucent quads
+go to the frame's sorted translucent phase as one submit, placed by their middle, and are sorted
+among themselves every frame [V: `StructureTranslucentRenderer.java`]. None of it is chunk rendering, so Sodium's chunk renderer is not in the way
+[I: to be checked under Sodium, and under Iris, which may want its own programs for a pipeline drawn
+outside a render type]. If the meshes are submitted and never drawn for 30 frames running, as when
+a mod replaces the feature pass, structures go back to block-by-block drawing for the session.
+Light the structure carries, its own glowing blocks' and any light blocks a mod moves along with
+it, is held steady at bake [V: `CarriedLight.java`]; light from outside bakes it again, two levels
+changed at most twice a second and one level at most every five seconds. Dynamic lights are outside
+light; Pandorical's light hook turns a mesh's relative positions into world ones. With
+LambDynamicLights installed, structures are drawn block by block so its hook sees world positions.
+
 ## Order
 
 Dynamic lights first: it adds something players see, with no gamble on a performance gain. Then
