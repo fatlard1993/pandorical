@@ -1467,20 +1467,72 @@ PandoricalApi.settings().group("block-tip", "Block Tip")
     .backedBy(player -> ..., (player, value) -> ...);
 ```
 
-Four kinds of setting: a **toggle**, a **choice** among named options, a **number** with a
-range and step, and a **list** of the player's own entries, each with a button that takes it
-off - for what a mod collects by command or by play, where seeing the list and pruning it is
-the whole ask. Each is read with `get(player)` and written with `set(player, value)`, and takes
-`onChange` listeners. Values are kept per player by Pandorical, on the overworld, unless the
-mod already keeps them, in which case `backedBy` makes the screen another way to reach the mod's
-own store and the two can never disagree. A change from the screen re-labels the control in
-place, and lays the page out again only when a setting may have appeared or gone.
+Kinds of setting:
+
+| Kind | Declared with | Value |
+|---|---|---|
+| **toggle** | `toggle(key, label, fallback)` | `Boolean` |
+| **choice** among named options | `choice(key, label, options, fallback)`, optionally with a picture per option | `String` (the option's id) |
+| **number** | `number(key, label, min, max, step, fallback)` | `Integer` |
+| **decimal** | `decimal(key, label, min, max, step, fallback)`: shown with the step's decimal places, typed values snapped to the step | `Double` |
+| **text** | `text(key, label, maxLength, fallback)` | `String` |
+| **colour** | `color(key, label, alpha, fallback)`: a swatch and a hex field; with `alpha` false always opaque | `Integer` (ARGB) |
+| **list** the player edits | `strings(key, label, maxLength, fallback)`: entries added, edited and removed | `List<String>` |
+| **list** the player prunes | `list(key, label, entries, remove)`: for what a mod collects by command or by play | `String` |
+
+Numbers, decimals, text and colours are typed into fields on the page, and stored as they are
+typed when they will do. Each setting is read with `get(player)` and written with `set(player,
+value)`, and takes `onChange` listeners. Values are kept per player by Pandorical, on the
+overworld, unless the mod already keeps them, in which case `backedBy` makes the screen another
+way to reach the mod's own store and the two can never disagree. A change from the screen
+re-labels the control in place, and lays the page out again only when a setting may have
+appeared or gone.
+
+What else a setting can say about itself:
+
+- `check(value -> problem)`: refuse a value a player gives, from the page, the command or a form.
+  Return why, said to the player as it stands, or null to take it. A list's check sees the whole
+  list, so it can refuse a duplicate. `set` from code is not checked.
+- `enabledWhen(...)`: shown, but unchangeable until the condition holds, for a setting that means
+  nothing until another is set. `shownWhen` hides it instead.
+- `requiresRestart()`: the page says the change waits for a restart, and so does the change.
+- `fallback()` and `reset(player)`: every setting with a default gets a reset button beside its
+  control while it differs, and each section of a page gets **Reset all**.
+
+A page can be arranged:
+
+- `section(title, description, collapsed)` puts a heading before the settings declared after it
+  on the same `group(...)` handle, until the next section. Each `group(...)` call starts outside any
+  section, and what is declared outside one goes above the page's first heading, so one part of a
+  mod declaring a section never captures what another part declares on the same page. A collapsed one starts folded, and each player opens it for themselves.
+- `note(text)` puts a paragraph between the settings declared before and after it.
+
+From the command, `/pandorical settings <mod> <key> <value>` takes every kind: a colour as
+`#RRGGBB`, a list as `add <entry>`, `remove <entry>`, `clear` or the whole list separated by
+commas. `/pandorical settings reset <mod> [key]` puts one setting, or all of a mod's, back.
 
 A client-side mod, with no server half to declare anything, declares from the client instead:
-`PandoricalClientApi.settings().group(...)` takes the first three kinds, each as a getter and a
-setter over whatever the mod already keeps. The client tells the server what it has after the
-hello, the mod appears in the same menu marked *this client*, and a change made there is handed
-back to the client to apply. `changed()` tells the server the values moved some other way.
+`PandoricalClientApi.settings().group(...)` takes the same kinds, sections and notes, each kind
+as a getter and a setter over whatever the mod already keeps. What `check`, `restart`,
+`enabledWhen` and `defaultsTo` say applies to the setting declared just before them:
+
+```java
+PandoricalClientApi.settings().group("my-mod", "My Mod")
+    .section("Bars")
+    .decimal("height", "Bar height", "In pixels", 1, 4, 0.5, () -> config.height, v -> config.height = v)
+    .defaultsTo(2.0)
+    .check((Double v) -> v == 3.5 ? "3.5 draws blurry" : null)
+    .color("tint", "Bar colour", "", false, () -> config.tint, v -> config.tint = v)
+    .defaultsTo(0xFFE0E0E0);
+```
+
+Those settings show on the title screen too: the mods list there gives a mod with any a
+**Settings** button, drawn by the client with no server involved. On a server, the client tells
+it what it has after the hello, the mod appears in the same menu marked *this client*, and a
+change made there is handed back to the client to apply, where its check runs; a refused value
+is said under the setting. `changed()` tells the server the values moved some other way. A
+setting given no `defaultsTo` has no reset, since whatever it held when declared need not be its
+default.
 
 `serverGroup` declares a mod's **server settings**: one value for everyone, shown to ops alone
 under their own heading on the mod's page, and refused to anyone else from the command too. They

@@ -39,6 +39,8 @@ public final class SettingsCommand {
             "The same as a list of lines in chat.");
         PandoricalApi.commandHelp().describe("/pandorical settings <mod> <key> <value>",
             "Change one setting by name, without the screen.");
+        PandoricalApi.commandHelp().describe("/pandorical settings reset <mod> [key]",
+            "Put one setting, or all of a mod's, back to the default.");
 
         dispatcher.register(Commands.literal("pandorical")
             .then(Commands.literal("mods")
@@ -60,6 +62,14 @@ public final class SettingsCommand {
             .then(Commands.literal("settings")
                 .executes(context -> open(context.getSource(), settings))
                 .then(Commands.literal("list").executes(context -> list(context.getSource(), settings)))
+                .then(Commands.literal("reset")
+                    .then(Commands.argument("mod", StringArgumentType.word())
+                        .executes(context -> reset(context.getSource(), settings,
+                            StringArgumentType.getString(context, "mod"), null))
+                        .then(Commands.argument("key", StringArgumentType.word())
+                            .executes(context -> reset(context.getSource(), settings,
+                                StringArgumentType.getString(context, "mod"),
+                                StringArgumentType.getString(context, "key"))))))
                 .then(Commands.argument("mod", StringArgumentType.word())
                     .then(Commands.argument("key", StringArgumentType.word())
                         .then(Commands.argument("value", StringArgumentType.greedyString())
@@ -185,7 +195,11 @@ public final class SettingsCommand {
             source.sendFailure(text("pandorical.settings.hidden"));
             return 0;
         }
-        T parsed = setting.parse(value.trim());
+        if (!console && !setting.enabled(player)) {
+            source.sendFailure(Component.literal(setting.label() + " cannot be changed until the settings it waits on allow it."));
+            return 0;
+        }
+        T parsed = setting.parseFor(player, value.trim());
         if (parsed == null) {
             String accepts = setting.accepts();
             source.sendFailure(accepts.isEmpty()
@@ -193,11 +207,42 @@ public final class SettingsCommand {
                 : text("pandorical.settings.bad_value_takes", value, setting.label(), accepts));
             return 0;
         }
+        String refused = setting.problem(parsed);
+        if (refused != null) {
+            source.sendFailure(Component.literal(setting.label() + ": " + refused));
+            return 0;
+        }
         setting.set(player, parsed);
         source.sendSuccess(() -> hidden
             ? text("pandorical.settings.console_kept")
             : text("pandorical.settings.set", setting.label(), setting.shown(player)), false);
+        if (setting.restart && !hidden) source.sendSuccess(() -> Component.literal(setting.label() + ": " + setting.restartLine()), false);
         return 1;
+    }
+
+    /** One setting back to its default, or every setting of a mod the player may change. */
+    private static int reset(CommandSourceStack source, SettingsRegistry settings, String mod, String key)
+            throws CommandSyntaxException {
+        boolean console = source.getPlayer() == null;
+        ServerPlayer player = actor(source);
+        int count = 0;
+        for (SettingsRegistry.GroupImpl group : settings.groups()) {
+            if (!group.modId.equals(mod)) continue;
+            if (console ? !group.server : group.server && !SettingsRegistry.isOp(player)) continue;
+            for (SettingsRegistry.SettingImpl<?> setting : group.settings) {
+                if (key != null && !setting.key.equals(key)) continue;
+                if (!setting.resettable() || (!console && (!setting.visible(player) || !setting.enabled(player)))) continue;
+                setting.reset(player);
+                count++;
+            }
+        }
+        if (count == 0) {
+            source.sendFailure(text("pandorical.settings.unknown", key == null ? mod : mod + " " + key));
+            return 0;
+        }
+        int reset = count;
+        source.sendSuccess(() -> Component.literal(reset == 1 ? "Back to its default." : reset + " settings back to their defaults."), false);
+        return count;
     }
 
     /** The fallback text for a vanilla client, which has no Pandorical lang. */

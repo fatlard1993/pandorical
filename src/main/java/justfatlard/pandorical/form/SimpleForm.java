@@ -54,7 +54,7 @@ public final class SimpleForm {
 
 	public static final String SUBMIT = "submit";
 
-	sealed interface Field permits Toggle, Choice, Number, Text {
+	sealed interface Field permits Toggle, Choice, Number, Decimal, Text {
 		String key();
 		String label();
 		InputControl control();
@@ -97,6 +97,20 @@ public final class SimpleForm {
 				.filter(Float::isFinite)
 				.map(Math::round)
 				.filter(n -> n >= min && n <= max)
+				.map(String::valueOf).orElse(null);
+		}
+	}
+
+	record Decimal(String key, String label, double min, double max, double step, double initial) implements Field {
+		public InputControl control() {
+			return new NumberRangeInput(WIDTH, Component.literal(label), "options.generic_value",
+				new NumberRangeInput.RangeInfo((float) min, (float) max, Optional.of((float) initial), Optional.of((float) step)));
+		}
+
+		public String read(Tag tag) {
+			return tag.asNumber().map(n -> n.doubleValue())
+				.filter(Double::isFinite)
+				.filter(n -> n >= min - step / 2 && n <= max + step / 2)
 				.map(String::valueOf).orElse(null);
 		}
 	}
@@ -151,6 +165,10 @@ public final class SimpleForm {
 
 	public SimpleForm number(String key, String label, int min, int max, int step, int initial) {
 		return field(new Number(key, label, min, max, Math.max(1, step), Math.clamp(initial, min, max)));
+	}
+
+	public SimpleForm decimal(String key, String label, double min, double max, double step, double initial) {
+		return field(new Decimal(key, label, min, max, step, Math.clamp(initial, min, max)));
 	}
 
 	public SimpleForm text(String key, String label, String initial, int maxLength) {

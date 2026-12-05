@@ -2,6 +2,7 @@ package justfatlard.pandorical.client.mods;
 
 import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.client.settings.ClientModFiles;
+import justfatlard.pandorical.client.settings.ClientSettings;
 import justfatlard.pandorical.client.settings.ModsScreenActions;
 import justfatlard.pandorical.protocol.ClientModAboutC2S;
 import justfatlard.pandorical.protocol.ClientModFilesC2S;
@@ -150,6 +151,10 @@ public final class ModListScreen extends Screen {
 		int y = 24 + ICON + 6;
 		if (entry != null) {
 			int x = paneX();
+			ClientSettings.GroupImpl settings = entry.on() ? ClientSettings.INSTANCE.groupOf(entry.id()) : null;
+			if (settings != null) {
+				x = button(x, y, "Settings", () -> minecraft.gui.setScreen(new ClientSettingsScreen(this, settings)));
+			}
 			if (entry.on() && ModConfigScreens.has(entry.id())) {
 				x = button(x, y, "Configure", () -> ModsScreenActions.openConfigOver(this, entry.id()));
 			}

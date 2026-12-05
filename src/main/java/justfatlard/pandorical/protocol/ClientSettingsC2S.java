@@ -16,9 +16,51 @@ public record ClientSettingsC2S(List<Mod> mods) implements CustomPacketPayload {
     public static final Type<ClientSettingsC2S> TYPE =
         new Type<>(Identifier.fromNamespaceAndPath("pandorical", "client_settings"));
 
-    /** {@code kind} is toggle, choice or number; {@code options} carry a choice's ids and labels. */
+    /**
+     * {@code kind} is toggle, choice or number here; {@link ClientSettings2C2S} adds decimal, text,
+     * color, strings, section and note. {@code options} carry a choice's ids and labels, and
+     * {@code attrs} what the later kinds need, which this packet does not carry.
+     */
     public record Setting(String key, String label, String description, String kind,
-            Map<String, String> options, int min, int max, int step, String value) {
+            Map<String, String> options, int min, int max, int step, String value, Map<String, String> attrs) {
+        public Setting(String key, String label, String description, String kind,
+                Map<String, String> options, int min, int max, int step, String value) {
+            this(key, label, description, kind, options, min, max, step, value, Map.of());
+        }
+
+        public Setting withValue(String value) {
+            return new Setting(key, label, description, kind, options, min, max, step, value, attrs);
+        }
+
+        public String attr(String name, String fallback) {
+            return attrs.getOrDefault(name, fallback);
+        }
+
+        /** The v1 fields followed by the attributes. */
+        static final StreamCodec<ByteBuf, Setting> V2_CODEC = new StreamCodec<>() {
+            @Override
+            public Setting decode(ByteBuf buf) {
+                Setting base = STREAM_CODEC.decode(buf);
+                int n = ByteBufCodecs.VAR_INT.decode(buf);
+                Map<String, String> attrs = new LinkedHashMap<>();
+                for (int i = 0; i < n; i++) {
+                    attrs.put(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf));
+                }
+                return new Setting(base.key(), base.label(), base.description(), base.kind(), base.options(),
+                    base.min(), base.max(), base.step(), base.value(), attrs);
+            }
+
+            @Override
+            public void encode(ByteBuf buf, Setting v) {
+                STREAM_CODEC.encode(buf, v);
+                ByteBufCodecs.VAR_INT.encode(buf, v.attrs().size());
+                for (var attr : v.attrs().entrySet()) {
+                    ByteBufCodecs.STRING_UTF8.encode(buf, attr.getKey());
+                    ByteBufCodecs.STRING_UTF8.encode(buf, attr.getValue());
+                }
+            }
+        };
+
         static final StreamCodec<ByteBuf, Setting> STREAM_CODEC = new StreamCodec<>() {
             @Override
             public Setting decode(ByteBuf buf) {
@@ -78,7 +120,11 @@ public record ClientSettingsC2S(List<Mod> mods) implements CustomPacketPayload {
 
     public record Mod(String id, String name, String version, String authors, String description,
             List<ModCatalog.Line> readme, List<Setting> settings) {
-        static final StreamCodec<ByteBuf, Mod> STREAM_CODEC = new StreamCodec<>() {
+        static final StreamCodec<ByteBuf, Mod> STREAM_CODEC = codec(Setting.STREAM_CODEC);
+        static final StreamCodec<ByteBuf, Mod> V2_CODEC = codec(Setting.V2_CODEC);
+
+        private static StreamCodec<ByteBuf, Mod> codec(StreamCodec<ByteBuf, Setting> settingCodec) {
+          return new StreamCodec<>() {
             @Override
             public Mod decode(ByteBuf buf) {
                 String id = ByteBufCodecs.STRING_UTF8.decode(buf);
@@ -87,7 +133,7 @@ public record ClientSettingsC2S(List<Mod> mods) implements CustomPacketPayload {
                 String authors = ByteBufCodecs.STRING_UTF8.decode(buf);
                 String description = ByteBufCodecs.STRING_UTF8.decode(buf);
                 List<ModCatalog.Line> readme = LINE_CODEC.apply(ByteBufCodecs.list()).decode(buf);
-                List<Setting> settings = Setting.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf);
+                List<Setting> settings = settingCodec.apply(ByteBufCodecs.list()).decode(buf);
                 return new Mod(id, name, version, authors, description, readme, settings);
             }
 
@@ -99,9 +145,10 @@ public record ClientSettingsC2S(List<Mod> mods) implements CustomPacketPayload {
                 ByteBufCodecs.STRING_UTF8.encode(buf, v.authors());
                 ByteBufCodecs.STRING_UTF8.encode(buf, v.description());
                 LINE_CODEC.apply(ByteBufCodecs.list()).encode(buf, v.readme());
-                Setting.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, v.settings());
+                settingCodec.apply(ByteBufCodecs.list()).encode(buf, v.settings());
             }
-        };
+          };
+        }
     }
 
     public static final StreamCodec<ByteBuf, ClientSettingsC2S> STREAM_CODEC = new StreamCodec<>() {
