@@ -4,6 +4,16 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.44.0": [
+      "Mods can offer more kinds of setting: decimals, text, colours and lists you edit, typed straight into the page, with headings that fold, notes, and a reset button beside anything changed from its default.",
+      "A client mod's settings can be changed from the title screen's mods list, before joining anything.",
+      "Each status effect icon has a bar showing how long the effect has left, on the HUD and in the inventory, with its colour, edge, direction and size yours to set under Pandorical's client settings, and HUD icons can write their time left and level over themselves.",
+      "A night sped up by sleeping can grow crops, run furnaces, settle snow and keep animals and monsters living with it, wait for the sleeping percentage, and count down to dawn in the action bar.",
+      "Dropped stacks can merge from up to 16 blocks apart and their own distance above and below, merge the moment they land, and be kept apart by item or tag, from the settings or a data pack.",
+   "Dragging across a crafting, furnace or trade output no longer takes everything it can make; hold shift to sweep one.",
+      "Faces in chat can sit before the sender's name or at the start of the line, find senders from nicknames and the tab list when the server does not say, and show in name suggestions too.",
+      "Status Effect Bars, Status Effect Timer, Minimal Effect HUD, Chat Heads, SleepWarp, Get It Together, Drops!, Drop Stacker and Clumps can no longer be installed alongside Pandorical, which now does everything they did; the first start without one keeps what you had set in it."
+    ],
     "15.43.0": [
       "Copper golem programs can be run by other mods' workers too, such as an NPC carrying from a barrel to a chest, with the same steps and the same locks respected.",
       "A program can turn a worker to look at a place, the nearest player or the nearest of a mob, and a worker that can speak can say a line."
