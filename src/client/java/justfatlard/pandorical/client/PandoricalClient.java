@@ -119,9 +119,19 @@ public class PandoricalClient implements ClientModInitializer {
         // once a frame, so that halves a long run's speed: a suite in one client, learning-blocks.
         // Every tick, not once: Fabric puts every option back to its launch value before each test.
         if (System.getProperty("pandorical.test.level") != null) {
+            // A test draws every frame in software, and a frame drawn is a tick taken: the cheap way,
+            // unless the run keeps pictures, which should look as a player sees the game.
+            boolean cheap = !Boolean.getBoolean("pandorical.pictures");
             ClientTickEvents.START_CLIENT_TICK.register(client -> {
                 var limit = client.options.inactivityFpsLimit();
                 if (limit.get() != net.minecraft.client.InactivityFpsLimit.MINIMIZED) limit.set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+                if (!cheap) return;
+                var options = client.options;
+                if (options.ambientOcclusion().get()) options.ambientOcclusion().set(false);
+                if (options.entityShadows().get()) options.entityShadows().set(false);
+                if (options.biomeBlendRadius().get() != 0) options.biomeBlendRadius().set(0);
+                if (options.enableVsync().get()) options.enableVsync().set(false);
+                if (options.cloudStatus().get() != net.minecraft.client.CloudStatus.OFF) options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
             });
         }
         // The load guard is raised again for every join, from the first configuration packet.
