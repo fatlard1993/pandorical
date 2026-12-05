@@ -131,7 +131,8 @@ public final class NoticesAnswer implements FabricClientGameTest {
 				throw new AssertionError("the answer came back as " + heard.get());
 			}
 			session.onServer(server -> {
-				if (PandoricalApi.notices().waiting(session.player()) != 0) {
+				// One fewer than landed, not none: whatever else is in the tray is still there.
+				if (PandoricalApi.notices().waiting(session.player()) != landed.get() - 1) {
 					throw new AssertionError("answering did not spend the notice");
 				}
 			});
