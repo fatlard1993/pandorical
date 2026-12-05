@@ -367,6 +367,9 @@ public final class Pictures {
 	 * largest a 1920 by 1080 window allows, so trimming is what makes the panel fill the picture.
 	 */
 	public static Path shootScreen(ClientGameTestContext context, TestServerConnection connection, String name) {
+		// Nothing to take, so nothing to crop: without this it went on to crop the file shoot did not
+		// write, and failed every test that pictures a screen on any run without -Ppictures.
+		if (!wanted()) return Path.of(name + ".png (not taken: run with -Ppictures)");
 		// The mouse to the corner, off the panel: left where it was, it lights up whichever slot it
 		// happens to sit over.
 		context.runOnClient(client -> {
