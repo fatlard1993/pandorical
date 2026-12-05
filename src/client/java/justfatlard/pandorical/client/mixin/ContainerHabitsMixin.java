@@ -49,6 +49,10 @@ public abstract class ContainerHabitsMixin {
 
 		boolean rightButton = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
 		if (!rightButton && event.button() != InputConstants.MOUSE_BUTTON_LEFT) return;
+		// An output slot (crafting, furnace, trade) crafts or takes everything it can on a quick-move:
+		// swept over by accident it would spend a stack of ingredients, so it takes shift, and is
+		// never the source of a one-item move.
+		if (pandorical$isOutput(this.hoveredSlot) && (rightButton || !pandorical$shiftDown())) return;
 		if (!pandorical$swept.add(this.hoveredSlot.index)) return;
 
 		if (rightButton) {
@@ -93,7 +97,17 @@ public abstract class ContainerHabitsMixin {
 		return empty;
 	}
 
-	private static boolean pandorical$isPlayerSide(Slot slot) {
+	/** A slot that will not take back what it holds is one things only come out of. */
+	private static boolean pandorical$isOutput(Slot slot) {
+		return !slot.mayPlace(slot.getItem());
+	}
+
+	private static boolean pandorical$shiftDown() {
+		return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+			|| InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+	}
+
+		private static boolean pandorical$isPlayerSide(Slot slot) {
 		return slot.container instanceof Inventory;
 	}
 
