@@ -45,6 +45,9 @@
 		"modmenu": "*",
 		"sleepwarp": "*"
 	},
+	"breaks": {
+		"moredoor-justfatlard": "<=1.0.17"
+	},
 	"custom": {
 		"modmenu": {
 			"links": {
