@@ -8,7 +8,6 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.Variant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,7 +35,8 @@ import java.util.Set;
 public final class DoorBanks implements ContextModels.Provider {
 	private record Key(Block block, DoubleBlockHalf half, DoorHingeSide hinge, boolean open, String flags, Direction facing) {}
 
-	private static final Map<Key, ExtraModelKey<BlockStateModel>> KEYS = new HashMap<>();
+	private static final Map<Key, Turned.Pick> KEYS = new HashMap<>();
+	private static final java.util.Set<Block> BLOCKS = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 	private static final int MAX_LEAVES = 64;
 
 	private static final String[] LOWER_FLAGS = {"x", "h", "b", "bh", "r", "rh", "rb", "rbh",
@@ -46,6 +46,7 @@ public final class DoorBanks implements ContextModels.Provider {
 	@Override
 	public void scan(ResourceManager resources, ContextModels.Registrar add) {
 		KEYS.clear();
+		BLOCKS.clear();
 		for (Block block : BuiltInRegistries.BLOCK) {
 			if (!isDoor(block.defaultBlockState())) continue;
 			Identifier id = BuiltInRegistries.BLOCK.getKey(block);
@@ -58,12 +59,12 @@ public final class DoorBanks implements ContextModels.Provider {
 								+ "_" + hinge.getSerializedName() + (open ? "_open" : "") + "_" + flags;
 							Identifier file = Identifier.fromNamespaceAndPath(id.getNamespace(), "models/block/" + path + ".json");
 							if (resources.getResource(file).isEmpty()) continue;
-							Identifier model = Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path);
+							// Baked once, turned to each facing as it is drawn.
+							ExtraModelKey<BlockStateModel> model = add.add(Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path));
 							for (Direction facing : Direction.Plane.HORIZONTAL) {
-								KEYS.put(new Key(block, half, hinge, open, flags, facing),
-									add.add(model, new Variant.SimpleModelState(Quadrant.R0, turn(facing, hinge, open), Quadrant.R0, false)
-										.asModelState()));
+								KEYS.put(new Key(block, half, hinge, open, flags, facing), new Turned.Pick(model, turn(facing, hinge, open)));
 							}
+							BLOCKS.add(block);
 						}
 					}
 				}
@@ -95,7 +96,7 @@ public final class DoorBanks implements ContextModels.Provider {
 
 	@Override
 	public boolean covers(Block block) {
-		return KEYS.keySet().stream().anyMatch(key -> key.block() == block);
+		return BLOCKS.contains(block);
 	}
 
 	@Override
@@ -148,8 +149,8 @@ public final class DoorBanks implements ContextModels.Provider {
 		if (half == DoubleBlockHalf.LOWER && bottomRow && swingOuter && !sliding) flags.append('h');
 		if (flags.isEmpty()) flags.append('x');
 
-		ExtraModelKey<BlockStateModel> key = KEYS.get(new Key(state.getBlock(), half, hinge, open, flags.toString(), facing));
-		return key == null ? null : models.get(key);
+		Turned.Pick key = KEYS.get(new Key(state.getBlock(), half, hinge, open, flags.toString(), facing));
+		return key == null ? null : key.get(models);
 	}
 
 	private static Set<BlockPos> bank(BlockAndTintGetter level, BlockPos foot, BlockState like, Direction along, boolean sliding) {

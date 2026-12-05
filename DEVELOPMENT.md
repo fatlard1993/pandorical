@@ -890,6 +890,15 @@ so it works under any renderer that implements that, vanilla's and Sodium's alik
 vanilla's own chunk compiler would be passed over by Sodium, which builds chunks its own way.
 Eight ship today.
 
+A model a provider picks has no blockstate to turn it, so where one model serves every facing the
+provider turns it: the file is baked once, and its quads turned about the vertical axis as they
+are drawn (`Turned`), the way a blockstate's `y` does without uvlock - positions, normals and
+faces turn, texture coordinates stay. Baking a turned copy per facing instead made moredoor's mega
+doors alone tens of thousands of baked models. The registrar hands back one key per model and
+state however often it is asked, so a provider that asks per facing still bakes once. Models
+below without a facing in their name are drawn facing the way vanilla's own blockstate draws that
+block at `y` 0, and turned from there.
+
 **Rail diagonals.** A run of alternating curved rails is drawn as the straight diagonal it stands for. The
 client swaps a curve's model for a chord when a connected neighbour is the same bend turned half
 round; two curves making a U-turn keep their bends. The chord models come from whichever mod
@@ -913,11 +922,11 @@ drawn in the bend's own model frame for a diagonal arriving at that end. Minecar
 describes its wall and ceiling track.
 
 **Joined fence gates.** A gate with the same gate beside it on its line, or below it, takes a
-joined model, named `<gate>[_wall][_open]_join_<left|right|both|none>[_stacked]_<facing>`
-(`none` for a gate joined only below), the facing baked in because a model picked here has no
-blockstate rotation. Moredoor ships them for every vanilla gate.
+joined model, named `<gate>[_wall][_open]_join_<left|right|both|none>[_stacked]` (`none` for
+a gate joined only below), turned to the gate's facing as vanilla's gate blockstate turns it.
+Moredoor ships them for every vanilla gate.
 A lone gate marked `BlockMarkApi.GATE_HINGE_LEFT` or `GATE_HINGE_RIGHT` opens as one leaf,
-`<gate>[_wall]_open_swing_<left|right>[_stacked]_<facing>`.
+`<gate>[_wall]_open_swing_<left|right>[_stacked]`.
 
 **Door banks.** Doors of one kind hung on the same side and filling a rectangle are drawn as
 one door: frame round the outside, sheet across the inside, one handle. Each leaf takes
@@ -931,8 +940,9 @@ ships them.
 
 **Door jambs.** A door with a fence connecting on its left or right takes a model with a
 post where the fence arm arrives and rails across to the panel, named
-`<door>_<lower|upper>_<hinge>[_open]_jamb_<left|right|both>_<facing>`. Moredoor ships them
-for the wooden doors and iron.
+`<door>_<lower|upper>_<hinge>[_open]_jamb_<left|right|both>`, drawn facing east and turned
+to the door's facing. A model with the facing in its name, `..._jamb_<side>_<facing>`, is taken
+as it is where it exists. Moredoor ships them for the wooden doors and iron.
 
 **Hung from a slab.** A ceiling-mounted block under a top slab would float half a block below
 it; a block that ships `<block>_hung_<facing>[_on]` takes that model there. Lever Torch ships
