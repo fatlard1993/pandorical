@@ -58,7 +58,8 @@
 			"justfatlard.pandorical.gametest.EntityModels",
 			"justfatlard.pandorical.gametest.EntityBodies",
 			"justfatlard.pandorical.gametest.KeysHeld",
-			"justfatlard.pandorical.gametest.CanvasLastStroke"
+			"justfatlard.pandorical.gametest.CanvasLastStroke",
+			"justfatlard.pandorical.gametest.EffectTimersShow"
 		]
 	},
 	"depends": {
