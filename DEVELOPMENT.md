@@ -60,7 +60,8 @@ The minor version carries new words, and the patch fixes. A mod calling an API a
 
 **A mod that only uses Pandorical when it is there** compiles against the built jar and applies
 `gradle/dependent.gradle`, which finds the jar by the version Pandorical declares and refuses one
-older than Pandorical's source:
+built from source other than what is in Pandorical's `src/` now (by content: the jar build records
+a hash of `src/`, so a touched but unchanged file does not count):
 
 ```groovy
 // build.gradle

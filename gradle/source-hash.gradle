@@ -1,0 +1,28 @@
+// One hash for the whole of Pandorical's src/, shared by the two places that must agree on it:
+// build.gradle writes it beside the jar when the jar is built (sourceStamp), and dependent.gradle
+// works it out again to ask whether that jar still matches the source. Kept in one file so the two
+// cannot drift into hashing different things and refusing every jar.
+//
+// Content only: each file's path relative to src/ and the SHA-256 of its bytes, in path order.
+// Times play no part, so a checkout, a touch or a save without a change does not read as an edit.
+
+import java.security.MessageDigest
+
+ext.pandoricalSourceHash = { File src ->
+	def all = MessageDigest.getInstance("SHA-256")
+	def files = src.exists() ? project.fileTree(src).files.toList() : []
+	files.collect { [path: src.toPath().relativize(it.toPath()).toString().replace('\\', '/'), file: it] }
+		.sort { it.path }
+		.each { entry ->
+			def one = MessageDigest.getInstance("SHA-256")
+			entry.file.withInputStream { input ->
+				byte[] buffer = new byte[65536]
+				int read
+				while ((read = input.read(buffer)) > 0) one.update(buffer, 0, read)
+			}
+			all.update(entry.path.getBytes("UTF-8"))
+			all.update((byte) 0)
+			all.update(one.digest())
+		}
+	all.digest().encodeHex().toString()
+}

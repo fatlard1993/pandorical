@@ -2,8 +2,16 @@
 // that touch it sit behind FabricLoader.isModLoaded. A mod that depends on it outright includes it
 // as a subproject instead (see DEVELOPMENT.md).
 //
-// A missing jar, or one older than Pandorical's source, stops the build with the command that
-// rebuilds it: a stale jar would compile green against an API that has since moved.
+// A missing jar, or one built from source other than what is in Pandorical's src/ now, stops the
+// build with the command that rebuilds it: a stale jar would compile green against an API that has
+// since moved.
+//
+// Staleness is judged by content. Pandorical's build writes a hash of its src/ beside the jar
+// (sourceStamp in its build.gradle), and this works the same hash out again. Times are only the
+// quick first look: a jar newer than every source file is current, and nothing is hashed. Times
+// used to be the whole test, which made Pandorical rewrite its jar on every build so that its time
+// stayed fresh, and that rewrite is what kept two mods from testing at once: the second client read
+// a jar the first build was halfway through writing.
 
 def pandoricalRoot = project.file("../pandorical")
 def pandoricalProperties = new File(pandoricalRoot, "gradle.properties")
@@ -12,6 +20,9 @@ def pandoricalVersion = new Properties().with {
 	getProperty("mod_version")?.trim()
 }
 def pandoricalJar = new File(pandoricalRoot, "build/libs/pandorical-${pandoricalVersion}.jar")
+def pandoricalSource = new File(pandoricalRoot, "src")
+// Named by version too, so a stamp left by another version's build never vouches for this jar.
+def pandoricalStamp = new File(pandoricalRoot, "build/source-stamp/pandorical-${pandoricalVersion}.sha256")
 def rebuild = "  ./gradlew build -p ${pandoricalRoot.path}\n" +
 	"  (or, with the suite's tools: mc-build pandorical)\n" +
 	"Pandorical stays optional at runtime; this is a build-time dependency only."
@@ -21,11 +32,19 @@ if (!pandoricalJar.exists()) {
 		"${project.name} compiles against Pandorical's API, and pandorical ${pandoricalVersion} is not built:\n" + rebuild)
 }
 
-def newerSource = fileTree(new File(pandoricalRoot, "src")).files.find { it.lastModified() > pandoricalJar.lastModified() }
+def newerSource = fileTree(pandoricalSource).files.find { it.lastModified() > pandoricalJar.lastModified() }
 if (newerSource != null) {
-	throw new GradleException(
-		"${project.name} compiles against Pandorical's API, and ${newerSource.path} is newer than\n" +
-		"${pandoricalJar.name}, so the API it would compile against is out of date:\n" + rebuild)
+	// Something was written after the jar. Whether anything actually changed is the stamp's call.
+	apply from: new File(pandoricalRoot, "gradle/source-hash.gradle")
+	def builtFrom = pandoricalStamp.exists() ? pandoricalStamp.text.trim() : null
+	if (builtFrom != project.ext.pandoricalSourceHash.call(pandoricalSource)) {
+		def why = builtFrom == null
+			? "${pandoricalJar.name} has no record of the source it was built from, and\n${newerSource.path} is newer than it"
+			: "Pandorical's source has changed since ${pandoricalJar.name} was built\n(${newerSource.path} is one of the files touched since)"
+		throw new GradleException(
+			"${project.name} compiles against Pandorical's API, and ${why}, so the API it would\n" +
+			"compile against may be out of date:\n" + rebuild)
+	}
 }
 
 dependencies {

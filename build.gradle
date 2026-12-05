@@ -109,9 +109,6 @@ java {
 }
 
 jar {
-    // Always written, so its time says when it was last built: dependent.gradle refuses a jar
-    // older than the source, and Gradle judges up-to-date by content, not by time.
-    outputs.upToDateWhen { false }
     // Smoke lives in src/main because the twenty-nine mods that build against this one consume
     // its main output, and that is the only source set they see. Players consume the jar, and a
     // test harness is no use to them: it goes no further than the classes directory.
@@ -137,12 +134,45 @@ tasks.register('testSupportJar', Jar) {
     // The picture helper reaches into the client, so it lives in the client source set.
     from sourceSets.client.output
     include 'justfatlard/pandorical/gametest/**'
-    // Same reasoning as the main jar: dependent.gradle compares times, and Gradle judges
-    // up-to-date by content.
-    outputs.upToDateWhen { false }
 }
 tasks.named('build') { dependsOn 'testSupportJar' }
 tasks.named('assemble') { dependsOn 'testSupportJar' }
+
+// What the jar was built from, for gradle/dependent.gradle: a hash of src/ written after the jars,
+// which that script works out again to tell a stale jar from a current one by content.
+//
+// Both jars used to carry outputs.upToDateWhen { false }, so every build rewrote them and their
+// time always said "just built": dependent.gradle judged by time alone, and a source edit that left
+// the jar's content unchanged (a comment, a test) kept an untouched jar older than its source
+// forever. The rewrite did that job, and cost the suite its parallel test runs: every mod's build
+// includes this project, so two at once meant one client reading a jar the other build was halfway
+// through writing ("ZipFile invalid LOC header"). Now the jars are rebuilt only when Gradle finds
+// their inputs changed, and the stamp carries the "built from this source" fact instead.
+//
+// A finalizer of the jar task, so it is written by every build that touches the jar, including the
+// build of a mod that has this one as a subproject; and it only runs once both jars have.
+apply from: file("gradle/source-hash.gradle")
+tasks.register('sourceStamp') {
+    description = 'Records a hash of src/ beside the jars, for gradle/dependent.gradle'
+    dependsOn 'jar', 'testSupportJar'
+    def source = file("src")
+    def stamp = layout.buildDirectory.file("source-stamp/pandorical-${project.version}.sha256").get().asFile
+    def hash = project.ext.pandoricalSourceHash
+    inputs.files(fileTree(source)).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(stamp)
+    doLast {
+        stamp.parentFile.mkdirs()
+        // Written aside and moved into place, so a mod configuring while this runs reads the old
+        // stamp or the new one, never half of one.
+        def written = File.createTempFile(stamp.name, ".tmp", stamp.parentFile)
+        written.text = hash.call(source) + "\n"
+        java.nio.file.Files.move(written.toPath(), stamp.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+    }
+}
+tasks.named('jar') { finalizedBy 'sourceStamp' }
+tasks.named('build') { dependsOn 'sourceStamp' }
+tasks.named('assemble') { dependsOn 'sourceStamp' }
 
 tasks.register('syncClient', Copy) {
     dependsOn build
