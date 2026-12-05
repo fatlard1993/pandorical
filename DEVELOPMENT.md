@@ -1620,7 +1620,8 @@ That is the smoke level, which runs no test body; `-Ptest.level=full` runs them,
 clicks included.
 
 A test client is told not to throttle itself when idle (`inactivityFpsLimit` is set to
-`MINIMIZED` whenever `pandorical.test.level` is set). Nothing types under xvfb, so ten minutes in
+`MINIMIZED` every tick whenever `pandorical.test.level` is set: every tick, because Fabric puts
+every option back to its launch value before each test). Nothing types under xvfb, so ten minutes in
 it would cap itself at 10 frames a second, and a client test ticks once a frame: every long run,
 `mc-test`'s one client for the whole suite above all, went at half speed. `AwakeClient` checks it.
 
