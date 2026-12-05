@@ -1,5 +1,6 @@
 package justfatlard.pandorical.push;
 
+import justfatlard.pandorical.BlockMarkLookup;
 import justfatlard.pandorical.api.BlockMarkApi;
 import justfatlard.pandorical.protocol.BlockMarksS2C;
 import justfatlard.pandorical.protocol.BlockMarksV2S2C;
@@ -9,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
@@ -60,6 +62,13 @@ public final class BlockMarks implements BlockMarkApi {
 		Map<Long, Set<String>> inChunk = inLevel == null ? null : inLevel.get(ChunkPos.pack(pos));
 		Set<String> at = inChunk == null ? null : inChunk.get(pos.asLong());
 		return at != null && at.contains(mark);
+	}
+
+	@Override
+	public boolean isMarked(BlockGetter level, BlockPos pos, String mark) {
+		if (level instanceof ServerLevel server) return isMarked(server, pos, mark);
+		if (level instanceof Level plain && plain.isClientSide()) return BlockMarkLookup.client.test(pos, mark);
+		return false;
 	}
 
 	/** @hidden */

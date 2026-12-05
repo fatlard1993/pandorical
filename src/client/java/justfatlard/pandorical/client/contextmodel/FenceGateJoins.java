@@ -2,7 +2,6 @@ package justfatlard.pandorical.client.contextmodel;
 
 import com.mojang.math.Quadrant;
 import justfatlard.pandorical.BlockMarkLookup;
-import justfatlard.pandorical.FenceGateLeaves;
 import justfatlard.pandorical.api.BlockMarkApi;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -37,7 +36,7 @@ import java.util.Map;
  *   <li>Open and wide ({@link BlockMarkApi#GATE_WIDE}): the gate's blocks stand out along the leaf,
  *   and each draws its own piece of it, {@code [_wall]_open_wide_<side>_<piece>[_stacked]}: the
  *   hinge square with more leaf in front is {@code hinge}, with none {@code hinge_tip}; a square
- *   swung out with more in front is {@code seg}, the last {@code tip}, as {@link FenceGateLeaves}
+ *   swung out with more in front is {@code seg}, the last {@code tip}, as {@link BlockMarkApi#gatePiece}
  *   reads it.</li>
  * </ul>
  */
@@ -120,11 +119,11 @@ public final class FenceGateJoins implements ContextModels.Provider {
 		boolean open = state.getValue(FenceGateBlock.OPEN);
 
 		String suffix;
-		String piece = FenceGateLeaves.piece(level, pos, state, BlockMarkLookup.client);
+		String piece = BlockMarkApi.gatePiece(level, pos, state, BlockMarkLookup.client);
 		if (piece != null) {
-			suffix = wall + "_open_wide_" + FenceGateLeaves.side(BlockMarkLookup.client, pos) + "_" + piece + tall;
+			suffix = wall + "_open_wide_" + BlockMarkApi.gateSide(BlockMarkLookup.client, pos) + "_" + piece + tall;
 		} else if (open) {
-			String side = FenceGateLeaves.side(BlockMarkLookup.client, pos);
+			String side = BlockMarkApi.gateSide(BlockMarkLookup.client, pos);
 			if (side != null) suffix = wall + "_open_swing_" + side + tall;
 			else if (stacked) suffix = wall + "_open_join_none_stacked";
 			else return null;
