@@ -897,9 +897,20 @@ ships the rail, named `<block>_diagonal_<se|sw|nw|ne>` beside its block models
 (`<block>_on_diagonal_...` for a powered state). Where a run meets a straight the two share one
 bend: the run's last chord takes `<block>_diagonal_<se|sw|nw|ne>_<n|e|s|w>`, eased toward the
 straight beyond that face, and the straight takes `<block>_diagonal_end_<ne|nw>`, modelled for a
-diagonal arriving through its south face and turned for the others. A rail without them keeps its bend. Any block with a `shape` property of
-`RailShape` is a rail here, so a server-defined stand-in qualifies as readily as vanilla's.
-Minecart Mania ships chords for vanilla's four rails and its own.
+diagonal arriving through its south face and turned for the others. A slope shares the bend the
+same way with `<block>_diagonal_<rise|fall>_<ne|nw>`, for a diagonal arriving at its foot or its
+top. A rail without them keeps its bend. Any block whose `shape` property holds rail shapes is a
+floor rail here, so a server-defined stand-in qualifies as readily as vanilla's.
+
+Track on a wall or a ceiling says how it lies in `pandorical/rails/<block>.json` in its namespace:
+`diagonals`, the model name its diagonal models sit under (a floor rail's, whose models are then
+turned onto the face); `keys`, the properties that pick a state; and `states`, from
+`key=value,...` to `up`, `exits` and, on a slope, `rising` (the exit going up the incline), all
+world directions. A bend off one face onto another gives `bend` (its blockstate `x` and `y`) and
+`ends` (each an `exit` and the `up` there) instead, and shares a diagonal's bend with
+`<rail>_diagonal_bend_<0|1>_<ne|nw>`, drawn in the bend's own model frame for a diagonal
+arriving at that end. Minecart Mania ships chords for vanilla's four rails and its own, and
+describes its wall and ceiling track.
 
 **Joined fence gates.** A gate with the same gate beside it on its line, or below it, takes a
 joined model, named `<gate>[_wall][_open]_join_<left|right|both|none>[_stacked]_<facing>`
