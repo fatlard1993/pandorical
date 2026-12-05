@@ -99,6 +99,9 @@ public final class SleepSpeed {
 	private static void tick(MinecraftServer server) {
 		if (SLEEPWARP) return;
 		Choices choices = Choices.get(server);
+		// Nothing to speed up and nothing of ours to put back: every clock would be wanted at its
+		// own speed and left alone, so the levels need not be walked at all
+		if (choices.sped.isEmpty() && !(Boolean.TRUE.equals(choices.enabled) && anyoneAsleep(server))) return;
 		int fastest = fastest(server);
 		// One clock may keep time for more than one level: it runs as fast as the fastest of them wants
 		Map<Holder<WorldClock>, Float> wanted = new HashMap<>();
@@ -123,6 +126,14 @@ public final class SleepSpeed {
 				choices.setDirty();
 			}
 		}
+	}
+
+	/** Whether any player anywhere has slept long enough to count: the only way a clock is wanted faster. */
+	private static boolean anyoneAsleep(MinecraftServer server) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (!player.isSpectator() && player.isSleepingLongEnough()) return true;
+		}
+		return false;
 	}
 
 	/**
