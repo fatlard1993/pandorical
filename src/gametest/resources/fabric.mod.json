@@ -37,6 +37,7 @@
 			"justfatlard.pandorical.gametest.OlderClients",
 			"justfatlard.pandorical.gametest.ScaledModels",
 			"justfatlard.pandorical.gametest.ToldWhenInView",
+			"justfatlard.pandorical.gametest.ChestMarksByWorld",
 			"justfatlard.pandorical.gametest.DeclaredMotion",
 			"justfatlard.pandorical.gametest.CellsItems",
 			"justfatlard.pandorical.gametest.PictureItems",
