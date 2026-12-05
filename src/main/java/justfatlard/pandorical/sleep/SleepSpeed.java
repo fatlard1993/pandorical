@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -30,8 +29,9 @@ import java.util.Set;
  * Sleeping speeds the night up instead of skipping it: while players sleep, their dimension's clock runs
  * faster, the more of them asleep the faster, up to the speed an op sets, and it runs at its own speed
  * again once nobody is asleep. The clock's rate travels to clients with its time, so the sky turns
- * smoothly on any client, vanilla's included. Off until an op turns it on, and left alone when the
- * SleepWarp mod is installed.
+ * smoothly on any client, vanilla's included. Off until an op turns it on. What else runs faster
+ * with the clock, the countdown in the action bar and the wait for the sleeping percentage are
+ * {@link SleepWorld}'s.
  *
  * <p>A thunderstorm is still slept through the vanilla way, which skips to morning and clears it.
  */
@@ -43,20 +43,14 @@ public final class SleepSpeed {
 	/** A rate this close to the wanted one is left, so a clock is not re-sent every tick. */
 	private static final float CLOSE_ENOUGH = 0.05F;
 
-	private static final boolean SLEEPWARP = FabricLoader.getInstance().isModLoaded("sleepwarp");
-
 	public static void register() {
 		ServerLifecycleEvents.SERVER_STARTED.register(SleepSpeed::restoreLeftOver);
+		ServerLifecycleEvents.SERVER_STARTED.register(SleepWorld::takeSleepWarpSettings);
 		ServerLifecycleEvents.SERVER_STOPPING.register(SleepSpeed::restoreLeftOver);
 		ServerTickEvents.END_SERVER_TICK.register(SleepSpeed::tick);
 	}
 
-	public static boolean sleepWarpInstalled() {
-		return SLEEPWARP;
-	}
-
 	public static boolean enabled(MinecraftServer server) {
-		if (SLEEPWARP) return false;
 		Boolean chosen = Choices.get(server).enabled;
 		return chosen != null && chosen;
 	}
@@ -83,21 +77,41 @@ public final class SleepSpeed {
 		return enabled(level.getServer()) && !level.isThundering() && level.dimensionType().defaultClock().isPresent();
 	}
 
-	/** How fast a level's clock should run now: 1 when nobody there is asleep. */
+	/**
+	 * How fast a level's clock should run now: 1 when nobody there is asleep, or too few for the
+	 * sleeping percentage when an op wants it waited for.
+	 *
+	 * <p>Between one sleeper and everyone, the share asleep is bent by how much an op wants a few
+	 * sleepers to count: at one half it is the share itself, above it a few sleepers speed the night
+	 * nearly as much as all of them, below it they barely do. Everyone asleep is always the fastest.
+	 */
 	static float wantedRate(ServerLevel level, int fastest) {
 		if (!replacesSkip(level)) return 1.0F;
-		int players = 0, asleep = 0;
+		int players = playersIn(level), asleep = asleepIn(level);
+		if (asleep == 0 || asleep < SleepWorld.needed(level, players)) return 1.0F;
+		double share = asleep / (double) players;
+		double pull = SleepWorld.pull(level.getServer());
+		double bent = share * pull / (2 * share * pull - pull - share + 1);
+		return (float) (1.0 + (fastest - 1) * bent);
+	}
+
+	static int playersIn(ServerLevel level) {
+		int players = 0;
 		for (ServerPlayer player : level.players()) {
-			if (player.isSpectator()) continue;
-			players++;
-			if (player.isSleepingLongEnough()) asleep++;
+			if (!player.isSpectator()) players++;
 		}
-		if (asleep == 0) return 1.0F;
-		return 1.0F + (fastest - 1) * (asleep / (float) players);
+		return players;
+	}
+
+	static int asleepIn(ServerLevel level) {
+		int asleep = 0;
+		for (ServerPlayer player : level.players()) {
+			if (!player.isSpectator() && player.isSleepingLongEnough()) asleep++;
+		}
+		return asleep;
 	}
 
 	private static void tick(MinecraftServer server) {
-		if (SLEEPWARP) return;
 		Choices choices = Choices.get(server);
 		// Nothing to speed up and nothing of ours to put back: every clock would be wanted at its
 		// own speed and left alone, so the levels need not be walked at all
@@ -125,6 +139,9 @@ public final class SleepSpeed {
 				choices.sped.remove(id);
 				choices.setDirty();
 			}
+		}
+		for (ServerLevel level : server.getAllLevels()) {
+			SleepWorld.tick(level, wantedRate(level, fastest));
 		}
 	}
 
@@ -160,11 +177,12 @@ public final class SleepSpeed {
 
 	/** An op's choices about sleeping, and which clocks are running fast, kept with the world. */
 	static final class Choices extends SavedData {
-		private record Stored(Optional<Boolean> enabled, Optional<Integer> fastest, List<String> sped) {
+		private record Stored(Optional<Boolean> enabled, Optional<Integer> fastest, List<String> sped, Map<String, String> more) {
 			static final Codec<Stored> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.BOOL.optionalFieldOf("speeds_night").forGetter(Stored::enabled),
 				Codec.INT.optionalFieldOf("fastest").forGetter(Stored::fastest),
-				Codec.STRING.listOf().optionalFieldOf("sped_clocks", List.of()).forGetter(Stored::sped)
+				Codec.STRING.listOf().optionalFieldOf("sped_clocks", List.of()).forGetter(Stored::sped),
+				Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("more", Map.of()).forGetter(Stored::more)
 			).apply(instance, Stored::new));
 		}
 
@@ -175,6 +193,8 @@ public final class SleepSpeed {
 		Boolean enabled;
 		Integer fastest;
 		final Set<String> sped = new LinkedHashSet<>();
+		/** SleepWorld's choices, by key, each absent until an op has chosen. */
+		final Map<String, String> more = new HashMap<>();
 
 		/** The running server's, held weakly: asked every tick. */
 		private record Held(java.lang.ref.WeakReference<MinecraftServer> server, Choices choices) {}
@@ -194,11 +214,12 @@ public final class SleepSpeed {
 			choices.enabled = stored.enabled().orElse(null);
 			choices.fastest = stored.fastest().orElse(null);
 			choices.sped.addAll(stored.sped());
+			choices.more.putAll(stored.more());
 			return choices;
 		}
 
 		private Stored toStored() {
-			return new Stored(Optional.ofNullable(enabled), Optional.ofNullable(fastest), new ArrayList<>(sped));
+			return new Stored(Optional.ofNullable(enabled), Optional.ofNullable(fastest), new ArrayList<>(sped), new HashMap<>(more));
 		}
 	}
 }

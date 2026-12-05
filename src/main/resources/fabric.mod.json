@@ -40,8 +40,7 @@
 	"conflicts": {
 		"chat_heads": "*",
 		"lambdynlights": "*",
-		"modmenu": "*",
-		"sleepwarp": "*"
+		"modmenu": "*"
 	},
 	"breaks": {
 		"moredoor-justfatlard": "<=1.0.17",
@@ -49,6 +48,7 @@
 		"drop-stacker": "*",
 		"getittogetherdrops": "*",
 		"minimal-effect-hud": "*",
+		"sleepwarp": "*",
 		"status-effect-bars": "*",
 		"statuseffecttimer": "*"
 	},
