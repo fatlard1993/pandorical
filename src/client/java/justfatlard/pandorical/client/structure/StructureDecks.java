@@ -219,8 +219,19 @@ public final class StructureDecks {
 	/**
 	 * What pressing use now means on a walkable structure, if anything: the nearest block along the
 	 * player's look on any of them, if it is one tagged usable and nothing in the world stands nearer.
+	 *
+	 * <p>Against each structure where it stands this tick, then where it stood last tick: a key is
+	 * handled after the tick's packets have moved a structure but before the player standing on it is
+	 * carried along, so on a ship under way the player's eye is a tick behind the ship, and a click at
+	 * a door's thin board would miss it by a tick's sailing. The server holds a use to the structure's
+	 * last few poses, so it takes either.
 	 */
 	public static @org.jspecify.annotations.Nullable Pick usePick(LocalPlayer player, net.minecraft.world.phys.HitResult worldHit) {
+		Pick now = usePick(player, worldHit, false);
+		return now != null ? now : usePick(player, worldHit, true);
+	}
+
+	private static @org.jspecify.annotations.Nullable Pick usePick(LocalPlayer player, net.minecraft.world.phys.HitResult worldHit, boolean lastTick) {
 		Vec3 eye = player.getEyePosition();
 		Vec3 look = player.getViewVector(1);
 		double reach = player.blockInteractionRange();
@@ -233,7 +244,7 @@ public final class StructureDecks {
 		for (java.util.Map.Entry<String, ClientStructure> entry : StructureManager.byId().entrySet()) {
 			ClientStructure structure = entry.getValue();
 			if (!structure.walkable || !structure.visible) continue;
-			StructurePoseSnapshot pose = structure.thisTick();
+			StructurePoseSnapshot pose = lastTick ? structure.lastTick() : structure.thisTick();
 			double[] hit = justfatlard.pandorical.structure.StructureRay.nearest(eye.x - pose.x(), eye.y - pose.y(), eye.z - pose.z(),
 				look.x, look.y, look.z, pose.yaw(), best, (x, y, z) -> structure.blocks.get(new RelPosKey(x, y, z)));
 			if (hit != null && hit[0] < best) {
