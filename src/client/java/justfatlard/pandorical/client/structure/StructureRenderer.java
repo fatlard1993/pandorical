@@ -19,6 +19,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -26,12 +27,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Draws structures as vanilla moving blocks, as falling blocks and pistons are drawn, under one
- * pose per structure. A moving block sees nothing around it, so faces between blocks of the same
- * structure are not culled; a block that cannot be seen at all, opaque and walled in on every side
- * by opaque full blocks of its own structure, is left out. A structure wholly off screen is not
- * drawn. A block carrying a drawing is drawn as its build instead, each showing cell a moving block
- * at 1/n of the block, lit where the block is; it is never left out, and never walls in another.
+ * Draws structures under one pose per structure. A structure wholly off screen is not drawn.
+ *
+ * <p>Each is drawn from a mesh baked once ({@link StructureMesh}, kept by {@link StructureMeshes}):
+ * one draw per layer per frame from a buffer already on the GPU, with its translucent quads handed
+ * to the frame's translucent pass to be sorted.
+ *
+ * <p>Where a mesh cannot be had, it is drawn the old way: block by block as vanilla moving blocks,
+ * as falling blocks and pistons are drawn, every block every frame. A moving block sees nothing
+ * around it, so faces between blocks of the same structure are not culled; a block that cannot be
+ * seen at all, opaque and walled in on every side by opaque full blocks of its own structure, is
+ * left out. A block carrying a drawing is drawn as its build instead, each showing cell a moving
+ * block at 1/n of the block, lit where the block is; it is never left out, and never walls in
+ * another. Fluids and the masks over dry holds are drawn the same way either way.
  */
 public final class StructureRenderer {
     private StructureRenderer() {}
@@ -45,6 +53,7 @@ public final class StructureRenderer {
     }
 
     private static void onCollectSubmits(LevelRenderContext context) {
+        StructureMeshRenderer.beginFrame();
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -82,10 +91,25 @@ public final class StructureRenderer {
 
         // The context's pose stack is camera-relative.
         poseStack.pushPose();
-        poseStack.translate(pose.x() - camPos.x, pose.y() - camPos.y, pose.z() - camPos.z);
+        Vector3f fromCamera = new Vector3f((float) (pose.x() - camPos.x), (float) (pose.y() - camPos.y), (float) (pose.z() - camPos.z));
+        poseStack.translate(fromCamera.x(), fromCamera.y(), fromCamera.z());
         poseStack.rotateDegrees(Axis.YP, -pose.yaw());
-        if (scale != 1.0F) poseStack.scale(scale, scale, scale);
 
+        // A mesh is baked scaled, so it is submitted before the scale goes on.
+        StructureMesh mesh = StructureMeshes.meshFor(structure, level);
+        if (mesh != null) StructureMeshRenderer.submit(collector, poseStack, fromCamera, pose.yaw(), mesh);
+        if (scale != 1.0F) poseStack.scale(scale, scale, scale);
+        if (mesh == null) submitBlocks(drawn, level, pose, cos, sin, scale, poseStack, collector);
+
+        StructureFluids.submit(drawn.fluids, level, poseStack, collector, pose, cos, sin, scale);
+        StructureHolds.submitMask(structure, poseStack, collector);
+
+        poseStack.popPose();
+    }
+
+    /** The old way, every block every frame: see the class comment. */
+    private static void submitBlocks(DrawList drawn, ClientLevel level, StructureManager.StructurePoseSnapshot pose,
+                                     double cos, double sin, float scale, PoseStack poseStack, SubmitNodeCollector collector) {
         for (Spot spot : drawn.spots) spot.place(level, pose, cos, sin, scale);
         for (Shown shown : drawn.blocks) {
             poseStack.pushPose();
@@ -98,11 +122,6 @@ public final class StructureRenderer {
             collector.submitMovingBlock(poseStack, shown.state, EntityRenderState.NO_OUTLINE);
             poseStack.popPose();
         }
-
-        StructureFluids.submit(drawn.fluids, level, poseStack, collector, pose, cos, sin, scale);
-        StructureHolds.submitMask(structure, poseStack, collector);
-
-        poseStack.popPose();
     }
 
     /**
@@ -254,7 +273,8 @@ public final class StructureRenderer {
                 pose.x() + wx1, pose.y() + maxY * scale, pose.z() + wz1);
         }
 
-        private static boolean walledIn(Map<StructureManager.RelPosKey, BlockState> blocks,
+        /** Opaque and walled in on every side by opaque blocks of its own, none drawn as a build: never seen. */
+        static boolean walledIn(Map<StructureManager.RelPosKey, BlockState> blocks,
                                         Map<StructureManager.RelPosKey, StructureDrawing> drawings,
                                         StructureManager.RelPosKey rel, BlockState state) {
             if (!state.isSolidRender()) return false;

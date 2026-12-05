@@ -43,7 +43,8 @@ public final class StructureManager {
             blocks.put(new RelPosKey(entry.x(), entry.y(), entry.z()), entry.state());
         }
         StructurePoseSnapshot pose = new StructurePoseSnapshot(payload.x(), payload.y(), payload.z(), payload.yaw());
-        structures.put(payload.structureId(), new ClientStructure(blocks, pose, payload.visible()));
+        ClientStructure replaced = structures.put(payload.structureId(), new ClientStructure(blocks, pose, payload.visible()));
+        if (replaced != null) replaced.releaseMesh();
         Pandorical.LOGGER.debug("Structure '{}' spawned with {} blocks", payload.structureId(), blocks.size());
     }
 
@@ -111,14 +112,23 @@ public final class StructureManager {
     }
 
     public static void handleDespawn(DespawnStructureS2C payload) {
-        structures.remove(payload.structureId());
+        ClientStructure gone = structures.remove(payload.structureId());
+        if (gone != null) gone.releaseMesh();
     }
 
     /** Whether a walkable structure was drawn moving this tick; see {@link StructureDecks#deckStep}. */
     private static boolean deckMoving;
 
+    /** Client ticks counted, for what is done every few ticks rather than every frame. */
+    private static int ticks;
+
+    static int ticks() {
+        return ticks;
+    }
+
     /** Once per client tick. */
     public static void tick() {
+        ticks++;
         boolean moving = false;
         for (ClientStructure structure : structures.values()) {
             structure.tick();
@@ -144,7 +154,9 @@ public final class StructureManager {
         return java.util.Collections.unmodifiableMap(structures);
     }
 
+    /** Forgets every structure, and frees what each holds on the GPU. */
     public static void clear() {
+        for (ClientStructure structure : structures.values()) structure.releaseMesh();
         structures.clear();
         deckMoving = false;
     }
@@ -173,6 +185,10 @@ public final class StructureManager {
         /** Counts changes to {@link #blocks}, so what is drawn of them is worked out once per change. */
         private int revision;
         private StructureRenderer.DrawList drawList;
+        /** Its blocks baked for drawing, or null until it is first drawn; see {@link StructureMeshes}. */
+        StructureMesh mesh;
+        /** What a bake last failed on, so it is not tried again every frame until something changes. */
+        StructureMesh.Key meshFailed;
 
         private StructurePoseSnapshot previousPose;
         private StructurePoseSnapshot targetPose;
@@ -234,6 +250,21 @@ public final class StructureManager {
             thisTick = targetPose;
             ticksSinceUpdate = INTERPOLATION_TICKS;
             drawn.clear();
+        }
+
+        int revision() {
+            return revision;
+        }
+
+        /** Its baked mesh, or null while it has none or is drawn block by block. */
+        public StructureMesh mesh() {
+            return mesh;
+        }
+
+        /** Frees its baked mesh; it is baked again the next time it is drawn. */
+        void releaseMesh() {
+            if (mesh != null) mesh.close();
+            mesh = null;
         }
 
         StructureRenderer.DrawList drawList(net.minecraft.client.multiplayer.ClientLevel level) {
