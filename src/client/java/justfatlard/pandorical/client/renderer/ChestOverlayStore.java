@@ -6,6 +6,8 @@ import justfatlard.pandorical.client.ClientNotices;
 import justfatlard.pandorical.protocol.ChestOverlayS2C;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.resources.model.sprite.SpriteId;
 import net.minecraft.core.BlockPos;
@@ -15,12 +17,20 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Read for every chest in view every frame. Positions carry no dimension. */
+/**
+ * Read for every chest in view every frame. The positions the server sends carry no dimension: it
+ * speaks of the world the player is in, so each is kept under the world this client was in when it
+ * arrived, and drawn only there. Kept by bare position, a mark sent in the overworld was drawn on
+ * whatever chest stood at the same place in the nether, and one sent in the nether followed the
+ * player home. Packets are handled in order on the client's thread, after the respawn that changes
+ * its world, so the world at handling is the world the server meant.
+ */
 @Environment(EnvType.CLIENT)
 public final class ChestOverlayStore {
 	private ChestOverlayStore() {}
 
-	private static final Map<Long, Identifier> overlays = new ConcurrentHashMap<>();
+	/** World, then packed position; never an empty world. */
+	private static final Map<Identifier, Map<Long, Identifier>> overlays = new ConcurrentHashMap<>();
 
 	public static void handle(ChestOverlayS2C payload) {
 		if (payload.op() != ChestOverlayS2C.OP_REPLACE && payload.op() != ChestOverlayS2C.OP_ADD
@@ -29,8 +39,18 @@ public final class ChestOverlayStore {
 			ClientNotices.report(NotUnderstood.CHEST_OP, String.valueOf(payload.op()));
 			return;
 		}
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null) {
+			Pandorical.LOGGER.warn("Ignoring chest overlay sent with no world loaded");
+			return;
+		}
+		Identifier world = level.dimension().identifier();
+
 		if (payload.op() == ChestOverlayS2C.OP_REMOVE) {
-			for (long packed : payload.positions()) overlays.remove(packed);
+			Map<Long, Identifier> here = overlays.get(world);
+			if (here == null) return;
+			for (long packed : payload.positions()) here.remove(packed);
+			if (here.isEmpty()) overlays.remove(world);
 			return;
 		}
 
@@ -40,14 +60,21 @@ public final class ChestOverlayStore {
 			return;
 		}
 
+		Map<Long, Identifier> here = overlays.computeIfAbsent(world, k -> new ConcurrentHashMap<>());
 		if (payload.op() == ChestOverlayS2C.OP_REPLACE) {
-			overlays.values().removeIf(texture::equals);
+			here.values().removeIf(texture::equals);
 		}
-		for (long packed : payload.positions()) overlays.put(packed, texture);
+		for (long packed : payload.positions()) here.put(packed, texture);
+		if (here.isEmpty()) overlays.remove(world);
 	}
 
+	/** The mark on the chest at this position in the world the client is in, or null. */
 	public static Identifier get(BlockPos pos) {
-		return overlays.isEmpty() ? null : overlays.get(pos.asLong());
+		if (overlays.isEmpty()) return null;
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null) return null;
+		Map<Long, Identifier> here = overlays.get(level.dimension().identifier());
+		return here == null ? null : here.get(pos.asLong());
 	}
 
 	/** Each overlay's sprites for a single chest and either half of a double one, made once. */
