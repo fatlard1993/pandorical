@@ -151,13 +151,14 @@ public final class OpsOnlyFormsHold implements FabricClientGameTest {
 		});
 	}
 
-	/** Every field the page shows, as it is now, with {@code flipped} turned over. */
+	/** Every field the page shows, as it is now, with {@code flipped} turned over: lists are buttons, and a setting not yet allowed is left off. */
 	private static CompoundTag answer(ServerPlayer someone, SettingsRegistry.GroupImpl group, SettingsRegistry.SettingImpl<?> flipped) {
 		CompoundTag tag = new CompoundTag();
 		tag.putString("button", SimpleForm.SUBMIT);
 		int index = 0;
 		for (SettingsRegistry.SettingImpl<?> setting : group.settings) {
-			if (setting instanceof SettingsRegistry.ListImpl || !setting.visible(someone)) continue;
+			if (setting instanceof SettingsRegistry.ListImpl || setting instanceof SettingsRegistry.StringsImpl
+					|| !setting.visible(someone) || !setting.enabled(someone)) continue;
 			String key = "f" + index++;
 			Object value = setting.get(someone);
 			switch (value) {

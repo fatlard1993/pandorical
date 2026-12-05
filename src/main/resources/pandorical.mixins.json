@@ -29,6 +29,8 @@
 		"PortalForcerPairingMixin",
 		"ExperienceOrbClumpMixin",
 		"ItemMergeRadiusMixin",
+		"ItemMergeOnDropMixin",
+		"ItemEntityDropStackerMixin",
 		"TrackingRangeMixin",
 		"PlayerTrustPvpMixin",
 		"TntProjectileTrustMixin",
