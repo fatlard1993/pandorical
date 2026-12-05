@@ -54,6 +54,7 @@ import justfatlard.pandorical.client.structure.StructureManager;
 import justfatlard.pandorical.client.structure.StructureRenderer;
 import justfatlard.pandorical.protocol.*;
 import justfatlard.pandorical.screen.PandoricalMenu;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
@@ -114,6 +115,13 @@ public class PandoricalClient implements ClientModInitializer {
         }
         StackSampler.start();
         Diagnostics.mark("client init begins");
+        // A gametest client (the test tasks set pandorical.test.level) gets no input under xvfb, so
+        // ten minutes in it counts itself long AFK and caps itself at 10 frames a second. It ticks
+        // once a frame, so that halves a long run's speed: a suite in one client, learning-blocks.
+        if (System.getProperty("pandorical.test.level") != null) {
+            ClientLifecycleEvents.CLIENT_STARTED.register(client ->
+                client.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED));
+        }
         // The load guard is raised again for every join, from the first configuration packet.
         ClientConfigurationConnectionEvents.INIT.register((handler, client) -> {
             Diagnostics.guardFor(Diagnostics.JOIN_WINDOW_MILLIS);
