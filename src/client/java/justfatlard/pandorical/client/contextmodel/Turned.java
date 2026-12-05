@@ -69,18 +69,24 @@ record Turned(BlockStateModel model, int quarters) implements BlockStateModel {
 		return new float[] {x, z};
 	}
 
+	/** Turns one quad: its corners, their normals, and the faces it names. */
+	static void turnQuad(MutableQuadView quad, int quarters) {
+		if (quarters == 0) return;
+		for (int i = 0; i < 4; i++) {
+			float[] xz = turnPoint(quad.x(i), quad.z(i), quarters);
+			quad.pos(i, xz[0], quad.y(i), xz[1]);
+			if (quad.hasNormal(i)) {
+				float[] n = turnVector(quad.normalX(i), quad.normalZ(i), quarters);
+				quad.normal(i, n[0], quad.normalY(i), n[1]);
+			}
+		}
+		quad.nominalFace(turn(quad.nominalFace(), quarters));
+		quad.cullFace(turn(quad.cullFace(), quarters));
+	}
+
 	private QuadTransform transform() {
 		return (MutableQuadView quad) -> {
-			for (int i = 0; i < 4; i++) {
-				float[] xz = turnPoint(quad.x(i), quad.z(i), quarters);
-				quad.pos(i, xz[0], quad.y(i), xz[1]);
-				if (quad.hasNormal(i)) {
-					float[] n = turnVector(quad.normalX(i), quad.normalZ(i), quarters);
-					quad.normal(i, n[0], quad.normalY(i), n[1]);
-				}
-			}
-			quad.nominalFace(turn(quad.nominalFace(), quarters));
-			quad.cullFace(turn(quad.cullFace(), quarters));
+			turnQuad(quad, quarters);
 			return true;
 		};
 	}

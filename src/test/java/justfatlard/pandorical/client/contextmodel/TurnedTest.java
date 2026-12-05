@@ -48,13 +48,13 @@ class TurnedTest {
 	@Test
 	void oneModelAskedForAtEveryFacingIsOneBake() {
 		ContextModels.Collecting registrar = new ContextModels.Collecting();
-		Identifier model = Identifier.fromNamespaceAndPath("moredoor-justfatlard", "block/oak_door_mega_bottom_left_x");
+		Identifier model = Identifier.fromNamespaceAndPath("moredoor-justfatlard", "block/oak_door_mega_bottom_left");
 		var first = registrar.add(model);
 		for (int facing = 1; facing < 4; facing++) assertSame(first, registrar.add(model));
 		assertSame(first, registrar.add(model, BlockModelRotation.IDENTITY));
 		assertEquals(1, registrar.wanted.size(), "a model asked for again was baked again");
 
-		var other = registrar.add(Identifier.fromNamespaceAndPath("moredoor-justfatlard", "block/oak_door_mega_top_left_x"));
+		var other = registrar.add(Identifier.fromNamespaceAndPath("moredoor-justfatlard", "block/oak_door_mega_top_left"));
 		assertNotSame(first, other);
 		assertEquals(2, registrar.wanted.size());
 	}

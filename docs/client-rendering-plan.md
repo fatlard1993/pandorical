@@ -20,8 +20,10 @@ where inferred and still to be checked.
   the player's camera can blank them. Context models and entity models replace vanilla shapes
   [V: `client/contextmodel`, `client/entitymodel`]; a context model that serves every facing is
   baked once and turned as it is drawn, through the renderer's quad transforms
-  (`QuadEmitter.pushTransform`) [V: `client/contextmodel/Turned.java`], so a renderer that skips
-  those draws every turned door, gate and hatch facing one way.
+  (`QuadEmitter.pushTransform`) [V: `client/contextmodel/Turned.java`], and a mega door or hatch
+  is cut to its place in its bank the same way [V: `client/contextmodel/Sliced.java`], so a
+  renderer that skips those draws every turned door, gate and hatch facing one way, and every leaf
+  of a bank with its whole frame.
 - **One install, every server.** A household client follows one pack; a player on another Pandorical
   server has none of it. Built in, the feature reaches everyone the server reaches.
 - **Precedent for stepping aside [V].** `clumpExperience` is left out when Clumps is installed and
