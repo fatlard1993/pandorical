@@ -29,3 +29,7 @@ accessible method net/minecraft/world/inventory/MenuType <init> (Lnet/minecraft/
 # tool requirement while its base block, chosen for sound and feel, has one.
 accessible field net/minecraft/world/level/block/state/BlockBehaviour$Properties requiresCorrectToolForDrops Z
 mutable field net/minecraft/world/level/block/state/BlockBehaviour$Properties requiresCorrectToolForDrops Z
+
+# A night sped up by sleeping ticks the world's game time and block entities along with its clock (SleepWorld)
+accessible method net/minecraft/server/level/ServerLevel tickTime ()V
+accessible field net/minecraft/world/level/Level blockEntityTickers Ljava/util/List;

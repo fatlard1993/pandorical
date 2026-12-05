@@ -143,13 +143,11 @@ public class Pandorical implements ModInitializer {
                 (player, on) -> DropsPolicy.chooseClumping(player.level().getServer(), on));
         settings.toggle("sleepSpeedsNight", "Sleeping speeds the night up instead of skipping it", false)
             .describe("The more players asleep the faster; a thunderstorm is still slept through the vanilla way")
-            .shownWhen(player -> !justfatlard.pandorical.sleep.SleepSpeed.sleepWarpInstalled())
             .backedBy(player -> justfatlard.pandorical.sleep.SleepSpeed.enabled(player.level().getServer()),
                 (player, on) -> justfatlard.pandorical.sleep.SleepSpeed.choose(player.level().getServer(), on));
         settings.number("sleepSpeed", "How many times faster the night runs with everyone asleep",
                 2, justfatlard.pandorical.sleep.SleepSpeed.MOST_FASTEST, 2, justfatlard.pandorical.sleep.SleepSpeed.DEFAULT_FASTEST)
-            .describe("With some players asleep it runs that share of the way there")
-            .shownWhen(player -> !justfatlard.pandorical.sleep.SleepSpeed.sleepWarpInstalled())
+            .describe("With some players asleep it runs part of the way there")
             .backedBy(player -> justfatlard.pandorical.sleep.SleepSpeed.fastest(player.level().getServer()),
                 (player, fastest) -> justfatlard.pandorical.sleep.SleepSpeed.chooseFastest(player.level().getServer(), fastest));
         settings.toggle("rainGrowth", "Rain grows crops", false)
@@ -216,6 +214,10 @@ public class Pandorical implements ModInitializer {
                     (player, on) -> TrustBook.get(player.level().getServer()).chooseDefault(what, on));
         }
 
+        // Last on the page, under a heading of their own, from a fresh handle so the heading takes
+        // nothing declared above.
+        justfatlard.pandorical.sleep.SleepSettings.declare(PandoricalApi.settings().serverGroup(MOD_ID, "Pandorical"));
+
         // Dedicated server only: on a client this would filter every namespace.
         if (FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
             autoRegisterServerOnlyNamespaces();
@@ -227,10 +229,10 @@ public class Pandorical implements ModInitializer {
         registerServerHandlers();
         registerStructureTracking();
         justfatlard.pandorical.sleep.SleepSpeed.register();
-        FarSides.register();
-        justfatlard.pandorical.entitykind.EntityKinds.registerCheck();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeGetItTogetherSettings);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeDropStackerSettings);
+        FarSides.register();
+        justfatlard.pandorical.entitykind.EntityKinds.registerCheck();
 
         LOGGER.info("Pandorical initialized — protocol v{}, server-only namespaces: {}",
             PROTOCOL_VERSION,
