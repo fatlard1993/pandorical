@@ -904,6 +904,14 @@ state however often it is asked, so a provider that asks per facing still bakes 
 below without a facing in their name are drawn facing the way vanilla's own blockstate draws that
 block at `y` 0, and turned from there.
 
+A framed piece can be fitted to its place the same way (`Sliced`): baked once with its whole frame,
+it is cut along an axis where the frame meets the middle, a side of the frame the place does not
+keep is dropped, and the middle is stretched over the room it leaves, texture coordinates kept -
+the stretch a sheet's interior across a wider span always was. A quad goes with the part its middle
+lies in, one in the plane of a cut with the frame, so a piece must not have a quad straddling a
+cut. The banks below build a block from a few such pieces where they once took a whole model per
+position.
+
 **Rail diagonals.** A run of alternating curved rails is drawn as the straight diagonal it stands for. The
 client swaps a curve's model for a chord when a connected neighbour is the same bend turned half
 round; two curves making a U-turn keep their bends. The chord models come from whichever mod
@@ -934,14 +942,27 @@ A lone gate marked `BlockMarkApi.GATE_HINGE_LEFT` or `GATE_HINGE_RIGHT` opens as
 `<gate>[_wall]_open_swing_<left|right>[_stacked]`.
 
 **Door banks.** Doors of one kind hung on the same side and filling a rectangle are drawn as
-one door: frame round the outside, sheet across the inside, one handle. Each leaf takes
-`<door>_mega_<bottom|top>_<hinge>[_open]_<flags>`, the flags naming which frame pieces it
-keeps. A leaf marked `BlockMarkApi.DOOR_DETACHED` is left out of any bank, and leaves marked
-`DOOR_SLIDING` bank only with each other. Moredoor ships them.
+one door: frame round the outside, sheet across the inside, one handle. A door ships ten pieces,
+drawn as vanilla's door models are at `y` 0. `<door>_mega_<bottom|top>_<left|right>` is a leaf
+with both stiles, for a leaf off the bank's edge row, and `..._edge` the same on it (the bottom
+row for a bottom half, the top row for a top), with its outer rail. `left` and `right` are the
+sheet's hand: a left-hung door shut and a right-hung one open read the sheet as painted, the other
+two mirrored, as vanilla's templates do. Each leaf's body is cut across the model's z at 3 and 13
+pixels, keeping a stile only on the bank's outer edge; the middle stretches over the rest.
+`<door>_mega_bottom_<left|right>_handle` is laid over the swinging leaf of the bottom row, unless
+the bank slides. All are turned by vanilla's door rotation for the facing and swing. A leaf marked
+`BlockMarkApi.DOOR_DETACHED` is left out of any bank, and leaves marked `DOOR_SLIDING` bank only
+with each other. Moredoor ships them.
 
 **Trapdoor banks.** Trapdoors of one kind lying in one plane and filling a rectangle are one
-hatch or shutter, each tile taking `<trapdoor>_mega_<bottom|top|open>_<flags>`. Moredoor
-ships them.
+hatch or shutter. A trapdoor ships nine pieces for each state (`bottom`, `top`, `open`), in the
+sheet's terms: u runs along the model's x, v along its z lying flat and down its y standing open,
+and l, r, t and b are its u=0, u=16, v=0 and v=16 sides. `<trapdoor>_mega_<state>` is the sheet's
+broad faces with the whole frame, cut on both axes at 2 and 14 pixels to keep only the sides on
+the rectangle's edge. The slab's thin edges are not stretched, so a tile takes them in the cut for
+the sides it keeps: `<trapdoor>_mega_<state>_rims_u_<x|l|r|lr>` along u, and
+`<trapdoor>_mega_<state>_rims_v_<x|t|b|tb>` along v. An open tile's pieces are drawn as vanilla's
+open trapdoor facing north and turned to its facing. Moredoor ships them.
 
 **Door jambs.** A door with a fence connecting on its left or right takes a model with a
 post where the fence arm arrives and rails across to the panel, named

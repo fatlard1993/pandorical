@@ -23,25 +23,37 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * A full rectangle of like doors drawn as one door. Each leaf takes
- * {@code <door>_mega_<bottom|top>_<hinge>[_open]_<flags>}, the flags naming the frame pieces it
- * keeps, turned by vanilla's door rotation for its facing and swing.
+ * A full rectangle of like doors drawn as one door. Each leaf is put together from its door's
+ * pieces: {@code <door>_mega_<bottom|top>_<left|right>[_edge]}, the leaf with both stiles (and,
+ * on the bank's edge row, its outer rail), cut across its width where the stiles meet the panel
+ * so it keeps only the stiles on the bank's edges, its middle stretched over the rest; and
+ * {@code <door>_mega_bottom_<left|right>_handle} on the swinging leaf of the bottom row. All are
+ * turned by vanilla's door rotation for the door's facing and swing.
  */
 @Environment(EnvType.CLIENT)
 public final class DoorBanks implements ContextModels.Provider {
-	private record Key(Block block, DoubleBlockHalf half, DoorHingeSide hinge, boolean open, String flags, Direction facing) {}
+	private record Key(Block block, String piece) {}
 
-	private static final Map<Key, Turned.Pick> KEYS = new HashMap<>();
+	private static final Map<Key, ExtraModelKey<BlockStateModel>> KEYS = new HashMap<>();
 	private static final java.util.Set<Block> BLOCKS = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 	private static final int MAX_LEAVES = 64;
+	/** Where a leaf's stiles meet its panel: the frame is three pixels of the sixteen. */
+	static final float STILE = 3.0F / 16.0F;
 
-	private static final String[] LOWER_FLAGS = {"x", "h", "b", "bh", "r", "rh", "rb", "rbh",
-		"l", "lh", "lb", "lbh", "lr", "lrh", "lrb", "lrbh"};
-	private static final String[] UPPER_FLAGS = {"x", "t", "r", "rt", "l", "lt", "lr", "lrt"};
+	private static final String[] PIECES = {
+		"bottom_left", "bottom_left_edge", "bottom_left_handle", "bottom_right", "bottom_right_edge", "bottom_right_handle",
+		"top_left", "top_left_edge", "top_right", "top_right_edge"};
+
+	/**
+	 * What one leaf draws: its body, cut to keep the stile at the model's low-z end or its high-z
+	 * end or both, and the handle's piece where it carries the handle.
+	 */
+	record Leaf(String body, boolean keepLow, boolean keepHigh, String handle) {}
 
 	@Override
 	public void scan(ResourceManager resources, ContextModels.Registrar add) {
@@ -50,24 +62,13 @@ public final class DoorBanks implements ContextModels.Provider {
 		for (Block block : BuiltInRegistries.BLOCK) {
 			if (!isDoor(block.defaultBlockState())) continue;
 			Identifier id = BuiltInRegistries.BLOCK.getKey(block);
-			for (DoubleBlockHalf half : DoubleBlockHalf.values()) {
-				String[] flagSet = half == DoubleBlockHalf.LOWER ? LOWER_FLAGS : UPPER_FLAGS;
-				for (DoorHingeSide hinge : DoorHingeSide.values()) {
-					for (boolean open : new boolean[] {false, true}) {
-						for (String flags : flagSet) {
-							String path = id.getPath() + "_mega_" + (half == DoubleBlockHalf.LOWER ? "bottom" : "top")
-								+ "_" + hinge.getSerializedName() + (open ? "_open" : "") + "_" + flags;
-							Identifier file = Identifier.fromNamespaceAndPath(id.getNamespace(), "models/block/" + path + ".json");
-							if (resources.getResource(file).isEmpty()) continue;
-							// Baked once, turned to each facing as it is drawn.
-							ExtraModelKey<BlockStateModel> model = add.add(Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path));
-							for (Direction facing : Direction.Plane.HORIZONTAL) {
-								KEYS.put(new Key(block, half, hinge, open, flags, facing), new Turned.Pick(model, turn(facing, hinge, open)));
-							}
-							BLOCKS.add(block);
-						}
-					}
-				}
+			for (String piece : PIECES) {
+				String path = id.getPath() + "_mega_" + piece;
+				Identifier file = Identifier.fromNamespaceAndPath(id.getNamespace(), "models/block/" + path + ".json");
+				if (resources.getResource(file).isEmpty()) continue;
+				// Baked once, cut to the leaf's place and turned to its facing as it is drawn.
+				KEYS.put(new Key(block, piece), add.add(Identifier.fromNamespaceAndPath(id.getNamespace(), "block/" + path)));
+				BLOCKS.add(block);
 			}
 		}
 	}
@@ -133,24 +134,38 @@ public final class DoorBanks implements ContextModels.Provider {
 		boolean hingeOuter = !leaves.contains(foot.relative(hingeEnd));
 		boolean swingOuter = !leaves.contains(foot.relative(hingeEnd.getOpposite()));
 
-		// The template's low-z end is the hinge on an unflipped model and the swinging edge on a
+		Leaf leaf = leaf(half, hinge, open, sliding, hingeOuter, swingOuter,
+			!leaves.contains(foot.below(2)), !leaves.contains(foot.above(2)));
+		Quadrant turn = turn(facing, hinge, open);
+		BlockStateModel body = model(state.getBlock(), leaf.body(), models);
+		if (body == null) return null;
+		BlockStateModel cut = Sliced.of(body, turn,
+			new Sliced.Cut(Direction.Axis.Z, STILE, 1.0F - STILE, leaf.keepLow(), leaf.keepHigh()));
+		if (leaf.handle() == null) return cut;
+		BlockStateModel handle = model(state.getBlock(), leaf.handle(), models);
+		return handle == null ? null : new Assembled(List.of(cut, Turned.of(handle, turn)));
+	}
+
+	/**
+	 * Which pieces a leaf draws, from where it stands in its bank: whether nothing of the bank lies
+	 * beyond its hinge end, its swinging end, below it and above it.
+	 */
+	static Leaf leaf(DoubleBlockHalf half, DoorHingeSide hinge, boolean open, boolean sliding,
+			boolean hingeOuter, boolean swingOuter, boolean bottomRow, boolean topRow) {
+		// The model's low-z end is the hinge on an unflipped sheet and the swinging edge on a
 		// flipped one; vanilla flips the sheet for a right hinge and again for an open leaf.
 		boolean flip = (hinge == DoorHingeSide.RIGHT) != open;
-		boolean low = flip ? swingOuter : hingeOuter;
-		boolean high = flip ? hingeOuter : swingOuter;
-		boolean bottomRow = !leaves.contains(foot.below(2));
-		boolean topRow = !leaves.contains(foot.above(2));
+		String hand = flip ? "right" : "left";
+		boolean lower = half == DoubleBlockHalf.LOWER;
+		boolean edge = lower ? bottomRow : topRow;
+		String body = (lower ? "bottom_" : "top_") + hand + (edge ? "_edge" : "");
+		String handle = lower && bottomRow && swingOuter && !sliding ? "bottom_" + hand + "_handle" : null;
+		return new Leaf(body, flip ? swingOuter : hingeOuter, flip ? hingeOuter : swingOuter, handle);
+	}
 
-		StringBuilder flags = new StringBuilder();
-		if (low) flags.append('l');
-		if (high) flags.append('r');
-		if (half == DoubleBlockHalf.UPPER && topRow) flags.append('t');
-		if (half == DoubleBlockHalf.LOWER && bottomRow) flags.append('b');
-		if (half == DoubleBlockHalf.LOWER && bottomRow && swingOuter && !sliding) flags.append('h');
-		if (flags.isEmpty()) flags.append('x');
-
-		Turned.Pick key = KEYS.get(new Key(state.getBlock(), half, hinge, open, flags.toString(), facing));
-		return key == null ? null : key.get(models);
+	private static BlockStateModel model(Block block, String piece, ContextModels.Lookup models) {
+		ExtraModelKey<BlockStateModel> key = KEYS.get(new Key(block, piece));
+		return key == null ? null : models.get(key);
 	}
 
 	private static Set<BlockPos> bank(BlockAndTintGetter level, BlockPos foot, BlockState like, Direction along, boolean sliding) {
