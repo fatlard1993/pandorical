@@ -1557,6 +1557,28 @@ renderers work the same way, through `PandoricalApi`; read the javadoc on `Struc
   sits a different distance behind the server, and the gap is what a rider sees. Server-only
   entity stubs and cushions already do; push their position every tick (cushions need
   `needsSync`, since vanilla never expects one to move).
+- **A structure is drawn from one mesh, baked again whenever its blocks change.** A client draws
+  each structure on screen as a single baked mesh moved by its pose, so a 2,000-block ship costs
+  a draw per layer a frame rather than 2,000 block models. Every `updateBlocks`, and every drawing
+  sent, bakes the whole mesh again on every client that sees it: send a change when the block
+  changes, never every tick to hold it where it is (a furnace's lit state, say, is sent when it
+  flips). The mesh is baked with the structure's own blocks as neighbours, so faces between them
+  are culled, ambient occlusion shades their corners and context models join across them, as the
+  same build does standing in the world. Light is read in the open cell each block shows a face
+  to, and tints, a biome's or a `positional` paint, at the world position each block stands at,
+  as the block is baked. The light a structure carries is held steady: within reach of its own
+  glowing blocks, block light no brighter than they could give is taken as theirs, falling off a
+  level a block in the structure's own grid, so light blocks a mod moves along with a ship (as
+  big-boats does) do not bake it again as it sails, and a lantern aboard hides outside light
+  dimmer than its own beside it. Light from outside bakes the mesh again: two levels changed
+  somewhere, at most twice a second (a lit harbour going by, a torch carried across the deck);
+  one level, at most every five seconds, so until then the light there may be a level off.
+  Pandorical's dynamic lights count as outside light. Translucent quads are put among the frame's
+  other translucent things by the middle of the structure's, and sorted back to front among
+  themselves, every frame. A structure draws block models only: a block entity's
+  renderer (a chest lid, a sign's text) was never drawn on one and still is not. Start a client
+  with `-Dpandorical.skip=structuremeshes` to draw every block every frame instead, as before
+  meshes, for a picture of each to compare; LambDynamicLights being installed does the same.
 - **Tints are registered before the client asks.**
 - **A tint only reaches faces with a `tintindex`**, and most vanilla models carry none.
 - **A tint multiplies**, so over a coloured texture half the palette disappears. Drain the texture
