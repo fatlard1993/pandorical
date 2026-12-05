@@ -455,6 +455,12 @@ public class Pandorical implements ModInitializer {
             ClientSettingsC2S.TYPE,
             ClientSettingsC2S.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(
+            justfatlard.pandorical.protocol.ClientSettings2C2S.TYPE,
+            justfatlard.pandorical.protocol.ClientSettings2C2S.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(
+            justfatlard.pandorical.protocol.ClientSettingRefusedC2S.TYPE,
+            justfatlard.pandorical.protocol.ClientSettingRefusedC2S.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(
             ViewportC2S.TYPE,
             ViewportC2S.STREAM_CODEC);
     }
@@ -711,6 +717,16 @@ public class Pandorical implements ModInitializer {
             ClientSettingsC2S.TYPE, (payload, context) -> {
                 context.server().execute(() ->
                     ClientMods.declare(context.player(), payload));
+            });
+        ServerPlayNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.ClientSettings2C2S.TYPE, (payload, context) -> {
+                context.server().execute(() ->
+                    ClientMods.declare(context.player(), payload.mods()));
+            });
+        ServerPlayNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.ClientSettingRefusedC2S.TYPE, (payload, context) -> {
+                context.server().execute(() ->
+                    ClientMods.refused(context.player(), payload));
             });
         ServerPlayNetworking.registerGlobalReceiver(
             justfatlard.pandorical.protocol.ClientModFilesC2S.TYPE, (payload, context) -> {

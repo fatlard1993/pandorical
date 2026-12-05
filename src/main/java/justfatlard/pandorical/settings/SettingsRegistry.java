@@ -122,6 +122,19 @@ public final class SettingsRegistry implements SettingsApi {
     private final Map<UUID, String> searches = new ConcurrentHashMap<>();
     /** The list as last built, so a search can hide and move its rows without rebuilding the screen. */
     private final Map<UUID, ListState> lists = new ConcurrentHashMap<>();
+    /** Sections each player has folded or unfolded against how they start, by section id. */
+    private final Map<UUID, java.util.Set<String>> flipped = new ConcurrentHashMap<>();
+    /** An entry a player is typing for a list and has not added yet, by setting id. */
+    private final Map<UUID, Map<String, String>> drafts = new ConcurrentHashMap<>();
+    /** Why the last value a player typed into a setting was refused, by setting id. */
+    private final Map<UUID, Map<String, String>> refusals = new ConcurrentHashMap<>();
+    /**
+     * Part of every text field's id, moved on whenever the page's values change under the fields.
+     * The client keeps what was typed in a field across a rebuild when the field's id is the same,
+     * which is what lets a page be rebuilt mid-typing; a reset or a removed entry has to show the
+     * new values instead, so those rebuild with new ids.
+     */
+    private final Map<UUID, Integer> fieldGeneration = new ConcurrentHashMap<>();
 
     /** One mod's row: which group it is in, what a search matches, and its components with their offsets. */
     private record Row(int group, String haystack, List<String> ids, List<Integer> dys) {}
@@ -162,6 +175,10 @@ public final class SettingsRegistry implements SettingsApi {
     }
 
     public void forget(UUID player) {
+        flipped.remove(player);
+        drafts.remove(player);
+        refusals.remove(player);
+        fieldGeneration.remove(player);
         searches.remove(player);
         lists.remove(player);
         openScreens.remove(player);
@@ -186,6 +203,8 @@ public final class SettingsRegistry implements SettingsApi {
             shown.remove(player.getUUID());
             listScroll.remove(player.getUUID());
             paneScroll.remove(player.getUUID());
+            drafts.remove(player.getUUID());
+            refusals.remove(player.getUUID());
         });
         PandoricalApi.keybindsImpl().onBindingsReported((player, changed) -> {
             if (changed || isRebinding(player)) refreshKeybinds(player);
@@ -208,7 +227,12 @@ public final class SettingsRegistry implements SettingsApi {
 
     private Group group(String modId, String modName, Kind kind) {
         for (GroupImpl group : groups) {
-            if (group.modId.equals(modId) && group.kind == kind) return group;
+            if (group.modId.equals(modId) && group.kind == kind) {
+                // Each declaration starts outside any section: a mod's page is shared by every part
+                // of the mod that declares on it, and one part's heading is not the next part's.
+                group.section = null;
+                return group;
+            }
         }
         GroupImpl group = new GroupImpl(modId, modName, kind);
         groups.add(group);
@@ -687,12 +711,104 @@ public final class SettingsRegistry implements SettingsApi {
                 y += LINE;
             }
             y += 4;
-            for (SettingImpl<?> setting : group.shown(player)) {
-                y += setting.rows(player, out, at, y);
+            boolean folded = false;
+            for (Object item : group.items) {
+                if (item instanceof SectionMark mark) {
+                    folded = folded(player, mark);
+                    if (group.anyShown(player, mark)) y += sectionRows(mark, folded, out, at, y);
+                    continue;
+                }
+                if (folded) continue;
+                if (item instanceof NoteMark note) {
+                    for (String line : Glyphs.wrap(note.text(), at.proseW())) {
+                        out.add(prose("note:" + n++, y, line, HINT_COLOR, at));
+                        y += LINE;
+                    }
+                    y += 4;
+                    continue;
+                }
+                SettingImpl<?> setting = (SettingImpl<?>) item;
+                if (setting.visible(player)) y += setting.rows(player, out, at, y);
+            }
+            if (group.anyChanged(player)) {
+                out.add(new ComponentBuilder("rsta:" + group.kind.name().toLowerCase(Locale.ROOT) + ":" + group.modId, ComponentType.BUTTON)
+                    .bounds(at.paneW - 10 - RESET_ALL_W, y + 2, RESET_ALL_W, 20)
+                    .prop(ComponentType.PROP_LABEL, "Reset all")
+                    .prop(ComponentType.PROP_TOOLTIP, "Put every setting here back to its default")
+                    .build());
+                y += ROW + 2;
             }
             y += 6;
         }
         return y;
+    }
+
+    private static final int RESET_W = 20;
+    private static final int RESET_ALL_W = 70;
+    private static final int FOLD_W = 14;
+
+    /** A section's heading, with the button that folds it, and its description while open. */
+    private int sectionRows(SectionMark mark, boolean folded, List<ComponentDef> out, Layout at, int y) {
+        int top = y;
+        y += 2;
+        out.add(new ComponentBuilder("sec:" + mark.id(), ComponentType.BUTTON)
+            .bounds(0, y, FOLD_W, FOLD_W)
+            .prop(ComponentType.PROP_LABEL, folded ? "\u25B8" : "\u25BE")
+            .prop(ComponentType.PROP_TOOLTIP, folded ? "Show this section" : "Fold this section away").build());
+        out.add(new ComponentBuilder("sectitle:" + mark.id(), ComponentType.TEXT)
+            .bounds(FOLD_W + 4, y + 3, at.proseW() - FOLD_W - 4, LINE)
+            .prop(ComponentType.PROP_TEXT, Glyphs.clip(mark.title(), at.proseW() - FOLD_W - 4))
+            .prop(ComponentType.PROP_COLOR, HEADING_COLOR).build());
+        y += FOLD_W + 3;
+        if (!folded && mark.description() != null) {
+            int i = 0;
+            for (String line : Glyphs.wrap(mark.description(), at.proseW() - INDENT)) {
+                out.add(prose("secdesc:" + mark.id() + ":" + i++, y, line, HINT_COLOR, at, INDENT));
+                y += LINE;
+            }
+        }
+        return y - top + 3;
+    }
+
+    private boolean folded(ServerPlayer player, SectionMark mark) {
+        java.util.Set<String> mine = flipped.get(player.getUUID());
+        return mark.collapsed() != (mine != null && mine.contains(mark.id()));
+    }
+
+    private int generation(ServerPlayer player) {
+        return fieldGeneration.getOrDefault(player.getUUID(), 0);
+    }
+
+    /** The page's values changed under its fields: rebuild them showing the new ones. */
+    private void renewFields(ServerPlayer player) {
+        fieldGeneration.merge(player.getUUID(), 1, Integer::sum);
+    }
+
+    private @Nullable String refusalOf(ServerPlayer player, String settingId) {
+        Map<String, String> mine = refusals.get(player.getUUID());
+        return mine == null ? null : mine.get(settingId);
+    }
+
+    /** @return whether the refusal shown for this setting changed, which moves the page's rows */
+    private boolean refuse(ServerPlayer player, String settingId, @Nullable String why) {
+        Map<String, String> mine = refusals.computeIfAbsent(player.getUUID(), u -> new ConcurrentHashMap<>());
+        String was = why == null ? mine.remove(settingId) : mine.put(settingId, why);
+        return !Objects.equals(was, why);
+    }
+
+    /** A client mod turned down what the page sent it: the reason goes under the setting. */
+    public void clientRefused(ServerPlayer player, String settingId, String reason) {
+        refuse(player, settingId, reason);
+        if (openScreens.containsKey(player.getUUID())) reopen(player);
+    }
+
+    public void refreshIfOpen(ServerPlayer player) {
+        if (openScreens.containsKey(player.getUUID())) reopen(player);
+    }
+
+    private void reopen(ServerPlayer player) {
+        Shown was = shown.get(player.getUUID());
+        open(player, was == null ? null : was.mod(), was == null ? null : was.tab());
     }
 
     /**
@@ -1022,6 +1138,34 @@ public final class SettingsRegistry implements SettingsApi {
         int colon = componentId.indexOf(':');
         if (colon < 0) return;
         String verb = componentId.substring(0, colon);
+        if (verb.equals("sec")) {
+            String section = componentId.substring(colon + 1);
+            java.util.Set<String> mine = flipped.computeIfAbsent(player.getUUID(), u -> ConcurrentHashMap.newKeySet());
+            if (!mine.remove(section)) mine.add(section);
+            reopen(player);
+            return;
+        }
+        if (verb.equals("rsta")) {
+            String rest = componentId.substring(colon + 1);
+            int split = rest.indexOf(':');
+            if (split < 0) return;
+            String kind = rest.substring(0, split);
+            String modId = rest.substring(split + 1);
+            for (GroupImpl group : groupsFor(modId, player)) {
+                if (!group.kind.name().toLowerCase(Locale.ROOT).equals(kind)) continue;
+                for (SettingImpl<?> setting : group.shown(player)) {
+                    if (setting.resettable() && setting.enabled(player) && setting.changed(player)) setting.reset(player);
+                    refuse(player, setting.id(), null);
+                }
+            }
+            renewFields(player);
+            reopen(player);
+            return;
+        }
+        if (verb.equals("txt") || verb.equals("num") || verb.equals("le") || verb.equals("la")) {
+            typed(player, verb, componentId.substring(colon + 1), data.get("text"));
+            return;
+        }
         if (verb.equals("mod") || verb.equals("tab")) {
             // Opened over the old screen, not after closing it: vanilla recentres the cursor
             // between screens.
@@ -1050,7 +1194,7 @@ public final class SettingsRegistry implements SettingsApi {
         }
         String rest = componentId.substring(colon + 1);
         String entry = null;
-        if (verb.equals("rem")) {
+        if (verb.equals("rem") || verb.equals("lr")) {
             // rem:<mod>:<key>:<entry>, and the entry may have colons of its own.
             int key = rest.indexOf(':');
             int end = key < 0 ? -1 : rest.indexOf(':', key + 1);
@@ -1063,6 +1207,8 @@ public final class SettingsRegistry implements SettingsApi {
         if (setting.group.server && !isOp(player)) return;
         if (!setting.visible(player)) return;
 
+        if (!setting.enabled(player)) return;
+
         switch (verb) {
             case "set" -> setting.cycle(player, rightClicked(data) ? -1 : 1);
             case "inc" -> setting.cycle(player, 1);
@@ -1070,6 +1216,37 @@ public final class SettingsRegistry implements SettingsApi {
             case "rem" -> {
                 if (!(setting instanceof ListImpl list)) return;
                 list.set(player, entry);
+            }
+            case "rst" -> {
+                setting.reset(player);
+                refuse(player, setting.id(), null);
+                renewFields(player);
+                reopen(player);
+                return;
+            }
+            case "lp" -> {
+                if (!(setting instanceof StringsImpl strings)) return;
+                Map<String, String> mine = drafts.get(player.getUUID());
+                String draft = mine == null ? null : mine.remove(setting.id());
+                if (draft == null || draft.isBlank()) return;
+                List<String> grown = new ArrayList<>(strings.get(player));
+                grown.add(draft.strip());
+                refuse(player, setting.id(), strings.offer(player, grown, true));
+                renewFields(player);
+                reopen(player);
+                return;
+            }
+            case "lr" -> {
+                if (!(setting instanceof StringsImpl strings) || entry == null) return;
+                int index;
+                try { index = Integer.parseInt(entry); } catch (NumberFormatException e) { return; }
+                List<String> shrunk = new ArrayList<>(strings.get(player));
+                if (index < 0 || index >= shrunk.size()) return;
+                shrunk.remove(index);
+                refuse(player, setting.id(), strings.offer(player, shrunk, true));
+                renewFields(player);
+                reopen(player);
+                return;
             }
             default -> { return; }
         }
@@ -1084,10 +1261,65 @@ public final class SettingsRegistry implements SettingsApi {
         }
     }
 
+    /**
+     * Something typed into one of a setting's fields: {@code rest} is the field's generation, the
+     * setting's id and, for a list entry, its index.
+     *
+     * <p>A value that will do is stored as it is typed, the way a toggle is stored as it is pressed.
+     * One that will not is left unstored with the reason under the setting; the page is rebuilt
+     * only when that reason appears, changes or goes, and the client keeps the field's text and
+     * focus across the rebuild.
+     */
+    private void typed(ServerPlayer player, String verb, String rest, @Nullable String text) {
+        if (text == null) return;
+        int split = rest.indexOf(':');
+        if (split < 0) return;
+        String idAndIndex = rest.substring(split + 1);
+        Integer index = null;
+        if (verb.equals("le")) {
+            int last = idAndIndex.lastIndexOf(':');
+            if (last < 0) return;
+            try { index = Integer.parseInt(idAndIndex.substring(last + 1)); } catch (NumberFormatException e) { return; }
+            idAndIndex = idAndIndex.substring(0, last);
+        }
+        SettingImpl<?> setting = byId.get(idAndIndex);
+        if (setting == null || !setting.visible(player) || !setting.enabled(player)) return;
+        if (setting.group.server && !isOp(player)) return;
+
+        if (verb.equals("la")) {
+            drafts.computeIfAbsent(player.getUUID(), u -> new ConcurrentHashMap<>()).put(setting.id(), text);
+            return;
+        }
+        String why;
+        if (verb.equals("le")) {
+            if (!(setting instanceof StringsImpl strings)) return;
+            List<String> edited = new ArrayList<>(strings.get(player));
+            if (index < 0 || index >= edited.size()) return;
+            edited.set(index, text.strip());
+            why = text.isBlank() ? "An entry cannot be empty; Remove takes it off" : strings.offer(player, edited, false);
+        } else {
+            why = setting.offerTyped(player, text);
+        }
+        boolean moved = refuse(player, setting.id(), why);
+        String screenId = openScreens.get(player.getUUID());
+        if (screenId == null) return;
+        if (moved || setting.group.conditional()) {
+            reopen(player);
+        } else if (why == null) {
+            PandoricalApi.screens().update(player, screenId, setting.afterTyping(player));
+        }
+    }
+
     /** GLFW's right button. A choice steps back on it, so a long list is never a full lap away. */
     private static boolean rightClicked(Map<String, String> data) {
         return "1".equals(data.get("button"));
     }
+
+    /** A heading on a mod's page; the settings after it are under it until the next. */
+    public record SectionMark(String id, String title, @Nullable String description, boolean collapsed) {}
+
+    /** A paragraph on a mod's page, between settings. */
+    public record NoteMark(String text) {}
 
     public final class GroupImpl implements Group {
         public final String modId;
@@ -1095,6 +1327,10 @@ public final class SettingsRegistry implements SettingsApi {
         public final Kind kind;
         public final boolean server;
         public final List<SettingImpl<?>> settings = new ArrayList<>();
+        /** The page in order: settings, {@link SectionMark}s and {@link NoteMark}s. */
+        public final List<Object> items = new ArrayList<>();
+        private @Nullable SectionMark section;
+        private int sections;
 
         GroupImpl(String modId, String modName, Kind kind) {
             this.modId = modId;
@@ -1105,8 +1341,52 @@ public final class SettingsRegistry implements SettingsApi {
 
         private <T> SettingImpl<T> add(SettingImpl<T> setting) {
             settings.add(setting);
+            place(setting);
+            setting.section = section;
             byId.put(setting.id(), setting);
             return setting;
+        }
+
+        @Override
+        public Group section(String title, String description, boolean collapsed) {
+            section = new SectionMark(modId + ":" + kind.name().toLowerCase(Locale.ROOT) + ":" + sections++,
+                title, description == null || description.isBlank() ? null : description, collapsed);
+            items.add(section);
+            return this;
+        }
+
+        @Override
+        public Group note(String text) {
+            place(new NoteMark(text));
+            return this;
+        }
+
+        /** In order within the open section; outside one, above the page's first heading. */
+        private void place(Object item) {
+            if (section == null) {
+                for (int i = 0; i < items.size(); i++) {
+                    if (items.get(i) instanceof SectionMark) {
+                        items.add(i, item);
+                        return;
+                    }
+                }
+            }
+            items.add(item);
+        }
+
+        /** Whether a section has anything this player would see, so an empty one draws no heading. */
+        boolean anyShown(ServerPlayer player, SectionMark mark) {
+            for (SettingImpl<?> setting : settings) {
+                if (setting.section == mark && setting.visible(player)) return true;
+            }
+            return false;
+        }
+
+        boolean anyChanged(ServerPlayer player) {
+            for (SettingImpl<?> setting : shown(player)) {
+                if (setting.resettable() && setting.enabled(player) && setting.changed(player)) return true;
+            }
+            return false;
         }
 
         List<SettingImpl<?>> shown(ServerPlayer player) {
@@ -1119,7 +1399,7 @@ public final class SettingsRegistry implements SettingsApi {
 
         boolean conditional() {
             for (SettingImpl<?> setting : settings) {
-                if (!setting.conditions.isEmpty()) return true;
+                if (!setting.conditions.isEmpty() || !setting.enabledConditions.isEmpty()) return true;
             }
             return false;
         }
@@ -1198,6 +1478,87 @@ public final class SettingsRegistry implements SettingsApi {
                 @Override void addField(SimpleForm form, ServerPlayer player) { form.number(id(), label, min, max, step, get(player)); }
             });
         }
+
+        @Override
+        public Setting<Double> decimal(String key, String label, double min, double max, double step, double fallback) {
+            int places = Math.max(0, java.math.BigDecimal.valueOf(step).stripTrailingZeros().scale());
+            return add(new SettingImpl<>(this, key, label, fallback) {
+                /** On the step from {@code min}, so repeated presses never drift off it. */
+                private double snap(double v) {
+                    double stepped = min + Math.round((v - min) / step) * step;
+                    return Math.clamp(java.math.BigDecimal.valueOf(stepped).setScale(places, java.math.RoundingMode.HALF_UP).doubleValue(), min, max);
+                }
+                @Override String encode(Double v) { return display(v); }
+                @Override Double decode(String s) {
+                    try { return snap(Double.parseDouble(s)); } catch (NumberFormatException e) { return fallback; }
+                }
+                @Override String display(Double v) { return String.format(Locale.ROOT, "%." + places + "f", v); }
+                @Override Double next(Double v, int direction) { return snap(v + direction * step); }
+                @Override boolean stepped() { return true; }
+                @Override public Double parse(String s) {
+                    try {
+                        double v = Double.parseDouble(s.strip());
+                        return Double.isFinite(v) ? snap(v) : null;
+                    } catch (NumberFormatException e) { return null; }
+                }
+                @Override String accepts() { return "a number from " + display(min) + " to " + display(max); }
+                @Override void addField(SimpleForm form, ServerPlayer player) { form.decimal(id(), label, min, max, step, get(player)); }
+            });
+        }
+
+        @Override
+        public Setting<String> text(String key, String label, int maxLength, String fallback) {
+            return add(new SettingImpl<>(this, key, label, fallback) {
+                @Override String encode(String v) { return v; }
+                @Override String decode(String s) { return s.length() > maxLength ? s.substring(0, maxLength) : s; }
+                @Override String display(String v) { return v; }
+                @Override String next(String v, int direction) { return v; }
+                @Override void cycle(ServerPlayer player, int direction) {}
+                @Override public String parse(String s) { return s.length() <= maxLength ? s : null; }
+                @Override String accepts() { return "text of up to " + maxLength + " characters"; }
+                @Override int controlWidth(int most) { return Math.clamp(most * 3 / 5, CONTROL_W, most); }
+                @Override void addField(SimpleForm form, ServerPlayer player) { form.text(id(), label, get(player), maxLength); }
+                @Override List<ComponentDef> controls(ServerPlayer player, int right, int y, int width) {
+                    return List.of(field("txt", player, right - width, y, width, get(player), maxLength));
+                }
+                @Override List<ComponentUpdate> fieldUpdates(ServerPlayer player) { return List.of(); }
+            });
+        }
+
+        @Override
+        public Setting<Integer> color(String key, String label, boolean alpha, int fallback) {
+            int opaque = alpha ? fallback : fallback | 0xFF000000;
+            return add(new SettingImpl<>(this, key, label, opaque) {
+                @Override String encode(Integer v) { return display(v); }
+                @Override Integer decode(String s) {
+                    Integer v = parse(s);
+                    return v == null ? opaque : v;
+                }
+                @Override String display(Integer v) { return Colors.format(v, alpha); }
+                @Override Integer next(Integer v, int direction) { return v; }
+                @Override void cycle(ServerPlayer player, int direction) {}
+                @Override public Integer parse(String s) { return Colors.parse(s, alpha); }
+                @Override String accepts() { return alpha ? "a colour as #AARRGGBB or #RRGGBB" : "a colour as #RRGGBB"; }
+                @Override void addField(SimpleForm form, ServerPlayer player) { form.text(id(), label, display(get(player)), 9); }
+                @Override List<ComponentDef> controls(ServerPlayer player, int right, int y, int width) {
+                    int left = right - width;
+                    return List.of(
+                        new ComponentBuilder("sw:" + id(), ComponentType.SPRITE)
+                            .bounds(left, y + 1, 18, 18)
+                            .prop(ComponentType.PROP_COLOR, String.format(Locale.ROOT, "#%08X", get(player))).build(),
+                        field("txt", player, left + 22, y, width - 22, display(get(player)), 9));
+                }
+                @Override List<ComponentUpdate> fieldUpdates(ServerPlayer player) {
+                    return List.of(new ComponentUpdate("sw:" + id(),
+                        Map.of(ComponentType.PROP_COLOR, String.format(Locale.ROOT, "#%08X", get(player)))));
+                }
+            });
+        }
+
+        @Override
+        public Setting<List<String>> strings(String key, String label, int maxLength, List<String> fallback) {
+            return add(new StringsImpl(this, key, label, maxLength, List.copyOf(fallback)));
+        }
     }
 
     public abstract class SettingImpl<T> implements Setting<T> {
@@ -1210,6 +1571,10 @@ public final class SettingsRegistry implements SettingsApi {
         private BiConsumer<ServerPlayer, T> setter;
         private final List<BiConsumer<ServerPlayer, T>> listeners = new ArrayList<>();
         final List<Predicate<ServerPlayer>> conditions = new ArrayList<>();
+        final List<Predicate<ServerPlayer>> enabledConditions = new ArrayList<>();
+        private final List<Function<T, String>> checks = new ArrayList<>();
+        boolean restart;
+        @Nullable SectionMark section;
 
         SettingImpl(GroupImpl group, String key, String label, T fallback) {
             this.group = group;
@@ -1259,10 +1624,10 @@ public final class SettingsRegistry implements SettingsApi {
 
         /** A value a form sent back, read as a typed one would be; stored only when it changed. */
         Answered answer(ServerPlayer player, String value) {
-            T parsed = parse(value);
-            if (parsed == null) return Answered.REFUSED;
+            T parsed = parseFor(player, value);
+            if (parsed == null || problem(parsed) != null) return Answered.REFUSED;
             if (parsed.equals(get(player))) return Answered.UNCHANGED;
-            set(player, parsed);
+            offer(player, parsed, true);
             return Answered.CHANGED;
         }
 
@@ -1306,7 +1671,7 @@ public final class SettingsRegistry implements SettingsApi {
         }
 
         void cycle(ServerPlayer player, int direction) {
-            set(player, next(get(player), direction));
+            offer(player, next(get(player), direction), true);
         }
 
         @Override
@@ -1352,6 +1717,148 @@ public final class SettingsRegistry implements SettingsApi {
             return true;
         }
 
+        public boolean enabled(ServerPlayer player) {
+            for (Predicate<ServerPlayer> condition : enabledConditions) {
+                if (!condition.test(player)) return false;
+            }
+            return true;
+        }
+
+        @Override
+        public Setting<T> enabledWhen(Predicate<ServerPlayer> condition) {
+            enabledConditions.add(condition);
+            return this;
+        }
+
+        @Override
+        public <V> Setting<T> enabledWhen(Setting<V> other, V value) {
+            return enabledWhen(player -> Objects.equals(other.get(player), value));
+        }
+
+        @Override
+        public Setting<T> check(Function<T, String> problem) {
+            checks.add(problem);
+            return this;
+        }
+
+        @Override
+        public Setting<T> requiresRestart() {
+            restart = true;
+            return this;
+        }
+
+        @Override
+        public T fallback() {
+            return fallback;
+        }
+
+        private boolean hasDefault = true;
+
+        /** For a setting whose declared value is not a default, such as a client's that gave none. */
+        void withoutDefault() {
+            hasDefault = false;
+        }
+
+        /** Whether a reset means anything for this kind; a list the player only prunes has no default to go back to. */
+        boolean resettable() {
+            return hasDefault;
+        }
+
+        boolean changed(ServerPlayer player) {
+            return !Objects.equals(get(player), fallback);
+        }
+
+        /** Why a player may not give this value, or null when it will do. */
+        public @Nullable String problem(T value) {
+            for (Function<T, String> check : checks) {
+                String why = check.apply(value);
+                if (why != null && !why.isBlank()) return why;
+            }
+            return null;
+        }
+
+        /**
+         * A value a player gave, stored unless a check refuses it.
+         *
+         * @param announce whether to say a restart is needed, which a field being typed into leaves
+         *        to the line on the page rather than repeating at every key
+         * @return why it was refused, or null when it was stored
+         */
+        @Nullable String offer(ServerPlayer player, T value, boolean announce) {
+            String why = problem(value);
+            if (why != null) return why;
+            boolean changing = !Objects.equals(get(player), value);
+            set(player, value);
+            if (changing && announce && restart) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(label + ": " + restartLine()));
+            }
+            return null;
+        }
+
+        /** What a player typed into this setting's field, read and offered; why it will not do, or null. */
+        @Nullable String offerTyped(ServerPlayer player, String typed) {
+            T parsed = parse(typed);
+            if (parsed == null) return accepts().isEmpty() ? "That will not do" : "Takes " + accepts();
+            return offer(player, parsed, false);
+        }
+
+        /** A value typed at the command, which for a list may be an edit of what is there. */
+        public @Nullable T parseFor(ServerPlayer player, String typed) {
+            return parse(typed);
+        }
+
+        String restartLine() {
+            return switch (group.kind) {
+                case CLIENT -> "takes effect when you restart your game.";
+                case SERVER -> "takes effect when the server restarts.";
+                case PLAYER -> "takes effect after a restart.";
+            };
+        }
+
+        /** A text field for this setting, its id carrying the page's field generation. */
+        ComponentDef field(String verb, ServerPlayer player, int x, int y, int width, String value, int maxLength) {
+            return new ComponentBuilder(verb + ":" + generation(player) + ":" + id(), ComponentType.TEXT_INPUT)
+                .bounds(x, y + 2, width, 16)
+                .prop(ComponentType.PROP_VALUE, value)
+                .prop(ComponentType.PROP_MAX_LENGTH, String.valueOf(maxLength)).build();
+        }
+
+        /** What else on the page follows a value just typed: the reset button, and a colour's swatch. */
+        List<ComponentUpdate> afterTyping(ServerPlayer player) {
+            List<ComponentUpdate> out = new ArrayList<>(fieldUpdates(player));
+            if (resettable()) out.add(resetUpdate(player));
+            return out;
+        }
+
+        /** Updates for the parts of a typed kind's control that are not the field itself. */
+        List<ComponentUpdate> fieldUpdates(ServerPlayer player) {
+            return List.of();
+        }
+
+        ComponentUpdate resetUpdate(ServerPlayer player) {
+            return new ComponentUpdate("rst:" + id(), Map.of(ComponentType.PROP_VISIBLE, String.valueOf(changed(player) && enabled(player))));
+        }
+
+        /** Lines under the label: the description, then that it needs a restart. */
+        List<String> hints(int width) {
+            List<String> out = new ArrayList<>();
+            if (description != null) out.addAll(Glyphs.wrap(description, width));
+            if (restart) out.addAll(Glyphs.wrap("Needs a restart: " + restartLine(), width));
+            return out;
+        }
+
+        /** A control the player cannot use while {@link #enabledWhen} does not hold. */
+        List<ComponentDef> disabled(List<ComponentDef> controls) {
+            List<ComponentDef> out = new ArrayList<>();
+            for (ComponentDef def : controls) {
+                Map<String, String> props = new HashMap<>(def.props());
+                if (def.type().equals(ComponentType.BUTTON)) props.put(ComponentType.PROP_ENABLED, "false");
+                if (def.type().equals(ComponentType.TEXT_INPUT)) props.put("editable", "false");
+                out.add(new ComponentDef(def.id(), def.type(), def.x(), def.y(), def.width(), def.height(), props, def.children()));
+            }
+            return out;
+        }
+
         private Map<String, String> labelProps(ServerPlayer player) {
             String shown = display(get(player));
             return Map.of(displayIsKey() ? ComponentType.PROP_LABEL_KEY : ComponentType.PROP_LABEL, shown);
@@ -1359,21 +1866,46 @@ public final class SettingsRegistry implements SettingsApi {
 
         /** Panel-relative from {@code y}; returns their height. */
         int rows(ServerPlayer player, List<ComponentDef> out, Layout at, int y) {
-            int controlW = controlWidth(at.mostControlW());
-            int labelW = at.labelW(controlW);
+            int controlW = controlWidth(at.mostControlW() - (resettable() ? RESET_W + 2 : 0));
+            int right = at.paneW - 10;
+            int labelW = at.labelW(controlW) - (resettable() ? RESET_W + 2 : 0);
             List<String> labelLines = Glyphs.wrap(label, labelW);
-            List<String> hint = description == null ? List.of() : Glyphs.wrap(description, labelW);
-            int lines = labelLines.size() + hint.size();
+            List<String> hint = hints(labelW);
+            String refused = refusalOf(player, id());
+            List<String> error = refused == null ? List.of() : Glyphs.wrap(refused, labelW);
+            int lines = labelLines.size() + hint.size() + error.size();
             int textY = lines == 1 ? y + 6 : y + 1;
             for (int i = 0; i < lines; i++) {
                 boolean isLabel = i < labelLines.size();
-                out.add(new ComponentBuilder((isLabel ? "label:" : "hint:") + id() + ":" + i, ComponentType.TEXT)
+                boolean isHint = !isLabel && i < labelLines.size() + hint.size();
+                String text = isLabel ? labelLines.get(i) : isHint ? hint.get(i - labelLines.size())
+                    : error.get(i - labelLines.size() - hint.size());
+                out.add(new ComponentBuilder((isLabel ? "label:" : isHint ? "hint:" : "err:") + id() + ":" + i, ComponentType.TEXT)
                     .bounds(0, textY + i * LINE, labelW, LINE)
-                    .prop(ComponentType.PROP_TEXT, isLabel ? labelLines.get(i) : hint.get(i - labelLines.size()))
-                    .prop(ComponentType.PROP_COLOR, isLabel ? LABEL_COLOR : HINT_COLOR).build());
+                    .prop(ComponentType.PROP_TEXT, text)
+                    .prop(ComponentType.PROP_COLOR, isLabel ? LABEL_COLOR : isHint ? HINT_COLOR : OPS_COLOR).build());
             }
-            out.addAll(controls(player, at.paneW - 10, y, controlW));
+            List<ComponentDef> controls = controls(player, right, y, controlW);
+            out.addAll(enabled(player) ? controls : disabled(controls));
+            if (resettable()) out.add(resetButton(player, right - controlW - RESET_W - 2, y));
             return Math.max(ROW, 1 + lines * LINE + 3);
+        }
+
+        ComponentDef resetButton(ServerPlayer player, int x, int y) {
+            return new ComponentBuilder("rst:" + id(), ComponentType.BUTTON)
+                .bounds(x, y, RESET_W, 20)
+                .prop(ComponentType.PROP_LABEL, "\u21BA")
+                .prop(ComponentType.PROP_TOOLTIP, "Back to the default: " + defaultShown())
+                .prop(ComponentType.PROP_VISIBLE, String.valueOf(changed(player) && enabled(player))).build();
+        }
+
+        /** The default as words, for the reset button's tooltip. */
+        String defaultShown() {
+            if (displayIsKey()) {
+                return net.minecraft.locale.Language.getInstance().getOrDefault(display(fallback));
+            }
+            String shown = display(fallback);
+            return shown.isEmpty() ? "empty" : shown;
         }
 
         /** Panel-relative, the control's right edge at {@code right}. */
@@ -1382,11 +1914,7 @@ public final class SettingsRegistry implements SettingsApi {
             if (stepped()) {
                 out.add(new ComponentBuilder("dec:" + id(), ComponentType.BUTTON)
                     .bounds(right - CONTROL_W, y, 20, 20).prop(ComponentType.PROP_LABEL, "-").build());
-                out.add(new ComponentBuilder("val:" + id(), ComponentType.TEXT)
-                    .bounds(right - CONTROL_W + 22, y + 6, CONTROL_W - 44, 12)
-                    .prop(ComponentType.PROP_TEXT, display(get(player)))
-                    .prop(ComponentType.PROP_COLOR, LABEL_COLOR)
-                    .prop(ComponentType.PROP_ALIGN, "center").build());
+                out.add(field("num", player, right - CONTROL_W + 22, y, CONTROL_W - 44, display(get(player)), 24));
                 out.add(new ComponentBuilder("inc:" + id(), ComponentType.BUTTON)
                     .bounds(right - 20, y, 20, 20).prop(ComponentType.PROP_LABEL, "+").build());
             } else if (preview() != null) {
@@ -1405,14 +1933,18 @@ public final class SettingsRegistry implements SettingsApi {
         }
 
         List<ComponentUpdate> relabel(ServerPlayer player) {
+            List<ComponentUpdate> out = new ArrayList<>();
+            if (resettable()) out.add(resetUpdate(player));
             if (stepped()) {
-                return List.of(new ComponentUpdate("val:" + id(), Map.of(ComponentType.PROP_TEXT, display(get(player)))));
+                out.add(new ComponentUpdate("num:" + generation(player) + ":" + id(), Map.of(ComponentType.PROP_VALUE, display(get(player)))));
+                return out;
             }
-            if (preview() == null) return List.of(new ComponentUpdate("set:" + id(), labelProps(player)));
+            out.add(new ComponentUpdate("set:" + id(), labelProps(player)));
+            if (preview() == null) return out;
             String texture = preview().apply(get(player) == null ? null : String.valueOf(get(player)));
-            return List.of(new ComponentUpdate("set:" + id(), labelProps(player)),
-                new ComponentUpdate("shape:" + id(),
-                    Map.of(ComponentType.PROP_TEXTURE, texture == null ? "" : texture)));
+            out.add(new ComponentUpdate("shape:" + id(),
+                Map.of(ComponentType.PROP_TEXTURE, texture == null ? "" : texture)));
+            return out;
         }
     }
 
@@ -1461,6 +1993,11 @@ public final class SettingsRegistry implements SettingsApi {
         void cycle(ServerPlayer player, int direction) {}
 
         @Override
+        boolean resettable() {
+            return false;
+        }
+
+        @Override
         int rows(ServerPlayer player, List<ComponentDef> out, Layout at, int y) {
             int top = y;
             int wide = at.proseW();
@@ -1503,6 +2040,142 @@ public final class SettingsRegistry implements SettingsApi {
                 y += ENTRY_ROW;
             }
             return y - top + 2;
+        }
+    }
+
+    /**
+     * Entries the player adds, edits and removes. Stored as a JSON array, so an entry may hold any
+     * character a player can type, commas included.
+     */
+    public final class StringsImpl extends SettingImpl<List<String>> {
+        private static final com.google.gson.Gson GSON = new com.google.gson.Gson();
+        private static final int REMOVE_W = 56;
+        private static final int ADD_W = 40;
+        private static final int ENTRY_ROW = 20;
+        final int maxLength;
+
+        StringsImpl(GroupImpl group, String key, String label, int maxLength, List<String> fallback) {
+            super(group, key, label, fallback);
+            this.maxLength = maxLength;
+        }
+
+        @Override String encode(List<String> v) { return GSON.toJson(v); }
+
+        @Override List<String> decode(String s) {
+            try {
+                String[] read = GSON.fromJson(s, String[].class);
+                if (read == null) return fallback;
+                List<String> out = new ArrayList<>();
+                for (String entry : read) {
+                    if (entry != null) out.add(entry.length() > maxLength ? entry.substring(0, maxLength) : entry);
+                }
+                return List.copyOf(out);
+            } catch (RuntimeException e) {
+                return fallback;
+            }
+        }
+
+        @Override String display(List<String> v) { return String.join(", ", v); }
+        @Override List<String> next(List<String> v, int direction) { return v; }
+        @Override void cycle(ServerPlayer player, int direction) {}
+
+        /** The whole list, comma separated, for a form's text field or a command replacing it outright. */
+        @Override
+        public List<String> parse(String typed) {
+            List<String> out = new ArrayList<>();
+            for (String entry : typed.split(",")) {
+                String kept = entry.strip();
+                if (kept.isEmpty()) continue;
+                if (kept.length() > maxLength) return null;
+                out.add(kept);
+            }
+            return List.copyOf(out);
+        }
+
+        /** {@code add <entry>}, {@code remove <entry>} and {@code clear} edit what is there; anything else replaces it. */
+        @Override
+        public @Nullable List<String> parseFor(ServerPlayer player, String typed) {
+            String text = typed.strip();
+            List<String> now = new ArrayList<>(get(player));
+            if (text.equals("clear")) return List.of();
+            if (text.startsWith("add ")) {
+                String entry = text.substring(4).strip();
+                if (entry.isEmpty() || entry.length() > maxLength) return null;
+                now.add(entry);
+                return List.copyOf(now);
+            }
+            if (text.startsWith("remove ")) {
+                return now.remove(text.substring(7).strip()) ? List.copyOf(now) : null;
+            }
+            return parse(text);
+        }
+
+        @Override
+        String accepts() {
+            return "add <entry>, remove <entry>, clear, or the whole list separated by commas";
+        }
+
+        @Override
+        @Nullable String offerTyped(ServerPlayer player, String typed) {
+            return null;
+        }
+
+        @Override
+        int rows(ServerPlayer player, List<ComponentDef> out, Layout at, int y) {
+            int top = y;
+            int wide = at.proseW();
+            int line = 0;
+            for (String text : Glyphs.wrap(label, wide)) {
+                out.add(new ComponentBuilder("label:" + id() + ":" + line++, ComponentType.TEXT)
+                    .bounds(0, y + 1, wide, LINE).prop(ComponentType.PROP_TEXT, text)
+                    .prop(ComponentType.PROP_COLOR, LABEL_COLOR).build());
+                y += LINE;
+            }
+            for (String text : hints(wide)) {
+                out.add(new ComponentBuilder("hint:" + id() + ":" + line++, ComponentType.TEXT)
+                    .bounds(0, y + 1, wide, LINE).prop(ComponentType.PROP_TEXT, text)
+                    .prop(ComponentType.PROP_COLOR, HINT_COLOR).build());
+                y += LINE;
+            }
+            String refused = refusalOf(player, id());
+            if (refused != null) {
+                for (String text : Glyphs.wrap(refused, wide)) {
+                    out.add(new ComponentBuilder("err:" + id() + ":" + line++, ComponentType.TEXT)
+                        .bounds(0, y + 1, wide, LINE).prop(ComponentType.PROP_TEXT, text)
+                        .prop(ComponentType.PROP_COLOR, OPS_COLOR).build());
+                    y += LINE;
+                }
+            }
+            y += 3;
+            int right = at.paneW - 10;
+            int fieldW = right - REMOVE_W - 4 - INDENT;
+            List<ComponentDef> controls = new ArrayList<>();
+            List<String> entries = get(player);
+            for (int i = 0; i < entries.size(); i++) {
+                controls.add(new ComponentBuilder("le:" + generation(player) + ":" + id() + ":" + i, ComponentType.TEXT_INPUT)
+                    .bounds(INDENT, y + 2, fieldW, 16)
+                    .prop(ComponentType.PROP_VALUE, entries.get(i))
+                    .prop(ComponentType.PROP_MAX_LENGTH, String.valueOf(maxLength)).build());
+                controls.add(new ComponentBuilder("lr:" + id() + ":" + i, ComponentType.BUTTON)
+                    .bounds(right - REMOVE_W, y, REMOVE_W, 20)
+                    .prop(ComponentType.PROP_LABEL_KEY, "pandorical.settings.remove").build());
+                y += ENTRY_ROW + 2;
+            }
+            int addFieldW = right - ADD_W - 4 - INDENT - RESET_W - 2;
+            Map<String, String> mine = drafts.get(player.getUUID());
+            String draft = mine == null ? "" : mine.getOrDefault(id(), "");
+            controls.add(new ComponentBuilder("la:" + generation(player) + ":" + id(), ComponentType.TEXT_INPUT)
+                .bounds(INDENT, y + 2, addFieldW, 16)
+                .prop(ComponentType.PROP_VALUE, draft)
+                .prop(ComponentType.PROP_PLACEHOLDER, "New entry")
+                .prop(ComponentType.PROP_MAX_LENGTH, String.valueOf(maxLength)).build());
+            controls.add(new ComponentBuilder("lp:" + id(), ComponentType.BUTTON)
+                .bounds(right - ADD_W, y, ADD_W, 20)
+                .prop(ComponentType.PROP_LABEL, "Add").build());
+            out.addAll(enabled(player) ? controls : disabled(controls));
+            out.add(resetButton(player, right - ADD_W - RESET_W - 2, y));
+            y += ENTRY_ROW + 4;
+            return y - top;
         }
     }
 }

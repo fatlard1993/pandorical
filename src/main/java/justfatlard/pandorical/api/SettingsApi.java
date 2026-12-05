@@ -3,6 +3,7 @@ package justfatlard.pandorical.api;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -48,6 +49,40 @@ public interface SettingsApi {
         Setting<Integer> number(String key, String label, int min, int max, int step, int fallback);
 
         /**
+         * A number with a fractional part. It is shown with as many decimal places as {@code step}
+         * has, and typed values are rounded to the nearest step.
+         */
+        Setting<Double> decimal(String key, String label, double min, double max, double step, double fallback);
+
+        /** Free text up to {@code maxLength} characters; {@link Setting#check} refuses what the mod cannot use. */
+        Setting<String> text(String key, String label, int maxLength, String fallback);
+
+        /**
+         * A colour, as ARGB. With {@code alpha} false the colour is always opaque and only its RGB
+         * is edited; with it true the player sets the transparency too.
+         */
+        Setting<Integer> color(String key, String label, boolean alpha, int fallback);
+
+        /**
+         * Entries the player adds, edits and removes, each up to {@code maxLength} characters.
+         * {@link Setting#check} sees the whole list, so it can refuse a duplicate as well as a bad entry.
+         */
+        Setting<List<String>> strings(String key, String label, int maxLength, List<String> fallback);
+
+        /**
+         * A heading. Settings declared after it sit under it until the next section; with
+         * {@code collapsed} the section starts folded, and each player opens it for themselves.
+         */
+        Group section(String title, String description, boolean collapsed);
+
+        default Group section(String title) {
+            return section(title, null, false);
+        }
+
+        /** A paragraph on the page, between the settings declared before and after it. */
+        Group note(String text);
+
+        /**
          * The player's own entries, each with a button that removes it; adding is the mod's.
          * {@code entries} maps id to shown name, and {@code remove} is told the id pressed.
          * {@code set(player, id)} removes the same way; {@code get} is the ids, joined.
@@ -88,5 +123,33 @@ public interface SettingsApi {
 
         /** Show the setting only while another setting, declared before it, has this value. */
         <V> Setting<T> shownWhen(Setting<V> other, V value);
+
+        /**
+         * Show the setting but leave it unchangeable while this does not hold; several conditions
+         * must all hold. For a setting that means nothing until another is set, where hiding it
+         * would leave the player not knowing it exists.
+         */
+        Setting<T> enabledWhen(Predicate<ServerPlayer> condition);
+
+        /** Changeable only while another setting, declared before it, has this value. */
+        <V> Setting<T> enabledWhen(Setting<V> other, V value);
+
+        /**
+         * Refuse a value a player gives. {@code problem} returns why the value will not do, said to
+         * the player as it stands, or null to take it. Only what a player enters is checked;
+         * {@link #set} from code is not.
+         */
+        Setting<T> check(Function<T, String> problem);
+
+        /** The change takes effect at the next restart: the page says so, and so does the change. */
+        Setting<T> requiresRestart();
+
+        /** The value a player has before changing anything, and the one {@link #reset} puts back. */
+        T fallback();
+
+        /** Back to {@link #fallback()}, telling the listeners as {@link #set} does. */
+        default void reset(ServerPlayer player) {
+            set(player, fallback());
+        }
     }
 }

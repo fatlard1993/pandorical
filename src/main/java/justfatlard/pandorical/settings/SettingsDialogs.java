@@ -45,8 +45,10 @@ final class SettingsDialogs {
 	static void group(ServerPlayer player, SettingsRegistry settings, SettingsRegistry.GroupImpl group) {
 		SimpleForm form = SimpleForm.titled(heading(group));
 		for (SettingsRegistry.SettingImpl<?> setting : group.shown(player)) {
-			if (setting instanceof SettingsRegistry.ListImpl list) {
-				form.button(LIST + list.key, list.label() + "...");
+			if (setting instanceof SettingsRegistry.ListImpl || setting instanceof SettingsRegistry.StringsImpl) {
+				form.button(LIST + setting.key, setting.label() + "...");
+			} else if (!setting.enabled(player)) {
+				continue;
 			} else {
 				setting.addField(form, player);
 			}
@@ -65,6 +67,9 @@ final class SettingsDialogs {
 					if (setting instanceof SettingsRegistry.ListImpl list && list.key.equals(key)) {
 						list(player, settings, group, list);
 					}
+					if (setting instanceof SettingsRegistry.StringsImpl strings && strings.key.equals(key)) {
+						strings(player, settings, group, strings);
+					}
 				}
 				return;
 			}
@@ -72,7 +77,7 @@ final class SettingsDialogs {
 			List<String> refused = new ArrayList<>();
 			for (SettingsRegistry.SettingImpl<?> setting : group.shown(player)) {
 				String value = answer.values().get(setting.id());
-				if (value == null) continue;
+				if (value == null || !setting.enabled(player)) continue;
 				switch (setting.answer(player, value)) {
 					case CHANGED -> changed.add(setting.label() + ": " + setting.shown(player));
 					case REFUSED -> refused.add(setting.label());
@@ -97,6 +102,46 @@ final class SettingsDialogs {
 			} else {
 				group(player, settings, group);
 			}
+		}).open(player);
+	}
+
+	private static final String ADD = "add";
+
+	/** A list's entries, each with a button that removes it, and a field to add one. */
+	private static void strings(ServerPlayer player, SettingsRegistry settings, SettingsRegistry.GroupImpl group, SettingsRegistry.StringsImpl strings) {
+		List<String> entries = strings.get(player);
+		SimpleForm form = SimpleForm.titled(strings.label())
+			.text(entries.isEmpty() ? "Nothing here yet." : "Remove an entry, or add one below:");
+		for (int i = 0; i < entries.size(); i++) form.button(REMOVE + i, "Remove " + entries.get(i));
+		form.text(ADD, "New entry", "", 256).submit("Add").button(BACK, "Back").onAnswer(answer -> {
+			if (!allowed(player, group) || !strings.visible(player) || !strings.enabled(player)) return;
+			List<String> now = new ArrayList<>(strings.get(player));
+			if (answer.button().startsWith(REMOVE)) {
+				try {
+					int index = Integer.parseInt(answer.button().substring(REMOVE.length()));
+					if (index >= 0 && index < now.size()) now.remove(index);
+				} catch (NumberFormatException ignored) {
+					return;
+				}
+			} else if (answer.button().equals(SimpleForm.SUBMIT)) {
+				String added = answer.values().getOrDefault(ADD, "").strip();
+				if (added.isEmpty()) {
+					strings(player, settings, group, strings);
+					return;
+				}
+				now.add(added);
+			} else {
+				group(player, settings, group);
+				return;
+			}
+			List<String> parsed = strings.parse(String.join(",", now));
+			String refused = parsed == null ? "An entry is too long" : strings.problem(now);
+			if (refused != null) {
+				player.sendSystemMessage(Component.literal("Not saved: " + refused));
+			} else {
+				strings.set(player, List.copyOf(now));
+			}
+			strings(player, settings, group, strings);
 		}).open(player);
 	}
 

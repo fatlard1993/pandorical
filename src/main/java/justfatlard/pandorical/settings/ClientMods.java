@@ -80,18 +80,41 @@ public final class ClientMods {
     }
 
     public static void declare(ServerPlayer player, ClientSettingsC2S payload) {
-        List<ClientSettingsC2S.Mod> mods = payload.mods().stream()
+        declare(player, payload.mods());
+    }
+
+    /** Page markers already added to a group, so a client declaring again does not add them twice. */
+    private static final java.util.Set<String> marked = ConcurrentHashMap.newKeySet();
+
+    /** Whether each of this player's client settings may be changed now, by mod:key; absent is yes. */
+    private static final Map<UUID, Map<String, Boolean>> enabledByPlayer = new ConcurrentHashMap<>();
+
+    public static void declare(ServerPlayer player, List<ClientSettingsC2S.Mod> declared) {
+        List<ClientSettingsC2S.Mod> mods = declared.stream()
             .filter(mod -> MOD_ID.matcher(mod.id()).matches())
             .limit(MOST_MODS)
             .toList();
         byPlayer.put(player.getUUID(), mods);
         Map<String, String> mine = values.computeIfAbsent(player.getUUID(), id -> new ConcurrentHashMap<>());
         SettingsRegistry registry = PandoricalApi.settingsImpl();
+        boolean enablingMoved = false;
         for (ClientSettingsC2S.Mod mod : mods) {
             int settings = 0;
             for (ClientSettingsC2S.Setting setting : mod.settings()) {
                 if (!KEY.matcher(setting.key()).matches()) continue;
                 if (++settings > MOST_SETTINGS_PER_MOD) break;
+                if (setting.kind().equals("section") || setting.kind().equals("note")) {
+                    if (marked.add(mod.id() + ":" + setting.key()) && registered.incrementAndGet() <= MOST_REGISTERED) {
+                        SettingsApi.Group group = registry.clientGroup(mod.id(), mod.name());
+                        if (setting.kind().equals("note")) group.note(setting.label());
+                        else group.section(setting.label(), blank(setting.description()),
+                            Boolean.parseBoolean(setting.attr("collapsed", "false")));
+                    }
+                    continue;
+                }
+                Boolean was = enabledByPlayer.computeIfAbsent(player.getUUID(), id -> new ConcurrentHashMap<>())
+                    .put(mod.id() + ":" + setting.key(), Boolean.parseBoolean(setting.attr("enabled", "true")));
+                if (was != null && was != Boolean.parseBoolean(setting.attr("enabled", "true"))) enablingMoved = true;
                 mine.put(mod.id() + ":" + setting.key(), setting.value());
                 if (registry.find(mod.id(), setting.key()) == null) {
                     if (registered.incrementAndGet() > MOST_REGISTERED) {
@@ -102,9 +125,27 @@ public final class ClientMods {
                 }
             }
         }
+        if (enablingMoved) enablingMoved(player);
+    }
+
+    /** A setting that became changeable, or stopped being, is drawn so on a page already open. */
+    private static void enablingMoved(ServerPlayer player) {
+        PandoricalApi.settingsImpl().refreshIfOpen(player);
+    }
+
+    /** A client mod's check turned down a value the screen sent: say why on the page, and show what the client kept. */
+    public static void refused(ServerPlayer player, justfatlard.pandorical.protocol.ClientSettingRefusedC2S payload) {
+        if (!MOD_ID.matcher(payload.modId()).matches() || !KEY.matcher(payload.key()).matches()) return;
+        String id = payload.modId() + ":" + payload.key();
+        Map<String, String> mine = values.get(player.getUUID());
+        if (mine == null || !mine.containsKey(id)) return;
+        mine.put(id, payload.value());
+        String reason = payload.reason().length() > 200 ? payload.reason().substring(0, 200) : payload.reason();
+        PandoricalApi.settingsImpl().clientRefused(player, id, reason);
     }
 
     public static void forget(ServerPlayer player) {
+        enabledByPlayer.remove(player.getUUID());
         byPlayer.remove(player.getUUID());
         values.remove(player.getUUID());
         filesByPlayer.remove(player.getUUID());
@@ -159,22 +200,89 @@ public final class ClientMods {
     private static void register(SettingsRegistry registry, ClientSettingsC2S.Mod mod, ClientSettingsC2S.Setting setting) {
         SettingsApi.Group group = registry.clientGroup(mod.id(), mod.name());
         String id = mod.id() + ":" + setting.key();
+        SettingsApi.Setting<?> made = switch (setting.kind()) {
+            case "decimal" -> {
+                double min = decimal(setting.attr("min", "0"), 0);
+                double max = decimal(setting.attr("max", "1"), 1);
+                double step = decimal(setting.attr("step", "0.1"), 0.1);
+                double fallback = decimal(setting.attr("default", setting.value()), min);
+                yield group.decimal(setting.key(), setting.label(), min, max, step, fallback)
+                    .backedBy(p -> decimal(stored(p, id, setting.value()), fallback),
+                        (p, v) -> push(p, mod.id(), setting.key(), id, String.valueOf(v)));
+            }
+            case "text" -> {
+                int maxLength = parse(setting.attr("maxLength", "256"), 256);
+                yield group.text(setting.key(), setting.label(), maxLength, setting.attr("default", setting.value()))
+                    .backedBy(p -> stored(p, id, setting.value()),
+                        (p, v) -> push(p, mod.id(), setting.key(), id, v));
+            }
+            case "color" -> {
+                boolean alpha = Boolean.parseBoolean(setting.attr("alpha", "false"));
+                Integer parsed = Colors.parse(setting.attr("default", setting.value()), alpha);
+                int fallback = parsed == null ? 0xFFFFFFFF : parsed;
+                yield group.color(setting.key(), setting.label(), alpha, fallback)
+                    .backedBy(p -> {
+                            Integer v = Colors.parse(stored(p, id, setting.value()), alpha);
+                            return v == null ? fallback : v;
+                        },
+                        (p, v) -> push(p, mod.id(), setting.key(), id, Colors.format(v, true)));
+            }
+            case "strings" -> {
+                int maxLength = parse(setting.attr("maxLength", "256"), 256);
+                yield group.strings(setting.key(), setting.label(), maxLength, jsonList(setting.attr("default", setting.value())))
+                    .backedBy(p -> jsonList(stored(p, id, setting.value())),
+                        (p, v) -> push(p, mod.id(), setting.key(), id, GSON.toJson(v)));
+            }
+            default -> null;
+        };
+        if (made != null) {
+            made.describe(blank(setting.description()));
+            finish(made, setting, id);
+            return;
+        }
         switch (setting.kind()) {
-            case "toggle" -> group.toggle(setting.key(), setting.label(), Boolean.parseBoolean(setting.value()))
+            case "toggle" -> finish(group.toggle(setting.key(), setting.label(), Boolean.parseBoolean(setting.attr("default", setting.value())))
                 .describe(blank(setting.description()))
                 .backedBy(p -> Boolean.parseBoolean(stored(p, id, setting.value())),
-                    (p, v) -> push(p, mod.id(), setting.key(), id, String.valueOf(v)));
-            case "number" -> group.number(setting.key(), setting.label(), setting.min(), setting.max(), setting.step(),
-                    parse(setting.value(), setting.min()))
+                    (p, v) -> push(p, mod.id(), setting.key(), id, String.valueOf(v))), setting, id);
+            case "number" -> finish(group.number(setting.key(), setting.label(), setting.min(), setting.max(), setting.step(),
+                    parse(setting.attr("default", setting.value()), setting.min()))
                 .describe(blank(setting.description()))
                 .backedBy(p -> parse(stored(p, id, setting.value()), setting.min()),
-                    (p, v) -> push(p, mod.id(), setting.key(), id, String.valueOf(v)));
-            default -> group.choice(setting.key(), setting.label(), setting.options(), setting.value(),
+                    (p, v) -> push(p, mod.id(), setting.key(), id, String.valueOf(v))), setting, id);
+            default -> finish(group.choice(setting.key(), setting.label(), setting.options(), setting.attr("default", setting.value()),
                     hasPreviews(mod.id(), setting.key())
                         ? value -> previewOf(mod.id(), setting.key(), value) : null)
                 .describe(blank(setting.description()))
                 .backedBy(p -> stored(p, id, setting.value()),
-                    (p, v) -> push(p, mod.id(), setting.key(), id, v));
+                    (p, v) -> push(p, mod.id(), setting.key(), id, v)), setting, id);
+        }
+    }
+
+    private static final com.google.gson.Gson GSON = new com.google.gson.Gson();
+
+    /**
+     * What every client setting shares, from its attributes: a restart, whether it can be changed
+     * now, and whether it has a default to reset to. One a client gave no default has none: the
+     * value it happened to have when first declared is not a default.
+     */
+    private static <T> SettingsApi.Setting<T> finish(SettingsApi.Setting<T> made, ClientSettingsC2S.Setting setting, String id) {
+        if (Boolean.parseBoolean(setting.attr("restart", "false"))) made.requiresRestart();
+        made.enabledWhen(p -> enabledByPlayer.getOrDefault(p.getUUID(), Map.of()).getOrDefault(id, true));
+        if (!setting.attrs().containsKey("default") && made instanceof SettingsRegistry.SettingImpl<T> impl) impl.withoutDefault();
+        return made;
+    }
+
+    private static double decimal(String value, double fallback) {
+        try { return Double.parseDouble(value); } catch (NumberFormatException e) { return fallback; }
+    }
+
+    private static List<String> jsonList(String json) {
+        try {
+            String[] read = GSON.fromJson(json, String[].class);
+            return read == null ? List.of() : java.util.Arrays.stream(read).filter(java.util.Objects::nonNull).toList();
+        } catch (RuntimeException e) {
+            return List.of();
         }
     }
 
