@@ -139,7 +139,6 @@ public class Pandorical implements ModInitializer {
                 (player, on) -> ImmersivePortals.choose(player.level().getServer(), on));
         settings.toggle("clumpExperience", "XP orbs clump and are taken at once", false)
             .describe("Nearby orbs of any value merge into one, and a touch takes all of it")
-            .shownWhen(player -> !DropsPolicy.clumpsInstalled())
             .backedBy(player -> DropsPolicy.clumping(player.level().getServer()),
                 (player, on) -> DropsPolicy.chooseClumping(player.level().getServer(), on));
         settings.toggle("sleepSpeedsNight", "Sleeping speeds the night up instead of skipping it", false)
@@ -182,9 +181,27 @@ public class Pandorical implements ModInitializer {
         settings.number("itemMergeRadius", "Dropped stacks merge this far apart, in tenths of a block",
                 DropsPolicy.VANILLA_MERGE_TENTHS, DropsPolicy.MOST_MERGE_TENTHS, 5, DropsPolicy.VANILLA_MERGE_TENTHS)
             .describe("5 is vanilla's. Stacks never merge through a block, or past a full stack")
-            .shownWhen(player -> !DropsPolicy.getItTogetherInstalled())
             .backedBy(player -> DropsPolicy.mergeRadius(player.level().getServer()),
                 (player, tenths) -> DropsPolicy.chooseMergeRadius(player.level().getServer(), tenths));
+        settings.number("itemMergeVerticalRadius", "And this far above and below, in tenths of a block",
+                0, DropsPolicy.MOST_MERGE_TENTHS, 5, 0)
+            .describe("0 is vanilla's, level with the stack only")
+            .backedBy(player -> DropsPolicy.verticalTenths(player.level().getServer()),
+                (player, tenths) -> DropsPolicy.chooseVerticalTenths(player.level().getServer(), tenths));
+        settings.toggle("itemsMergeOnDrop", "Dropped stacks merge the moment they land", false)
+            .describe("Rather than on their next look round, so a broken chest's contents arrive already in stacks")
+            .backedBy(player -> DropsPolicy.mergeOnDrop(player.level().getServer()),
+                (player, on) -> DropsPolicy.chooseMergeOnDrop(player.level().getServer(), on));
+        settings.strings("itemsNeverMerge", "Items that never merge", 128, java.util.List.of())
+            .describe("Item ids, or #tags; the tag #pandorical:drops_never_merge counts too")
+            .check(DropsPolicy::listProblem)
+            .backedBy(player -> DropsPolicy.neverList(player.level().getServer()),
+                (player, entries) -> DropsPolicy.chooseNeverList(player.level().getServer(), entries));
+        settings.strings("itemsMergeFromAfar", "Only these merge from further than vanilla", 128, java.util.List.of())
+            .describe("Item ids, or #tags; empty lets everything merge as far as set above")
+            .check(DropsPolicy::listProblem)
+            .backedBy(player -> DropsPolicy.afarList(player.level().getServer()),
+                (player, entries) -> DropsPolicy.chooseAfarList(player.level().getServer(), entries));
         settings.number("itemTrackingRange", "Players see dropped items and XP orbs this far off, in blocks",
                 0, DropsPolicy.MOST_TRACKING_BLOCKS, 8, 0)
             .describe("0 is vanilla's 96. A change reaches the items and orbs tracked after it")
@@ -212,6 +229,8 @@ public class Pandorical implements ModInitializer {
         justfatlard.pandorical.sleep.SleepSpeed.register();
         FarSides.register();
         justfatlard.pandorical.entitykind.EntityKinds.registerCheck();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeGetItTogetherSettings);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeDropStackerSettings);
 
         LOGGER.info("Pandorical initialized — protocol v{}, server-only namespaces: {}",
             PROTOCOL_VERSION,

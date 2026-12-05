@@ -23,17 +23,32 @@ public abstract class ItemMergeRadiusMixin {
 	@ModifyExpressionValue(method = "mergeWithNeighbours", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/world/phys/AABB;inflate(DDD)Lnet/minecraft/world/phys/AABB;"))
 	private AABB pandorical$widerReach(AABB reach) {
-		if (!(((ItemEntity) (Object) this).level() instanceof ServerLevel level)) return reach;
+		ItemEntity self = (ItemEntity) (Object) this;
+		if (!(self.level() instanceof ServerLevel level)) return reach;
+		if (DropsPolicy.mergesAsVanilla(level.getServer(), self.getItem())) return reach;
 		int tenths = DropsPolicy.mergeRadius(level.getServer());
-		if (tenths <= DropsPolicy.VANILLA_MERGE_TENTHS) return reach;
-		double more = (tenths - DropsPolicy.VANILLA_MERGE_TENTHS) / 10.0;
-		return reach.inflate(more, 0, more);
+		double across = Math.max(0, tenths - DropsPolicy.VANILLA_MERGE_TENTHS) / 10.0;
+		double up = DropsPolicy.verticalTenths(level.getServer()) / 10.0;
+		return across == 0 && up == 0 ? reach : reach.inflate(across, up, across);
+	}
+
+	/** An item tagged never to merge looks for nothing to merge with. */
+	@Inject(method = "mergeWithNeighbours", at = @At("HEAD"), cancellable = true)
+	private void pandorical$neverMerge(CallbackInfo ci) {
+		ItemEntity self = (ItemEntity) (Object) this;
+		if (self.level() instanceof ServerLevel level && DropsPolicy.neverMerges(level.getServer(), self.getItem())) ci.cancel();
 	}
 
 	@Inject(method = "tryToMerge", at = @At("HEAD"), cancellable = true)
 	private void pandorical$notThroughBlocks(ItemEntity other, CallbackInfo ci) {
 		ItemEntity self = (ItemEntity) (Object) this;
-		if (!(self.level() instanceof ServerLevel level) || !DropsPolicy.widerMerge(level.getServer())) return;
+		if (!(self.level() instanceof ServerLevel level)) return;
+		// Another stack reaching for one tagged never to merge, at any reach.
+		if (DropsPolicy.neverMerges(level.getServer(), other.getItem())) {
+			ci.cancel();
+			return;
+		}
+		if (!DropsPolicy.widerMerge(level.getServer())) return;
 		if (!ItemEntity.areMergable(self.getItem(), other.getItem())) return;
 		Vec3 from = self.getBoundingBox().getCenter();
 		Vec3 to = other.getBoundingBox().getCenter();
