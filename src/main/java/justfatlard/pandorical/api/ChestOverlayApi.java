@@ -18,6 +18,9 @@ import java.util.Collection;
  * not {@code <yourmod>:<name>}. A bare name draws missing-texture magenta and nothing else
  * complains. Vanilla's are the same, e.g. {@code minecraft:entity/chest/christmas}.
  *
+ * <p>Positions are in the world the player is in when they arrive, and the client draws
+ * them only there, keeping each world's marks for when the player comes back.
+ *
  * <p>Nothing is persisted or kept across a reconnect: send marks again each session, from
  * {@link PandoricalApi#onPlayerReady}. Players without the {@code "chest_overlays"} capability
  * are sent nothing.
