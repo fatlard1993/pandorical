@@ -3,6 +3,7 @@ package justfatlard.pandorical.client.render;
 import justfatlard.pandorical.client.settings.ClientPrefs;
 import justfatlard.pandorical.client.settings.ClientSettings;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -20,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
+import java.util.Arrays;
+
 /**
  * A torch in hand, a glowing item on the ground or a burning mob lights the blocks around it as it
  * moves. Light is added where vanilla and Sodium both ask for it ({@code LightCoordsUtil.getLightCoords}
@@ -27,7 +30,9 @@ import net.minecraft.world.phys.AABB;
  * moves through are rebuilt through {@code ClientLevel.setSectionRangeDirty}, which Sodium also hears.
  *
  * <p>Chunk sections are built on worker threads, so the sources they read are one immutable snapshot,
- * replaced whole each tick.
+ * replaced whole whenever a light moves, comes or goes, and left alone when nothing changed. The
+ * entities are walked every tick, not every few: a torch in the player's own hand trailing its
+ * light by a tick or more is plain to see, and the walk is cheap once it allocates nothing.
  */
 public final class DynamicLights {
 	private DynamicLights() {}
@@ -48,7 +53,13 @@ public final class DynamicLights {
 	/** Where each lit entity was last drawn from, so a move rebuilds the sections it left and entered. */
 	private record Lit(int blockX, int blockY, int blockZ, int level) {}
 
-	private static final Int2ObjectMap<Lit> lastLit = new Int2ObjectOpenHashMap<>();
+	/** Lit entities by id as of the last tick, and the map this tick fills; swapped each tick rather than rebuilt. */
+	private static Int2ObjectMap<Lit> lastLit = new Int2ObjectOpenHashMap<>();
+	private static Int2ObjectMap<Lit> seen = new Int2ObjectOpenHashMap<>();
+
+	/** This tick's lights, gathered on the client thread only and never handed to a chunk builder. */
+	private static double[] xs = new double[16], ys = new double[16], zs = new double[16];
+	private static int[] levels = new int[16];
 
 	public static void register() {
 		ClientSettings.INSTANCE.group("pandorical", "Pandorical")
@@ -114,11 +125,10 @@ public final class DynamicLights {
 		double reachSq = REACH * REACH;
 		double px = client.player.getX(), py = client.player.getY(), pz = client.player.getZ();
 
-		int capacity = Math.max(16, snapshot.count * 2);
-		double[] xs = new double[capacity], ys = new double[capacity], zs = new double[capacity];
-		int[] levels = new int[capacity];
+		// Gathered into buffers kept from tick to tick; the snapshot the chunk builders read is
+		// only replaced, as a copy, when a light actually moved, came or went.
 		int count = 0;
-		Int2ObjectMap<Lit> seen = new Int2ObjectOpenHashMap<>();
+		seen.clear();
 
 		for (Entity entity : level.entitiesForRendering()) {
 			if (entity.distanceToSqr(px, py, pz) > reachSq) continue;
@@ -129,10 +139,10 @@ public final class DynamicLights {
 			double x = (box.minX + box.maxX) / 2, y = (box.minY + box.maxY) / 2, z = (box.minZ + box.maxZ) / 2;
 			if (count == xs.length) {
 				int grown = xs.length * 2;
-				xs = java.util.Arrays.copyOf(xs, grown);
-				ys = java.util.Arrays.copyOf(ys, grown);
-				zs = java.util.Arrays.copyOf(zs, grown);
-				levels = java.util.Arrays.copyOf(levels, grown);
+				xs = Arrays.copyOf(xs, grown);
+				ys = Arrays.copyOf(ys, grown);
+				zs = Arrays.copyOf(zs, grown);
+				levels = Arrays.copyOf(levels, grown);
 			}
 			xs[count] = x;
 			ys[count] = y;
@@ -140,22 +150,39 @@ public final class DynamicLights {
 			levels[count] = light;
 			count++;
 
-			Lit now = new Lit(Mth.floor(x), Mth.floor(y), Mth.floor(z), light);
-			seen.put(entity.getId(), now);
+			int bx = Mth.floor(x), by = Mth.floor(y), bz = Mth.floor(z);
 			Lit before = lastLit.get(entity.getId());
-			if (!now.equals(before)) {
+			Lit now;
+			if (before != null && before.blockX == bx && before.blockY == by && before.blockZ == bz && before.level == light) {
+				now = before;
+			} else {
+				now = new Lit(bx, by, bz, light);
 				if (before != null) dirtyAround(level, before);
 				dirtyAround(level, now);
 			}
+			seen.put(entity.getId(), now);
 		}
 
-		for (Int2ObjectMap.Entry<Lit> gone : lastLit.int2ObjectEntrySet()) {
+		for (Int2ObjectMap.Entry<Lit> gone : Int2ObjectMaps.fastIterable(lastLit)) {
 			if (!seen.containsKey(gone.getIntKey())) dirtyAround(level, gone.getValue());
 		}
 
-		lastLit.clear();
-		lastLit.putAll(seen);
-		snapshot = count == 0 ? Snapshot.EMPTY : new Snapshot(xs, ys, zs, levels, count);
+		Int2ObjectMap<Lit> swap = lastLit;
+		lastLit = seen;
+		seen = swap;
+		if (!sameAs(snapshot, count)) {
+			snapshot = count == 0 ? Snapshot.EMPTY : new Snapshot(
+				Arrays.copyOf(xs, count), Arrays.copyOf(ys, count), Arrays.copyOf(zs, count), Arrays.copyOf(levels, count), count);
+		}
+	}
+
+	/** Whether the lights gathered this tick are exactly the ones already published. */
+	private static boolean sameAs(Snapshot published, int count) {
+		if (published.count != count) return false;
+		for (int i = 0; i < count; i++) {
+			if (published.level[i] != levels[i] || published.x[i] != xs[i] || published.y[i] != ys[i] || published.z[i] != zs[i]) return false;
+		}
+		return true;
 	}
 
 	private static void dirtyAround(ClientLevel level, Lit lit) {
@@ -172,6 +199,7 @@ public final class DynamicLights {
 
 	private static void clear() {
 		lastLit.clear();
+		seen.clear();
 		snapshot = Snapshot.EMPTY;
 	}
 
