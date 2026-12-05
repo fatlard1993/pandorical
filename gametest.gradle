@@ -57,6 +57,13 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// -Ppictures: Pictures.shoot keeps each shot in the mod's screenshots/ folder too.
 	systemProperty("pandorical.pictures", project.hasProperty("pictures"))
 	systemProperty("pandorical.test.level", project.findProperty("test.level") ?: "smoke")
+	// For the suite's combined run (mc-test), which puts many mods' tests in one client: the folder
+	// of extra mod jars to load beside this one, and which test mods to run of all those loaded.
+	// Gradle properties rather than JAVA_TOOL_OPTIONS, so they reach the game and nothing else, and
+	// the same way through a Gradle daemon as without one.
+	if (project.hasProperty("test.addMods")) systemProperty("fabric.addMods", project.property("test.addMods"))
+	if (project.hasProperty("test.only")) systemProperty("fabric.client.gametest.modid", project.property("test.only"))
+
 }
 
 // Compiling the tests, which is what catches an API change the tests no longer match: a renamed
