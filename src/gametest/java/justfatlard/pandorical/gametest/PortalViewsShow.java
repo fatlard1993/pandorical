@@ -73,12 +73,15 @@ public final class PortalViewsShow implements FabricClientGameTest {
 			Vec3 front = new Vec3(middle.x, middle.y, plane - 5), back = new Vec3(middle.x, middle.y, plane + 5);
 			allBeyond(context, front, plane);
 			allBeyond(context, back, plane);
-			Pictures.look(server, middle.add(-3.5, -1.2, -3.5), middle);
-			context.waitTicks(20);
-			Pictures.shoot(context, connection, "portal-view-angle");
-			Pictures.look(server, middle.add(0, -1.2, 5), middle);
-			context.waitTicks(20);
-			Pictures.shoot(context, connection, "portal-view-back");
+			// Two more views for the readme, read by nothing here: a pictures run's alone.
+			if (Pictures.wanted()) {
+				Pictures.look(server, middle.add(-3.5, -1.2, -3.5), middle);
+				context.waitTicks(20);
+				Pictures.shoot(context, connection, "portal-view-angle");
+				Pictures.look(server, middle.add(0, -1.2, 5), middle);
+				context.waitTicks(20);
+				Pictures.shoot(context, connection, "portal-view-back");
+			}
 
 			// Out of one face only: both sides of the near sheet show what stands in front of it
 			oneFace = PortalApi.FarEnd.outOf(GlobalPos.of(Level.NETHER, netherPortal), glowstoneSide);
