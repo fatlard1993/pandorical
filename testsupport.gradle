@@ -37,4 +37,12 @@ if (sourceSets.findByName('gametest') != null && pandoricalRoot.exists()
 		tasks.matching { it.name in ['compileGametestJava', 'runClientGameTest', 'runGameTest'] }
 			.configureEach { dependsOn ':pandorical:testSupportJar' }
 	}
+
+	// The run level the kit's Smoke.full() and ServerSmoke.full() read. Set here as well as in
+	// gametest.gradle because the mods that set their tests up themselves apply only this file:
+	// without it -Ptest.level=full never reached their game, Smoke.full() was false on every run,
+	// and every test gated on it returned without running.
+	tasks.matching { it.name in ['runClientGameTest', 'runGameTest'] }.configureEach {
+		systemProperty("pandorical.test.level", project.findProperty("test.level") ?: "smoke")
+	}
 }
