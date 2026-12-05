@@ -140,7 +140,7 @@ Around thirty server-side mods are built on Pandorical, all at [github.com/fatla
 
 Your mod stays server-side and describes what it wants drawn. Pandorical does the rest, so you ship no client code.
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for the API, the capability handshake, the settings a mod can put on its page of the mod menu, and the two string mistakes that fail silently.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for the API, the capability handshake, the settings a mod can put on its page of the mod menu, and the two string mistakes that fail silently. A mod moving its config off Cloth Config has [MIGRATING-FROM-CLOTH.md](MIGRATING-FROM-CLOTH.md).
 
 For a worked example, [pandorical-demo](https://github.com/fatlard1993/pandorical-demo) puts every component type in one screen and every world capability in one frame, and it is where the screenshots on this page come from.
 
