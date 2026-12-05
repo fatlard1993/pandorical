@@ -940,6 +940,12 @@ a gate joined only below), turned to the gate's facing as vanilla's gate blockst
 Moredoor ships them for every vanilla gate.
 A lone gate marked `BlockMarkApi.GATE_HINGE_LEFT` or `GATE_HINGE_RIGHT` opens as one leaf,
 `<gate>[_wall]_open_swing_<left|right>[_stacked]`.
+A gate's outline and collision have to agree with what is drawn, and both sides compute them, so
+the reading is public: `BlockMarkApi.gateSide(level, pos)` is the post a gate hangs from (`left`,
+`right` or null), and `BlockMarkApi.gatePiece(level, pos, state)` is an open wide gate square's
+piece of the leaf (`hinge`, `hinge_tip`, `seg`, `tip` or null), the same rule the client draws by.
+Both read marks through `blockMarks().isMarked(BlockGetter, pos, mark)`, which answers on either
+side: a server level's own marks, or on a client what its server has told it. Since 15.45.0.
 
 **Door banks.** Doors of one kind hung on the same side and filling a rectangle are drawn as
 one door: frame round the outside, sheet across the inside, one handle. A door ships ten pieces,
