@@ -2,6 +2,7 @@ package justfatlard.pandorical.gametest;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.api.HudBuilder;
 import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.api.Picture;
@@ -41,7 +42,8 @@ import java.util.TreeSet;
 /**
  * Pandorical launches, applies every mixin, joins a world, and shows a screen and a HUD; and the
  * world, once closed, is let go: nothing Pandorical keeps by entity still holds one of its
- * entities, or every world a long test run makes would be kept alive behind it.
+ * entities, or every world a long test run makes would be kept alive behind it. Nor, once in
+ * play, does the config-phase ack guard still hold the connection.
  */
 public final class LaunchGate implements FabricClientGameTest {
 	private static final List<String> MIXIN_CONFIGS = List.of("pandorical.mixins.json", "pandorical.client.mixins.json");
@@ -59,6 +61,13 @@ public final class LaunchGate implements FabricClientGameTest {
 			// Screens and HUDs are dropped until the client answers Pandorical's hello, and content
 			// is ready only once GateContent's block has gone over in the configuration phase.
 			server.waitFor(s -> PandoricalApi.isContentReady(connection.getServerPlayer()));
+
+			// The config-phase ack guard holds the connection it saw ack; in play it is done with
+			// it. Read deterministically: the set is keyed on the Connection, which the play
+			// listener holds strongly, so no collection can empty it; only JOIN's removal does.
+			int acked = server.computeOnServer(s -> Pandorical.ackedConfigConnectionCount());
+			if (acked != 0) throw new AssertionError("the config-phase ack guard still holds " + acked
+				+ " connection(s) in play, and with each its server");
 
 			String screenId = server.computeOnServer(s -> {
 				ScreenBuilder screen = new ScreenBuilder("pandorical-gametest:gate").size(120, 64).title("Launch gate");

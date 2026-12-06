@@ -52,6 +52,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -113,12 +114,24 @@ public class Pandorical implements ModInitializer {
      */
     private static final Set<UUID> configPhaseSyncedPlayers = ConcurrentHashMap.newKeySet();
 
-    // Weakly held, as PandoricalSyncTask and ConfigPatience hold their connections: the configuration
-    // DISCONNECT that removes an entry does not fire on the hand-off into play, so held strongly every
-    // connection ever configured stayed here, and with it its server: a test client kept all 43 of its
-    // test worlds, and a live server one connection per join.
-    private static final Set<Object> ackedConfigConnections =
+    // Keyed on the Connection, which outlives its configuration listener into play: the
+    // configuration DISCONNECT does not fire on the hand-off, so JOIN removes the entry, as the
+    // connection arrives in play. Held strongly, and removed only on that DISCONNECT, every
+    // connection ever configured stayed here, and with it its server: a test client kept all 43 of
+    // its test worlds, and a live server one connection per join. Weak, and cleared as the server
+    // stops, only as a backstop. Removed at JOIN, a connection sent back into configuration may ack
+    // again, as its new configuration task needs.
+    private static final Set<Connection> ackedConfigConnections =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
+    /** @hidden For tests. */
+    public static int ackedConfigConnectionCount() {
+        return ackedConfigConnections.size();
+    }
+
+    private static Connection connectionOf(net.minecraft.server.network.ServerCommonPacketListenerImpl handler) {
+        return ((ServerCommonConnectionAccessor) handler).pandorical$connection();
+    }
 
     @SuppressWarnings("unchecked")
     public static final MenuType<PandoricalMenu> MENU_TYPE = (MenuType<PandoricalMenu>) Registry.register(
@@ -521,7 +534,7 @@ public class Pandorical implements ModInitializer {
                 // Only the first ack on this connection may complete the task; a second throws,
                 // uncaught, on the server thread. Keyed on the connection, not the player: a
                 // reconnect is a new connection with its own task to complete.
-                if (!ackedConfigConnections.add(handler)) {
+                if (!ackedConfigConnections.add(connectionOf(handler))) {
                     LOGGER.debug("Ignoring repeat config-phase ack from {}",
                         profile != null ? profile.name() : "(unknown profile)");
                     return;
@@ -546,7 +559,7 @@ public class Pandorical implements ModInitializer {
         // Leave configPhaseSyncedPlayers alone: this may also fire on the hand-off into play,
         // before JOIN reads it.
         ServerConfigurationConnectionEvents.DISCONNECT.register((handler, server) -> {
-            ackedConfigConnections.remove(handler);
+            ackedConfigConnections.remove(connectionOf(handler));
             ConfigPatience.forget(handler);
             PandoricalSyncTask.forget(handler);
         });
@@ -862,6 +875,8 @@ public class Pandorical implements ModInitializer {
         });
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            // Out of configuration: the ack guard has done its work for this connection.
+            ackedConfigConnections.remove(connectionOf(handler));
             sender.sendPacket(new HelloS2C(PROTOCOL_VERSION, SERVER_CAPABILITIES));
             // Channels are agreed in the configuration phase, so this is already true or false.
             if (!ServerPlayNetworking.canSend(handler.getPlayer(), HelloS2C.TYPE)) {
@@ -893,6 +908,7 @@ public class Pandorical implements ModInitializer {
                 PandoricalApi.playerInventoryImpl().syncMenuFromAttachment(newPlayer));
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ackedConfigConnections.remove(connectionOf(handler));
             PandoricalApi.removePlayer(handler.getPlayer().getUUID());
             justfatlard.pandorical.entitykind.EntityKinds.forget(handler.getPlayer().getUUID());
             justfatlard.pandorical.settings.ClientVersions.forget(handler.getPlayer().getUUID());
