@@ -75,7 +75,7 @@ public final class Runner {
 	/** How long a body rests after a failed run before starting over. */
 	private static final int AFTER_FAILING = 200;
 
-	private enum Phase { FIND, GO, OPEN, BREAK, WAIT, REST, PUT_BACK, HOME }
+	private enum Phase { FIND, GO, OPEN, BREAK, WAIT, REST, PUT_BACK, HOME, ASK }
 
 	private final Worker worker;
 
@@ -138,8 +138,171 @@ public final class Runner {
 		LivingEntity body = this.worker.body();
 		this.closeLid(body);
 		this.clearCracks(body);
+		this.endAsking();
+		this.clicker = null;
 		this.phase = Phase.FIND;
 		this.at = null;
+	}
+
+	// Clicks: the lines under an on click, run for the player who clicked.
+
+	/** Who clicked, while their on click lines run; null otherwise. */
+	private net.minecraft.server.level.@Nullable ServerPlayer clicker;
+
+	/**
+	 * A player right-clicked the worker: runs the first {@code on click} that matches what their hand
+	 * holds, stopping the routine for it. False, and nothing done, when none matches, so the click is
+	 * the game's own. True while already busy with another player's click: theirs is taken, not run.
+	 */
+	public boolean clicked(Program program, net.minecraft.server.level.ServerPlayer player) {
+		int at = clickFor(program, player.getMainHandItem());
+		if (at < 0) return false;
+		if (this.clicker != null) return true;
+		if (program != this.running) this.adopt(program);
+		this.stop();
+		this.clicker = player;
+		this.started = true;
+		this.jump(at + 1);
+		return true;
+	}
+
+	/** Where the {@code on click} a hand holding this runs is, the first that matches; -1 for none. */
+	public static int clickFor(Program program, ItemStack held) {
+		for (int i = 0; i < program.steps().size(); i++) {
+			if (program.steps().get(i) instanceof Step.OnClick click && (click.with() == null || itemMatches(click.with(), held))) return i;
+		}
+		return -1;
+	}
+
+	/** Whether the program says what a click does: any {@code on click} at all. */
+	public static boolean answersClicks(Program program) {
+		for (Step step : program.steps()) if (step instanceof Step.OnClick) return true;
+		return false;
+	}
+
+	/** Its on click lines are over: back to the routine, from the top. */
+	private void clickDone() {
+		this.endAsking();
+		this.clicker = null;
+		this.jump(0);
+		this.started = false;
+	}
+
+	/** Which ask the answer coming back is for: one walked away from, or overtaken, is not listened to. */
+	private int asking;
+	private static final int UNANSWERED = -2;
+	private int answered = UNANSWERED;
+	/** How long an ask waits for an answer, two minutes, and how far off its player may go and still be asked. */
+	private static final int ASK_GIVE_UP = 2400;
+	private static final double ASK_FAR = 8;
+
+	/** Puts the question on the clicker's screen, then waits for the answer and goes on under the choice made. */
+	private void ask(ServerLevel level, LivingEntity body, List<Step> steps, Step.Ask ask) {
+		net.minecraft.server.level.ServerPlayer player = this.clicker;
+		if (player == null || player.isRemoved()) {
+			this.fail(level, body, "there was no one to ask: an ask goes under on click");
+			return;
+		}
+		List<Integer> choices = new ArrayList<>();
+		int end = this.partners[this.index];
+		while (steps.get(end) instanceof Step.Choice) {
+			choices.add(end);
+			end = this.partners[end];
+		}
+		this.worker.stand();
+		this.worker.lookAt(player);
+		if (this.phase != Phase.ASK) {
+			this.phase = Phase.ASK;
+			this.ticks = 0;
+			this.answered = UNANSWERED;
+			int asked = ++this.asking;
+			List<justfatlard.pandorical.api.DialogApi.Choice> buttons = new ArrayList<>();
+			for (int at : choices) buttons.add(justfatlard.pandorical.api.DialogApi.Choice.of(((Step.Choice) steps.get(at)).label()));
+			// Asked with nothing to choose, it is told: one button to say it was heard.
+			if (buttons.isEmpty()) buttons.add(justfatlard.pandorical.api.DialogApi.Choice.of("OK"));
+			PandoricalApi.dialogs().open(player, new justfatlard.pandorical.api.DialogApi.Dialog(body.getDisplayName().getString(), ask.text(), buttons),
+				(who, index) -> {
+					if (this.asking == asked) this.answered = index;
+				});
+			return;
+		}
+		if (this.answered == UNANSWERED) {
+			if (++this.ticks > ASK_GIVE_UP || player.isRemoved() || player.level() != level || player.distanceTo(body) > ASK_FAR) {
+				this.endAsking();
+				this.jump(end + 1);
+			}
+			return;
+		}
+		int answer = this.answered;
+		this.answered = UNANSWERED;
+		this.asking++;
+		this.jump(answer >= 0 && answer < choices.size() ? choices.get(answer) + 1 : end + 1);
+	}
+
+	/** An ask still on its player's screen is taken off it, and its answer no longer listened for. */
+	private void endAsking() {
+		if (this.phase != Phase.ASK) return;
+		this.asking++;
+		this.answered = UNANSWERED;
+		if (this.clicker != null) PandoricalApi.dialogs().close(this.clicker);
+	}
+
+	/** What a step means by clicker: the player who clicked, near enough to hand things to. */
+	private static final double HANDING = 3;
+
+	/** Takes what the clicker holds into its own empty hand, or gives what it holds to them, once near enough. */
+	private void withClicker(ServerLevel level, LivingEntity body, ItemMatch item, boolean taking) {
+		net.minecraft.server.level.ServerPlayer player = this.clicker;
+		if (player == null || player.isRemoved() || player.level() != level) {
+			this.fail(level, body, "there was no one who clicked to hand things to: clicker goes under on click");
+			return;
+		}
+		if (body.distanceTo(player) > HANDING) {
+			if (this.phase != Phase.GO) {
+				this.phase = Phase.GO;
+				this.ticks = 0;
+			}
+			this.worker.walkToward(player);
+			if (++this.ticks > WALK_GIVE_UP) this.fail(level, body, "it could not get to the player who clicked");
+			return;
+		}
+		this.worker.lookAt(player);
+		body.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+		if (taking) {
+			ItemStack held = player.getMainHandItem();
+			if (!body.getMainHandItem().isEmpty()) {
+				this.fail(level, body, "its hand was not empty to take with");
+				return;
+			}
+			if (!this.matches(item, held)) {
+				this.fail(level, body, "the player who clicked was not holding that");
+				return;
+			}
+			this.worker.hold(held.copy());
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		} else {
+			ItemStack stack = body.getMainHandItem();
+			if (stack.isEmpty() || !this.matches(item, stack)) {
+				this.fail(level, body, "it was not holding what the step gives");
+				return;
+			}
+			ItemStack given = stack.copy();
+			body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+			player.getInventory().placeItemBackInInventory(given, net.minecraft.util.Prediction.SERVER_ONLY);
+		}
+		this.next();
+	}
+
+	/** Takes up a program as the one it runs, from its top. */
+	private void adopt(Program program) {
+		this.running = program;
+		this.partners = Program.partners(program.steps());
+		this.index = 0;
+		this.started = false;
+		this.wasPowered = null;
+		this.pulsed = false;
+		this.triggerAt = null;
+		this.triggerFound = Long.MIN_VALUE;
 	}
 
 	/** One tick of the program; while {@link #awaitsWorker()}, the worker's own. */
@@ -197,6 +360,8 @@ public final class Runner {
 			case Step.Sort sort -> this.fail(level, body, "this worker does not sort");
 			case Step.Statue statue -> this.fail(level, body, "this worker does not become a statue");
 			case Step.Attack attack -> this.attack(level, body, attack.who());
+			case Step.Take take when take.from() instanceof Target.Clicker -> this.withClicker(level, body, take.item(), true);
+			case Step.Put put when put.into() instanceof Target.Clicker -> this.withClicker(level, body, put.item(), false);
 			case Step.Take take -> this.atContainer(level, body, take.from(), take.item(), true);
 			case Step.Put put -> this.atContainer(level, body, put.into(), put.item(), false);
 			case Step.UseOn useOn -> this.useOn(level, body, useOn.who());
@@ -218,6 +383,16 @@ public final class Runner {
 			}
 			// Reached at the end of an if's lines that ran: past its end.
 			case Step.Else otherwise -> this.jump(this.partners[this.index] + 1);
+			// The routine steps over a click's lines; a click starts under them, never here.
+			case Step.OnClick click -> this.jump(this.partners[this.index] + 1);
+			case Step.Ask ask -> this.ask(level, body, program.steps(), ask);
+			// Reached at the end of a chosen answer's lines: past the ask's end.
+			case Step.Choice choice -> {
+				int end = this.index;
+				while (program.steps().get(end) instanceof Step.Choice) end = this.partners[end];
+				this.jump(end + 1);
+			}
+			case Step.End end when program.steps().get(this.partners[this.index]) instanceof Step.OnClick -> this.clickDone();
 			case Step.End end -> {
 				int opener = this.partners[this.index];
 				int left = program.steps().get(opener) instanceof Step.Repeat ? this.repeats.merge(opener, -1, Integer::sum) : 0;
@@ -232,6 +407,8 @@ public final class Runner {
 			case Condition.Not not -> !this.holds(level, body, not.inner());
 			case Condition.Holding holding -> this.matches(holding.item(), body.getMainHandItem())
 				&& body.getMainHandItem().getCount() >= holding.count();
+			case Condition.ClickerHolding holding -> this.clicker != null && this.matches(holding.item(), this.clicker.getMainHandItem())
+				&& this.clicker.getMainHandItem().getCount() >= holding.count();
 			case Condition.Powered powered -> this.findWhere(level, body, powered.at(), pos -> poweredAt(level, pos)) != null;
 			case Condition.Power power -> this.findWhere(level, body, power.at(), pos -> signal(level, pos) > power.above()) != null;
 			case Condition.Has has -> this.find(level, body, has.at(), state -> true, (container, pos) ->
@@ -870,6 +1047,10 @@ public final class Runner {
 				BlockPos pos = this.worker.home();
 				yield level.isLoaded(pos) && fits.test(pos) ? pos : null;
 			}
+			case Target.Clicker who -> {
+				BlockPos pos = this.clicker == null || this.clicker.level() != level ? null : this.clicker.blockPosition();
+				yield pos != null && fits.test(pos) ? pos : null;
+			}
 			case Target.Nearest nearest -> {
 				Predicate<BlockState> matcher = blockMatcher(nearest.block());
 				if (matcher == null) yield null;
@@ -902,7 +1083,9 @@ public final class Runner {
 
 	/** Faces what it names, at once, and goes on; with nothing of the kind near, it goes on all the same. */
 	private void look(ServerLevel level, LivingEntity body, Target at) {
-		if (at instanceof Target.Nearest nearest && !nearest.grown() && namesCreature(nearest.block())) {
+		if (at instanceof Target.Clicker) {
+			if (this.clicker != null) this.worker.lookAt(this.clicker);
+		} else if (at instanceof Target.Nearest nearest && !nearest.grown() && namesCreature(nearest.block())) {
 			BlockMatch match = nearest.block();
 			String who = match.tag() ? "#" + match.id() : match.id().equals("minecraft:player") ? "player"
 				: match.id().equals("minecraft:monster") ? "monster" : match.id();
@@ -945,6 +1128,10 @@ public final class Runner {
 	}
 
 	private boolean matches(ItemMatch match, ItemStack stack) {
+		return itemMatches(match, stack);
+	}
+
+	private static boolean itemMatches(ItemMatch match, ItemStack stack) {
 		if (stack.isEmpty()) return false;
 		if (match.isAny()) return true;
 		Identifier id = Identifier.tryParse(match.id());
@@ -981,6 +1168,7 @@ public final class Runner {
 		BlockPos pos = switch (target) {
 			case Target.At at -> new BlockPos(at.x(), at.y(), at.z());
 			case Target.Home home -> this.worker.home();
+			case Target.Clicker who -> this.clicker == null ? null : this.clicker.blockPosition();
 			case Target.Nearest nearest -> {
 				if (level.getGameTime() >= this.triggerFound + REFIND_TRIGGER) {
 					// Watched, not walked to: a sensor up on a roof sets a program off as well as a lever at hand.
@@ -1023,6 +1211,9 @@ public final class Runner {
 		this.worker.failed(step == null ? why : "step " + (this.index + 1) + " (" + step + "): " + why);
 		this.closeLid(body);
 		this.clearCracks(body);
+		// A failed click is over: its player is let go, and the routine starts again after the rest.
+		this.endAsking();
+		this.clicker = null;
 		level.sendParticles(ParticleTypes.SMOKE, body.getX(), body.getY() + body.getBbHeight(), body.getZ(), 8, 0.2, 0.1, 0.2, 0.01);
 		this.index = 0;
 		this.started = false;

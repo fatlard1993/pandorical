@@ -22,6 +22,14 @@ public sealed interface Target {
 		}
 	}
 
+	/** The player who clicked, while a click's lines run: a hand to take from or give to, someone to look at. */
+	record Clicker() implements Target {
+		@Override
+		public String toString() {
+			return "clicker";
+		}
+	}
+
 	record Nearest(BlockMatch block, boolean grown) implements Target {
 		public Nearest(BlockMatch block) {
 			this(block, false);

@@ -18,7 +18,8 @@ public sealed interface Step {
 	record Put(ItemMatch item, Target into) implements Step {
 		@Override
 		public String toString() {
-			return "put " + this.item + " into " + this.into;
+			// To the player who clicked it is giving, and printed so; put ... into clicker reads the same.
+			return this.into instanceof Target.Clicker ? "give " + this.item + " to clicker" : "put " + this.item + " into " + this.into;
 		}
 	}
 
@@ -166,6 +167,38 @@ public sealed interface Step {
 		@Override
 		public String toString() {
 			return "statue";
+		}
+	}
+
+	/**
+	 * Lines run when a player right-clicks the worker, up to their {@code end}: {@code on click} for any
+	 * hand, {@code on click with <item>} for one holding that. The first that matches, in the order
+	 * written, runs; the routine steps over them, stops for one, and starts again from the top after.
+	 */
+	record OnClick(@org.jspecify.annotations.Nullable ItemMatch with) implements Step {
+		@Override
+		public String toString() {
+			return this.with == null ? "on click" : "on click with " + this.with;
+		}
+	}
+
+	/**
+	 * Ask the player who clicked, on a dialog screen: the text, and a button for each {@code choice}
+	 * line up to its {@code end}. The lines under the choice pressed run; walked away from, it goes on
+	 * past the end. The text is kept as written, its case and all.
+	 */
+	record Ask(String text) implements Step {
+		@Override
+		public String toString() {
+			return "ask " + this.text;
+		}
+	}
+
+	/** One answer to the {@code ask} above it, and the lines that run when it is chosen. Kept as written. */
+	record Choice(String label) implements Step {
+		@Override
+		public String toString() {
+			return "choice " + this.label;
 		}
 	}
 
