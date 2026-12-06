@@ -113,7 +113,12 @@ public class Pandorical implements ModInitializer {
      */
     private static final Set<UUID> configPhaseSyncedPlayers = ConcurrentHashMap.newKeySet();
 
-    private static final Set<Object> ackedConfigConnections = ConcurrentHashMap.newKeySet();
+    // Weakly held, as PandoricalSyncTask and ConfigPatience hold their connections: the configuration
+    // DISCONNECT that removes an entry does not fire on the hand-off into play, so held strongly every
+    // connection ever configured stayed here, and with it its server: a test client kept all 43 of its
+    // test worlds, and a live server one connection per join.
+    private static final Set<Object> ackedConfigConnections =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
     @SuppressWarnings("unchecked")
     public static final MenuType<PandoricalMenu> MENU_TYPE = (MenuType<PandoricalMenu>) Registry.register(
