@@ -117,26 +117,29 @@ public final class RiderView {
 	 * since the last frame, the view goes on round the other way.
 	 */
 	private static void ease(Quaternionf target, float share) {
+		viewed.set(eased(viewed, lastTarget, target, share));
+		lastTarget.set(target);
+	}
+
+	/**
+	 * One step of {@link #ease}: the view {@code viewed} turned {@code share} of the way to
+	 * {@code target}, which was at {@code lastTarget} the frame before.
+	 */
+	public static Quaternionf eased(Quaternionfc viewed, Quaternionfc lastTarget, Quaternionfc target, float share) {
 		Quaternionf remaining = new Quaternionf(target).mul(new Quaternionf(viewed).conjugate());
 		if (remaining.w < 0) remaining.set(-remaining.x, -remaining.y, -remaining.z, -remaining.w);
 		Quaternionf moved = new Quaternionf(target).mul(new Quaternionf(lastTarget).conjugate());
 		if (moved.w < 0) moved.set(-moved.x, -moved.y, -moved.z, -moved.w);
-		lastTarget.set(target);
 		float angle = 2F * (float) Math.acos(Math.min(1F, remaining.w));
 		float along = remaining.x * moved.x + remaining.y * moved.y + remaining.z * moved.z;
-		if (angle <= (float) Math.PI / 2 || along >= -1.0e-6F) {
-			viewed.slerp(target, share);
-			return;
-		}
 		float sin = (float) Math.sin(angle / 2);
-		if (sin < 1.0e-6F) {
-			viewed.slerp(target, share);
-			return;
+		if (angle <= (float) Math.PI / 2 || along >= -1.0e-6F || sin < 1.0e-6F) {
+			return new Quaternionf(viewed).slerp(target, share);
 		}
 		// The same axis, round the long way: a turn of angle less a whole turn
 		float x = remaining.x / sin, y = remaining.y / sin, z = remaining.z / sin;
 		float longWay = angle - 2F * (float) Math.PI;
-		viewed.premul(new Quaternionf().rotationAxis(longWay * share, x, y, z)).normalize();
+		return new Quaternionf(viewed).premul(new Quaternionf().rotationAxis(longWay * share, x, y, z)).normalize();
 	}
 
 	/** The vehicle's heading laid flat, turned end for end where that keeps it nearer the one it had. */
