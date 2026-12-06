@@ -107,4 +107,14 @@ public final class PlayingAnimations implements AnimationApi {
 		Playing playing = PLAYING.get(entity.getId());
 		if (playing != null && playing.entity() == entity) PLAYING.remove(entity.getId(), playing);
 	}
+
+	/**
+	 * Everything, as the server stops: an entity is not unloaded as its level closes, so otherwise
+	 * each world's entities, and the world through them, outlive it.
+	 *
+	 * @hidden
+	 */
+	public static void forgetAll() {
+		PLAYING.clear();
+	}
 }

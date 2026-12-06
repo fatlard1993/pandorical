@@ -68,6 +68,21 @@ public final class PictureRegistry implements PictureApi {
         broadcast(anchor, PicturesS2C.clear(anchor.getId()));
     }
 
+    /**
+     * Everything shown, as the server stops: an entity is not unloaded as its level closes, so
+     * otherwise each world's anchors, and the world through them, outlive it.
+     *
+     * @hidden
+     */
+    public void forgetAll() {
+        shown.clear();
+    }
+
+    /** @hidden For tests. */
+    public int count() {
+        return shown.size();
+    }
+
     private void sendTo(Entity anchor, ServerPlayer player) {
         Shown picture = shown.get(anchor.getUUID());
         if (picture != null) send(player, PicturesS2C.show(anchor.getId(), picture.picture()));

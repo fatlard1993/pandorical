@@ -79,6 +79,16 @@ public final class EntityModelRegistry implements EntityModelApi {
         return a == null || a.entity() != entity ? null : Identifier.tryParse(a.packet().model());
     }
 
+    /**
+     * Every assignment, as the server stops: an entity is not unloaded as its level closes, so
+     * otherwise each world's entities, and the world through them, outlive it.
+     *
+     * @hidden
+     */
+    public void forgetAll() {
+        assigned.clear();
+    }
+
     private void sendTo(Entity entity, ServerPlayer player) {
         Assigned a = assigned.get(entity.getUUID());
         if (a != null && a.entity() == entity) send(player, a.packet());

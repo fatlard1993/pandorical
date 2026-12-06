@@ -69,6 +69,16 @@ public final class EntityOverlays implements EntityOverlayApi {
 		overlays.remove(entity.getUUID());
 	}
 
+	/**
+	 * Every overlay, as the server stops: an entity is not unloaded as its level closes, so
+	 * otherwise each world's entities, and the world through them, outlive it.
+	 *
+	 * @hidden
+	 */
+	public void forgetAll() {
+		overlays.clear();
+	}
+
 	private void broadcastToTrackers(Entity entity, CustomPacketPayload packet) {
 		for (ServerPlayer player : PlayerLookup.tracking(entity)) {
 			if (PandoricalApi.hasCapability(player, Capabilities.ENTITY_OVERLAYS)) {

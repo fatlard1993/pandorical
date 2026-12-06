@@ -73,6 +73,16 @@ public final class MapReliefRegistry implements MapReliefApi {
         broadcast(frame, MapReliefS2C.clear(frame.getId(), motion));
     }
 
+    /**
+     * Every relief, as the server stops: a frame is not unloaded as its level closes, so
+     * otherwise each world's frames, and the world through them, outlive it.
+     *
+     * @hidden
+     */
+    public void forgetAll() {
+        shown.clear();
+    }
+
     private void sendTo(UUID frame, ServerPlayer player) {
         Shown relief = shown.get(frame);
         if (relief != null) send(player, MapReliefS2C.show(relief.frame().getId(), relief.terrain(), MapReliefS2C.Motion.NONE));

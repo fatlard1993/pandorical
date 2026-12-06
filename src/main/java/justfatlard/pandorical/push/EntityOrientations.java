@@ -108,6 +108,16 @@ public final class EntityOrientations implements EntityOrientationApi {
 		if (turned != null && turned.entity() == entity) TURNED.remove(entity.getId(), turned);
 	}
 
+	/**
+	 * Everything, as the server stops: an entity is not unloaded as its level closes, so otherwise
+	 * each world's entities, and the world through them, outlive it.
+	 *
+	 * @hidden
+	 */
+	public static void forgetAll() {
+		TURNED.clear();
+	}
+
 	// ---- Riders, on either side ----
 
 	/** How this entity is turned, on whichever side it lives, or null if it is not. */
