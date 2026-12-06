@@ -697,13 +697,23 @@ public class Pandorical implements ModInitializer {
                     LOGGER.debug("Packing the content ahead failed; the first login packs it", e);
                 }
             }));
+        // Singleplayer runs each world on a new server in this same JVM, and its entities are not
+        // unloaded as its levels close: whatever holds one holds the whole finished world.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            ModCommands.forget();
-            PandoricalApi.contentRegistry().forgetBlockEntries();
-            PandoricalApi.blockMarksImpl().clear();
-            justfatlard.pandorical.push.BlockShapes.INSTANCE.clear();
-            justfatlard.pandorical.push.BlockMaterials.INSTANCE.clear();
-            PandoricalApi.structuresImpl().clear();
+            clearOnStop("mod commands", ModCommands::forget);
+            clearOnStop("block entries", PandoricalApi.contentRegistry()::forgetBlockEntries);
+            clearOnStop("block marks", PandoricalApi.blockMarksImpl()::clear);
+            clearOnStop("block shapes", justfatlard.pandorical.push.BlockShapes.INSTANCE::clear);
+            clearOnStop("block materials", justfatlard.pandorical.push.BlockMaterials.INSTANCE::clear);
+            clearOnStop("structures", PandoricalApi.structuresImpl()::clear);
+            clearOnStop("pictures", PictureRegistry.INSTANCE::forgetAll);
+            clearOnStop("display spins", justfatlard.pandorical.push.DisplaySpins::forgetAll);
+            clearOnStop("animations", PlayingAnimations::forgetAll);
+            clearOnStop("orientations", justfatlard.pandorical.push.EntityOrientations::forgetAll);
+            clearOnStop("entity models", justfatlard.pandorical.entitymodel.EntityModelRegistry.INSTANCE::forgetAll);
+            clearOnStop("entity overlays", PandoricalApi.entityOverlaysImpl()::forgetAll);
+            clearOnStop("map reliefs", MapReliefRegistry.INSTANCE::forgetAll);
+            clearOnStop("config acks", ackedConfigConnections::clear);
         });
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
             ModCommands.forget();
@@ -968,6 +978,15 @@ public class Pandorical implements ModInitializer {
         // Overlay state does not persist; the owning mod sets it again on load.
         ServerEntityEvents.ENTITY_UNLOAD.register(
             (entity, world) -> PandoricalApi.entityOverlaysImpl().handleEntityUnload(entity));
+    }
+
+    /** One clear as the server stops: one that throws is logged, not let skip every clear after it. */
+    private static void clearOnStop(String what, Runnable clear) {
+        try {
+            clear.run();
+        } catch (RuntimeException e) {
+            LOGGER.error("Clearing {} as the server stopped failed", what, e);
+        }
     }
 
     private static void sendEntityRenderers(ServerPlayer player) {

@@ -93,4 +93,19 @@ public final class DisplaySpins implements DisplaySpinApi {
 		Spinning spinning = SPINNING.get(entity.getId());
 		if (spinning != null && spinning.entity() == entity) SPINNING.remove(entity.getId(), spinning);
 	}
+
+	/**
+	 * Everything, as the server stops: an entity is not unloaded as its level closes, so otherwise
+	 * each world's entities, and the world through them, outlive it.
+	 *
+	 * @hidden
+	 */
+	public static void forgetAll() {
+		SPINNING.clear();
+	}
+
+	/** @hidden For tests. */
+	public static int count() {
+		return SPINNING.size();
+	}
 }
