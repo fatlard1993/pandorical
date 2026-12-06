@@ -1460,6 +1460,25 @@ PandoricalApi.workRights().register(new WorkRightsApi.Rights() {
 
 Every registered rule must allow. chest-utils, moredoor and Kragle register theirs.
 
+A click goes to the runner too. When a player right-clicks the body, hand it over: `runner.clicked(program, player)` runs the program's first `on click` that matches what the player holds and returns true, or returns false having done nothing, and the click is the game's. `Runner.clickFor(program, held)` asks the same question without a runner, for a body that has not ticked yet. Inside a click, `clicker` names that player (`take <item> from clicker`, `give <item> to clicker`, `if clicker holding <item>`) and `ask` puts a question on the [dialog screen](#dialogs). Copper Golem Workers hands over a plain click, npcd any click its `INTERACT` listeners leave.
+
+## Dialogs
+
+A conversation's screen: a speaker, what they say, an item and what it is for, and the answers as buttons, four showing and the rest scrolling. Village Quests' villagers, NPCs, a program's `ask` and PvP Dimensions' demo guides all use it, so every conversation in the suite looks and works the same.
+
+```java
+PandoricalApi.dialogs().open(player, new DialogApi.Dialog("Tess (toolsmith)", "Bring me three iron and I'll mend it.",
+    new DialogApi.Hint("minecraft:iron_ingot", 3, "» Bring: 3x Iron Ingot"),
+    new DialogApi.Choice("Hand it over", "#5CC85C", null), new DialogApi.Icon("minecraft:iron_ingot", 3), // pinned, above the rest
+    List.of(DialogApi.Choice.of("Not now"))),
+    (who, index) -> {
+        if (index == DialogApi.WALKED_AWAY) return;   // closed, or another dialog took its place
+        if (index == 0) mend(who);                    // the pinned answer is 0; the choices follow it
+    });
+```
+
+The answer comes once, on the server thread, after the screen is closed, so it may open the next dialog. Opening one over another tells the old one `WALKED_AWAY` after the new one is open, and `isOpen(player)` says whether one is: an opener that clears its state on walking away checks it first, or it clears the state the next exchange just set. A player without Pandorical's client gets the text and answers in chat, and `WALKED_AWAY`.
+
 ## Settings
 
 Per-player settings a server mod would otherwise put behind a command, on the mod's own page of
