@@ -4,6 +4,11 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.45.0": [
+      "A mod's fence gates can be outlined and walked into on the client exactly as they are drawn, such as Moredoor's wide gates swung open, since the rule for which piece of a leaf a square is now belongs to Pandorical alone.",
+      "A minecart and its rider tip at a bend when the cart is drawn there, not early, and a rider's view on a fast loop keeps turning the way the cart goes rather than swinging back overhead.",
+      "A world you leave is let go from memory: the game no longer keeps every world played until it quits."
+    ],
     "15.44.0": [
       "Mods can offer more kinds of setting: decimals, text, colours and lists you edit, typed straight into the page, with headings that fold, notes, and a reset button beside anything changed from its default.",
       "A client mod's settings can be changed from the title screen's mods list, before joining anything.",
