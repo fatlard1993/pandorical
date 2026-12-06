@@ -250,6 +250,15 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("sort takes nothing after it");
 				yield new Step.Sort();
 			}
+			case "attack" -> {
+				if (w.length != 3 || !w[1].equals("nearest")) throw new IllegalArgumentException("attack nearest <mob, #tag or monster>");
+				if (w[2].equals("player")) throw new IllegalArgumentException("a worker attacks mobs, never players");
+				yield new Step.Attack(who(w[2]));
+			}
+			case "statue" -> {
+				if (w.length != 1) throw new IllegalArgumentException("statue takes nothing after it");
+				yield new Step.Statue();
+			}
 			case "repeat" -> {
 				if (w.length != 2) throw new IllegalArgumentException("repeat <times>");
 				int times = number(w[1]);
@@ -265,7 +274,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
 				yield new Step.End();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, break, place, place on, walk, wait, sort, repeat, if, else, end, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, if, else, end, or when/while powered");
 		};
 	}
 
@@ -344,7 +353,8 @@ public record Program(Trigger trigger, List<Step> steps) {
 		if (left == 2 && w[at].equals("nearest")) return new Target.Nearest(BlockMatch.parse(w[at + 1]));
 		if (left == 3 && w[at].equals("nearest") && w[at + 1].equals("grown")) return new Target.Nearest(BlockMatch.parse(w[at + 2]), true);
 		if (left == 3) return new Target.At(number(w[at]), number(w[at + 1]), number(w[at + 2]));
-		throw new IllegalArgumentException("where is 'x y z', 'nearest <block or #tag>' or 'nearest grown <crop>'");
+		if (left == 1 && w[at].equals("home")) return new Target.Home();
+		throw new IllegalArgumentException("where is 'x y z', 'nearest <block or #tag>', 'nearest grown <crop>' or 'home'");
 	}
 
 	private static int keyword(String[] w, String keyword, String usage) {

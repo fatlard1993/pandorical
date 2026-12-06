@@ -149,6 +149,26 @@ public sealed interface Step {
 		}
 	}
 
+	/**
+	 * Walk to the nearest of a kind ({@code attack nearest zombie}, {@code nearest #skeletons}, {@code nearest
+	 * monster}) and hit it with what it holds, as a player swings, until it is dead or gone. Never a player
+	 * nor anybody's pet. With none near, it goes on.
+	 */
+	record Attack(String who) implements Step {
+		@Override
+		public String toString() {
+			return "attack nearest " + this.who;
+		}
+	}
+
+	/** Become a statue where it stands, program and all, as only a worker that can does ({@link justfatlard.pandorical.api.Worker#handles}). */
+	record Statue() implements Step {
+		@Override
+		public String toString() {
+			return "statue";
+		}
+	}
+
 	/** File what it holds the way a sorting golem would. Only a worker that handles it does it; any other fails the run. */
 	record Sort() implements Step {
 		@Override
