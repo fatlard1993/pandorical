@@ -101,12 +101,15 @@ public final class LaunchGate implements FabricClientGameTest {
 				display.setPos(at.x - 2, at.y, at.z);
 				level.addFreshEntity(display);
 				PandoricalApi.displaySpins().spin(display, new Vector3f(0.5F), new Vector3f(0, 1, 0), 4F, 0);
+				net.fabricmc.fabric.api.entity.FakePlayer.get(level);
 			});
 			if (PictureRegistry.INSTANCE.count() == 0) throw new AssertionError("the picture was never shown");
 			if (DisplaySpins.count() == 0) throw new AssertionError("the display never spun");
+			if (Pandorical.fakePlayerCount() == 0) throw new AssertionError("Fabric made no fake player to hold");
 		}
-		// Closed: the server has stopped, or is stopping, and should have let go of both.
-		context.waitFor(client -> PictureRegistry.INSTANCE.count() == 0 && DisplaySpins.count() == 0);
+		// Closed: the server has stopped, or is stopping, and should have let go of all three.
+		context.waitFor(client -> PictureRegistry.INSTANCE.count() == 0 && DisplaySpins.count() == 0
+			&& Pandorical.fakePlayerCount() == 0);
 	}
 
 	/**

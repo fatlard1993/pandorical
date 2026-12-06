@@ -124,6 +124,11 @@ public class Pandorical implements ModInitializer {
     private static final Set<Connection> ackedConfigConnections =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
+    /** How many fake players Fabric holds, each with its level: none once a server has stopped. @hidden For tests. */
+    public static int fakePlayerCount() {
+        return justfatlard.pandorical.mixin.FakePlayerMapAccessor.pandorical$fakePlayers().size();
+    }
+
     /** @hidden For tests. */
     public static int ackedConfigConnectionCount() {
         return ackedConfigConnections.size();
@@ -732,6 +737,7 @@ public class Pandorical implements ModInitializer {
             clearOnStop("entity overlays", PandoricalApi.entityOverlaysImpl()::forgetAll);
             clearOnStop("map reliefs", MapReliefRegistry.INSTANCE::forgetAll);
             clearOnStop("config acks", ackedConfigConnections::clear);
+            clearOnStop("fake players", () -> justfatlard.pandorical.mixin.FakePlayerMapAccessor.pandorical$fakePlayers().clear());
         });
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
             ModCommands.forget();
