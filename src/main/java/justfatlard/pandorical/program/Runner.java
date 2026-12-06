@@ -113,6 +113,11 @@ public final class Runner {
 		return PandoricalApi.workRights();
 	}
 
+	/** The step it is on, or null between runs: for a worker carrying out one of its own ({@link #awaitsWorker}) to see which. */
+	public @Nullable Step current() {
+		return this.running != null && this.index < this.running.steps().size() ? this.running.steps().get(this.index) : null;
+	}
+
 	/** Whether the current step is one the worker carries out itself ({@link Worker#handles}), and it should now. */
 	public boolean awaitsWorker() {
 		return this.running != null && this.index < this.running.steps().size()
@@ -190,6 +195,8 @@ public final class Runner {
 				else this.fail(level, body, "it cannot speak");
 			}
 			case Step.Sort sort -> this.fail(level, body, "this worker does not sort");
+			case Step.Statue statue -> this.fail(level, body, "this worker does not become a statue");
+			case Step.Attack attack -> this.attack(level, body, attack.who());
 			case Step.Take take -> this.atContainer(level, body, take.from(), take.item(), true);
 			case Step.Put put -> this.atContainer(level, body, put.into(), put.item(), false);
 			case Step.UseOn useOn -> this.useOn(level, body, useOn.who());
@@ -309,6 +316,8 @@ public final class Runner {
 			return any;
 		}
 		if (who.equals("player")) return entity -> entity instanceof Player player && !player.isSpectator();
+		// Any hostile mob, which no one tag of the game's names: zombies, skeletons, spiders, creepers, slimes and the rest.
+		if (who.equals("monster")) return entity -> entity != body && entity instanceof net.minecraft.world.entity.monster.Enemy;
 		boolean tag = who.startsWith("#");
 		Identifier id = Identifier.tryParse(tag ? who.substring(1) : who.contains(":") ? who : "minecraft:" + who);
 		if (id != null && tag) {
@@ -428,6 +437,87 @@ public final class Runner {
 		this.phase = Phase.FIND;
 		if (this.withTool(level, body, player -> player.interactOn(target, InteractionHand.MAIN_HAND, new Vec3(0, target.getBbHeight() / 2, 0)).consumesAction())) this.next();
 		else this.fail(level, body, "what it holds did nothing to the " + who);
+	}
+
+	/** What it is fighting, kept from the step's start until it is dead or gone. */
+	private @Nullable LivingEntity fighting;
+	/** Ticks to the next swing: a sword's own pace, about a swing every 0.6 seconds. */
+	private int swingIn;
+	private static final int SWING_EVERY = 12;
+
+	/**
+	 * Picks the nearest of a kind as the step starts and fights it: walks to it, follows it, and hits it
+	 * with what it holds each time a swing comes round, until it is dead or out of range. With none near,
+	 * it goes on, as a step with nothing to do does.
+	 */
+	private void attack(ServerLevel level, LivingEntity body, String who) {
+		if (this.phase == Phase.FIND) {
+			java.util.function.Predicate<Entity> kind = whoMatches(body, who);
+			this.fighting = level.getEntitiesOfClass(LivingEntity.class, body.getBoundingBox().inflate(NEAREST_ACROSS, NEAREST_UP, NEAREST_ACROSS),
+					entity -> kind.test(entity) && fightable(body, entity))
+				.stream().min(java.util.Comparator.comparingDouble(entity -> body.distanceToSqr(entity))).orElse(null);
+			if (this.fighting == null) {
+				this.next();
+				return;
+			}
+			this.phase = Phase.GO;
+			this.ticks = 0;
+			this.swingIn = 0;
+		}
+		LivingEntity target = this.fighting;
+		if (target == null || !target.isAlive() || target.level() != level
+				|| Math.abs(target.getX() - body.getX()) > NEAREST_ACROSS || Math.abs(target.getZ() - body.getZ()) > NEAREST_ACROSS
+				|| Math.abs(target.getY() - body.getY()) > NEAREST_UP) {
+			this.next();
+			return;
+		}
+		this.worker.lookAt(target);
+		if (--this.swingIn > 0 && body.distanceTo(target) <= TOUCH) return;
+		if (body.distanceTo(target) > TOUCH) {
+			this.worker.walkToward(target);
+			if (++this.ticks > WALK_GIVE_UP) this.fail(level, body, "it could not get to the " + who);
+			return;
+		}
+		this.ticks = 0;
+		this.worker.stand();
+		this.swingIn = SWING_EVERY;
+		this.withTool(level, body, player -> strike(player, target));
+		// Hit, it turns on what hit it, which a stand-in player is not there to be.
+		if (target.isAlive() && target instanceof net.minecraft.world.entity.Mob mob && mob.getTarget() == null && mob.canAttack(body)) mob.setTarget(body);
+	}
+
+	/** Not a player, not the worker, and nobody's pet: a program fights mobs that belong to no one. */
+	private static boolean fightable(LivingEntity body, LivingEntity entity) {
+		return entity != body && entity.isAlive() && !(entity instanceof Player) && entity.isAttackable() && !entity.isInvulnerable()
+			&& !(entity instanceof net.minecraft.world.entity.OwnableEntity pet && pet.getOwnerReference() != null);
+	}
+
+	/**
+	 * The game's own swing, from the stand-in player holding what the body holds: the weapon's damage and
+	 * enchantments, its wear, and the protections of whatever is hit, as for a player. A stand-in never
+	 * ticks, so its swing is charged and the weapon's damage put on it by hand, and taken off after. It is
+	 * never on the ground, so its swing never sweeps into whoever stands beside.
+	 */
+	private static boolean strike(Player player, LivingEntity target) {
+		ItemStack weapon = player.getMainHandItem();
+		List<net.minecraft.world.entity.ai.attributes.AttributeInstance> touched = new ArrayList<>();
+		List<Identifier> added = new ArrayList<>();
+		weapon.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+			net.minecraft.world.entity.ai.attributes.AttributeInstance instance = player.getAttribute(attribute);
+			if (instance != null && !instance.hasModifier(modifier.id())) {
+				instance.addTransientModifier(modifier);
+				touched.add(instance);
+				added.add(modifier.id());
+			}
+		});
+		player.setOnGround(false);
+		((justfatlard.pandorical.mixin.AttackChargeAccessor) player).pandorical$setAttackStrengthTicker(1000);
+		try {
+			player.attack(target);
+		} finally {
+			for (int i = 0; i < touched.size(); i++) touched.get(i).removeModifier(added.get(i));
+		}
+		return true;
 	}
 
 	private boolean place(ServerLevel level, LivingEntity body, BlockPos pos, BlockState state) {
@@ -776,6 +866,10 @@ public final class Runner {
 				BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
 				yield level.isLoaded(pos) && fits.test(pos) ? pos : null;
 			}
+			case Target.Home home -> {
+				BlockPos pos = this.worker.home();
+				yield level.isLoaded(pos) && fits.test(pos) ? pos : null;
+			}
 			case Target.Nearest nearest -> {
 				Predicate<BlockState> matcher = blockMatcher(nearest.block());
 				if (matcher == null) yield null;
@@ -810,7 +904,8 @@ public final class Runner {
 	private void look(ServerLevel level, LivingEntity body, Target at) {
 		if (at instanceof Target.Nearest nearest && !nearest.grown() && namesCreature(nearest.block())) {
 			BlockMatch match = nearest.block();
-			String who = match.tag() ? "#" + match.id() : match.id().equals("minecraft:player") ? "player" : match.id();
+			String who = match.tag() ? "#" + match.id() : match.id().equals("minecraft:player") ? "player"
+				: match.id().equals("minecraft:monster") ? "monster" : match.id();
 			java.util.function.Predicate<Entity> kind = whoMatches(body, who);
 			level.getEntitiesOfClass(Entity.class, body.getBoundingBox().inflate(NEAREST_ACROSS, NEAREST_UP, NEAREST_ACROSS),
 					entity -> entity != body && kind.test(entity))
@@ -828,7 +923,7 @@ public final class Runner {
 	 * block goes by. A block wins a name both share, tnt, as every other step reads it as a block.
 	 */
 	private static boolean namesCreature(BlockMatch match) {
-		if (!match.tag() && match.id().equals("minecraft:player")) return true;
+		if (!match.tag() && (match.id().equals("minecraft:player") || match.id().equals("minecraft:monster"))) return true;
 		Identifier id = Identifier.tryParse(match.id());
 		if (id == null) return false;
 		if (match.tag()) {
@@ -885,6 +980,7 @@ public final class Runner {
 	private boolean powered(ServerLevel level, LivingEntity body, Target target) {
 		BlockPos pos = switch (target) {
 			case Target.At at -> new BlockPos(at.x(), at.y(), at.z());
+			case Target.Home home -> this.worker.home();
 			case Target.Nearest nearest -> {
 				if (level.getGameTime() >= this.triggerFound + REFIND_TRIGGER) {
 					// Watched, not walked to: a sensor up on a roof sets a program off as well as a lever at hand.
@@ -916,6 +1012,7 @@ public final class Runner {
 		this.phase = Phase.FIND;
 		this.at = null;
 		this.goingFor = null;
+		this.fighting = null;
 		this.ticks = 0;
 		this.index = to;
 	}

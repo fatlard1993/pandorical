@@ -77,6 +77,22 @@ class ProgramTest {
 	}
 
 	@Test
+	void attackHomeAndStatueRead() {
+		Program.Parsed parsed = Program.parse(String.join("\n", "if monster near", "attack nearest monster", "else", "walk to home", "end",
+			"attack nearest #skeletons", "look at nearest monster", "statue"));
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		assertEquals(new Step.Attack("monster"), parsed.program().steps().get(1));
+		assertEquals(new Step.Walk(new Target.Home()), parsed.program().steps().get(3));
+		assertEquals(new Step.Attack("#skeletons"), parsed.program().steps().get(5));
+		assertEquals(new Step.Statue(), parsed.program().steps().get(7));
+		assertEquals(String.join("\n", "if monster near", "  attack nearest monster", "else", "  walk to home", "end",
+			"attack nearest #skeletons", "look at nearest monster", "statue", ""), parsed.program().print());
+		for (String bad : new String[] {"attack nearest player", "attack monster", "attack nearest", "statue now", "walk to homes"}) {
+			assertFalse(Program.parse(bad).ok(), bad);
+		}
+	}
+
+	@Test
 	void pickUpNeedsNoPlace() {
 		Program.Parsed parsed = Program.parse("pick up #wool\npick up any near nearest chest");
 		assertTrue(parsed.ok(), parsed.problems().toString());
