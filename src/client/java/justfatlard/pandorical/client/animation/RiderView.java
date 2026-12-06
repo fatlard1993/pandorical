@@ -49,6 +49,8 @@ public final class RiderView {
 	private static int tiltVehicle = Integer.MIN_VALUE;
 	private static @Nullable Vector3f tiltHeading;
 	private static final Quaternionf viewed = new Quaternionf();
+	/** The tip the view was easing toward last frame, to tell which way round the vehicle is turning. */
+	private static final Quaternionf lastTarget = new Quaternionf();
 	private static long lastFrame;
 
 	private static int followVehicle = Integer.MIN_VALUE;
@@ -87,6 +89,7 @@ public final class RiderView {
 			tiltVehicle = vehicle.getId();
 			tiltHeading = null;
 			viewed.identity();
+			lastTarget.identity();
 		}
 		Quaternionfc turned = ClientOrientations.now(vehicle.getId());
 		Quaternionf target = new Quaternionf();
@@ -96,12 +99,44 @@ public final class RiderView {
 			tiltHeading = continuing(tiltHeading, turned);
 			target = EntityOrientations.tilt(turned, tiltHeading);
 		}
-		viewed.slerp(target, 1F - (float) Math.exp(-elapsed / TILT_EASE_MILLIS));
+		ease(target, 1F - (float) Math.exp(-elapsed / TILT_EASE_MILLIS));
 		if (turned == null && Math.abs(viewed.w) > 0.99999F) {
 			viewed.identity();
 			return null;
 		}
 		return viewed;
+	}
+
+	/**
+	 * The view turned {@code share} of the way to {@code target}, round the way the vehicle is
+	 * turning. The view trails the vehicle, by about half a turn round a loop at speed, and the
+	 * shorter way to the vehicle from more than a quarter turn behind can be back the way it came:
+	 * eased that way, a rider coming down the last wall of a loop onto the floor swung back up
+	 * over their head to face up the track, since that was a hair nearer than on round to the
+	 * front. So past a quarter turn, if the shorter way runs against the way the vehicle turned
+	 * since the last frame, the view goes on round the other way.
+	 */
+	private static void ease(Quaternionf target, float share) {
+		Quaternionf remaining = new Quaternionf(target).mul(new Quaternionf(viewed).conjugate());
+		if (remaining.w < 0) remaining.set(-remaining.x, -remaining.y, -remaining.z, -remaining.w);
+		Quaternionf moved = new Quaternionf(target).mul(new Quaternionf(lastTarget).conjugate());
+		if (moved.w < 0) moved.set(-moved.x, -moved.y, -moved.z, -moved.w);
+		lastTarget.set(target);
+		float angle = 2F * (float) Math.acos(Math.min(1F, remaining.w));
+		float along = remaining.x * moved.x + remaining.y * moved.y + remaining.z * moved.z;
+		if (angle <= (float) Math.PI / 2 || along >= -1.0e-6F) {
+			viewed.slerp(target, share);
+			return;
+		}
+		float sin = (float) Math.sin(angle / 2);
+		if (sin < 1.0e-6F) {
+			viewed.slerp(target, share);
+			return;
+		}
+		// The same axis, round the long way: a turn of angle less a whole turn
+		float x = remaining.x / sin, y = remaining.y / sin, z = remaining.z / sin;
+		float longWay = angle - 2F * (float) Math.PI;
+		viewed.premul(new Quaternionf().rotationAxis(longWay * share, x, y, z)).normalize();
 	}
 
 	/** The vehicle's heading laid flat, turned end for end where that keeps it nearer the one it had. */
