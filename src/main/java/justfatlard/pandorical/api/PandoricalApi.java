@@ -227,6 +227,9 @@ public final class PandoricalApi {
 
     public static ScreenApi screens() { return SCREENS; }
 
+    /** Conversations: a speaker, what they say, and answers as buttons, the same screen for every one. */
+    public static DialogApi dialogs() { return justfatlard.pandorical.dialog.Dialogs.INSTANCE; }
+
     /** The id of the Pandorical screen open for this player, or null. */
     public static String getOpenScreenId(UUID playerUuid) {
         return SCREENS.openScreenId(playerUuid);
