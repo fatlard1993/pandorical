@@ -40,6 +40,14 @@ public final class ClientKeepsakes {
 
 	private static volatile Asked asked;
 
+	/**
+	 * Lets go of the last connection asked on: left in place until the next server asked, it kept
+	 * the world it belonged to alive after it closed. Called before that next ask can arrive.
+	 */
+	public static void forget() {
+		asked = null;
+	}
+
 	public static void register() {
 		ClientConfigurationNetworking.registerGlobalReceiver(KeepsakesAskConfigS2C.TYPE, (payload, context) -> {
 			var listener = (ClientCommonListenerAccessor) context.packetListener();
