@@ -39,8 +39,10 @@ public class ComponentBuilder {
         return this;
     }
 
-    public ComponentBuilder prop(String key, String value) {
-        this.props.put(key, value);
+    /** Sets a prop; a null value leaves it unset, so a lookup that finds nothing draws the default rather than failing the whole screen. */
+    public ComponentBuilder prop(String key, @org.jspecify.annotations.Nullable String value) {
+        if (value == null) this.props.remove(key);
+        else this.props.put(key, value);
         return this;
     }
 
