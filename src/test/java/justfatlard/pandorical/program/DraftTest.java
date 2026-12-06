@@ -34,6 +34,20 @@ class DraftTest {
 	}
 
 	@Test
+	void aClickNeedsNoItem() {
+		assertEquals(new Draft.Shape("on click", List.of("with"), List.of("emerald")), Draft.shape("on click with emerald"));
+		assertEquals(new Draft.Shape("on click", List.of("with"), List.of("")), Draft.shape("on click"));
+		assertEquals(new Draft.Shape("ask", List.of(), List.of("Shall We?")), Draft.shape("ask Shall We?"));
+		Draft draft = new Draft("on click with emerald\nend");
+		draft.setField(0, 0, "");
+		assertEquals("on click\nend\n", draft.text());
+		draft.setField(0, 0, "#logs");
+		assertEquals("on click with #logs\nend\n", draft.text());
+		Draft asked = new Draft("on click\nask Well?\nchoice Yes\nsay Good\nchoice No\nend\nend\nwait 1");
+		assertEquals(List.of(0, 1, 1, 2, 1, 1, 0, 0), asked.depths());
+	}
+
+	@Test
 	void linesMoveAndGo() {
 		Draft draft = new Draft("wait 1\nwait 2\nwait 3");
 		draft.move(2, -1);
@@ -48,8 +62,9 @@ class DraftTest {
 			// In the company the screen gives it: a repeat or an if comes with its end, an else and an end sit inside one.
 			String fresh = Draft.fresh(verb, "1 2 3");
 			String text = switch (verb) {
-				case "repeat", "if" -> fresh + "\nend";
+				case "repeat", "if", "ask", "on click" -> fresh + "\nend";
 				case "else" -> "if holding any\n" + fresh + "\nend";
+				case "choice" -> "ask Well?\n" + fresh + "\nend";
 				case "end" -> "repeat 2\n" + fresh;
 				default -> fresh;
 			};

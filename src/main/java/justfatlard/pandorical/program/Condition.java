@@ -35,6 +35,14 @@ public sealed interface Condition {
 		}
 	}
 
+	/** What the player who clicked holds in their hand: at least {@code count} of a match. */
+	record ClickerHolding(int count, ItemMatch item) implements Condition {
+		@Override
+		public String toString() {
+			return "clicker holding " + (this.count > 1 ? this.count + " " : "") + this.item;
+		}
+	}
+
 	/** A container it may open holds at least {@code count} of a matching item, all its slots together. */
 	record Has(Target at, int count, ItemMatch item) implements Condition {
 		@Override

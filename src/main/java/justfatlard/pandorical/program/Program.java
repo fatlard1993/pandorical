@@ -75,6 +75,16 @@ public record Program(Trigger trigger, List<Step> steps) {
 						stepLines.add(i + 1);
 						continue;
 					}
+					if (words.equals("ask") || words.startsWith("ask ") || words.startsWith("ask\t")) {
+						steps.add(new Step.Ask(spoken("ask <words>", part.trim().substring(3).strip())));
+						stepLines.add(i + 1);
+						continue;
+					}
+					if (words.equals("choice") || words.startsWith("choice ") || words.startsWith("choice\t")) {
+						steps.add(new Step.Choice(spoken("choice <words>", part.trim().substring(6).strip())));
+						stepLines.add(i + 1);
+						continue;
+					}
 					String[] w = words.split("\\s+");
 					if (w[0].equals("when") || w[0].equals("while")) {
 						if (!(trigger instanceof Trigger.Always)) throw new IllegalArgumentException("only one when or while line");
@@ -100,9 +110,10 @@ public record Program(Trigger trigger, List<Step> steps) {
 		if (!(this.trigger instanceof Trigger.Always)) out.append(this.trigger).append('\n');
 		int depth = 0;
 		for (Step step : this.steps) {
-			if (step instanceof Step.End || step instanceof Step.Else) depth = Math.max(0, depth - 1);
+			if (step instanceof Step.End || step instanceof Step.Else || step instanceof Step.Choice) depth = Math.max(0, depth - 1);
 			out.append("  ".repeat(depth)).append(step).append('\n');
-			if (step instanceof Step.Repeat || step instanceof Step.If || step instanceof Step.Else) depth++;
+			if (step instanceof Step.Repeat || step instanceof Step.If || step instanceof Step.Else
+				|| step instanceof Step.OnClick || step instanceof Step.Ask || step instanceof Step.Choice) depth++;
 		}
 		return out.toString();
 	}
@@ -120,7 +131,15 @@ public record Program(Trigger trigger, List<Step> steps) {
 			switch (steps.get(i)) {
 				case Step.Repeat repeat -> open.push(i);
 				case Step.If check -> open.push(i);
+				case Step.OnClick click -> open.push(i);
+				case Step.Ask ask -> open.push(i);
 				case Step.Else otherwise -> {
+					int opener = open.pop();
+					partner[opener] = i;
+					open.push(i);
+				}
+				// An ask to its first choice, each choice to the next, the last to the end, as if and else chain.
+				case Step.Choice choice -> {
 					int opener = open.pop();
 					partner[opener] = i;
 					open.push(i);
@@ -153,6 +172,19 @@ public record Program(Trigger trigger, List<Step> steps) {
 			switch (steps.get(i)) {
 				case Step.Repeat repeat -> open.push(i);
 				case Step.If check -> open.push(i);
+				case Step.Ask ask -> open.push(i);
+				case Step.OnClick click -> {
+					if (!open.isEmpty()) problems.add(new Problem(lines.get(i), "on click goes on its own, outside every repeat, if and on click"));
+					open.push(i);
+				}
+				case Step.Choice choice -> {
+					if (open.isEmpty() || !(steps.get(open.peek()) instanceof Step.Ask || steps.get(open.peek()) instanceof Step.Choice)) {
+						problems.add(new Problem(lines.get(i), "choice belongs under an ask"));
+					} else {
+						open.pop();
+						open.push(i);
+					}
+				}
 				case Step.Else otherwise -> {
 					if (open.isEmpty() || !(steps.get(open.peek()) instanceof Step.If)) {
 						problems.add(new Problem(lines.get(i), "else belongs inside an if, once"));
@@ -162,17 +194,30 @@ public record Program(Trigger trigger, List<Step> steps) {
 					}
 				}
 				case Step.End end -> {
-					if (open.isEmpty()) problems.add(new Problem(lines.get(i), "end with no repeat or if to end"));
+					if (open.isEmpty()) problems.add(new Problem(lines.get(i), "end with no repeat, if, ask or on click to end"));
 					else open.pop();
 				}
 				default -> {}
 			}
 		}
 		for (int opener : open) {
-			String what = steps.get(opener) instanceof Step.Repeat ? "repeat" : "if";
+			String what = switch (steps.get(opener)) {
+				case Step.Repeat repeat -> "repeat";
+				case Step.OnClick click -> "on click";
+				case Step.Ask ask -> "ask";
+				case Step.Choice choice -> "ask";
+				default -> "if";
+			};
 			problems.add(new Problem(lines.get(opener), what + " with no end"));
 		}
 		return problems;
+	}
+
+	/** What an ask asks or a choice offers: words, kept as written, no longer than a line of chat. */
+	private static String spoken(String usage, String text) {
+		if (text.isEmpty()) throw new IllegalArgumentException(usage);
+		if (text.length() > LONGEST_SAID) throw new IllegalArgumentException("at most " + LONGEST_SAID + " characters");
+		return text;
 	}
 
 	/** A player's name, a mob's id or a tag of them, as near and use on take one: which, the world says when it is asked. */
@@ -209,6 +254,11 @@ public record Program(Trigger trigger, List<Step> steps) {
 				expect(w, 1, "put <item> into <where>");
 				int into = keyword(w, "into", "put <item> into <where>");
 				yield new Step.Put(ItemMatch.parse(w[1]), target(w, into + 1));
+			}
+			// Handing to the player who clicked reads as giving: the same step as put ... into clicker.
+			case "give" -> {
+				if (w.length != 4 || !w[2].equals("to") || !w[3].equals("clicker")) throw new IllegalArgumentException("give <item> to clicker");
+				yield new Step.Put(ItemMatch.parse(w[1]), new Target.Clicker());
 			}
 			// press and flip were the two halves of use before it, and programs saved then still say them.
 			case "use", "press", "flip" -> {
@@ -255,6 +305,12 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w[2].equals("player")) throw new IllegalArgumentException("a worker attacks mobs, never players");
 				yield new Step.Attack(who(w[2]));
 			}
+			case "on" -> {
+				String usage = "on click, or on click with <item>";
+				if (w.length == 2 && w[1].equals("click")) yield new Step.OnClick(null);
+				if (w.length == 4 && w[1].equals("click") && w[2].equals("with")) yield new Step.OnClick(ItemMatch.parse(w[3]));
+				throw new IllegalArgumentException(usage);
+			}
 			case "statue" -> {
 				if (w.length != 1) throw new IllegalArgumentException("statue takes nothing after it");
 				yield new Step.Statue();
@@ -274,7 +330,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
 				yield new Step.End();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, if, else, end, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, ask, choice, give, if, else, end, or when/while powered");
 		};
 	}
 
@@ -285,7 +341,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 		return w[0].equals("when") ? new Trigger.WhenPowered(at) : new Trigger.WhilePowered(at);
 	}
 
-	private static final String CONDITIONS = "a condition: powered <where>, power <where> above <n>, holding <item>, <where> has <item>, "
+	private static final String CONDITIONS = "a condition: powered <where>, power <where> above <n>, holding <item>, clicker holding <item>, <where> has <item>, "
 		+ "<where> is <block>, <where> is grown|full|empty|open, player near, <names or mobs> near, items near <where>, "
 		+ "day, night, raining, hurt, exposed, weathered, oxidized; any of them after not";
 
@@ -305,6 +361,11 @@ public record Program(Trigger trigger, List<Step> steps) {
 				int above = number(w[w.length - 1]);
 				if (above < 0 || above > 14) throw new IllegalArgumentException("power is 0 to 15, so above 0 to 14");
 				return new Condition.Power(target(java.util.Arrays.copyOfRange(w, 1, w.length - 2), 0), above);
+			}
+			case "clicker" -> {
+				if (w.length == 3 && w[1].equals("holding")) return new Condition.ClickerHolding(1, ItemMatch.parse(w[2]));
+				if (w.length == 4 && w[1].equals("holding")) return new Condition.ClickerHolding(count(w[2]), ItemMatch.parse(w[3]));
+				throw new IllegalArgumentException("clicker holding <item>, or clicker holding <count> <item>");
 			}
 			case "holding" -> {
 				if (w.length == 2) return new Condition.Holding(1, ItemMatch.parse(w[1]));
@@ -354,7 +415,8 @@ public record Program(Trigger trigger, List<Step> steps) {
 		if (left == 3 && w[at].equals("nearest") && w[at + 1].equals("grown")) return new Target.Nearest(BlockMatch.parse(w[at + 2]), true);
 		if (left == 3) return new Target.At(number(w[at]), number(w[at + 1]), number(w[at + 2]));
 		if (left == 1 && w[at].equals("home")) return new Target.Home();
-		throw new IllegalArgumentException("where is 'x y z', 'nearest <block or #tag>', 'nearest grown <crop>' or 'home'");
+		if (left == 1 && w[at].equals("clicker")) return new Target.Clicker();
+		throw new IllegalArgumentException("where is 'x y z', 'nearest <block or #tag>', 'nearest grown <crop>', 'home' or 'clicker'");
 	}
 
 	private static int keyword(String[] w, String keyword, String usage) {

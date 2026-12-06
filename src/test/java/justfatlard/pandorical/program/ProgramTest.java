@@ -93,6 +93,85 @@ class ProgramTest {
 	}
 
 	@Test
+	void clicksAndAsksRead() {
+		String text = String.join("\n",
+			"walk to home",
+			"on click with emerald",
+			"look at clicker",
+			"ask Trade an Emerald for my Sword?",
+			"choice Yes, please",
+			"take emerald from clicker",
+			"choice No",
+			"say Suit yourself.",
+			"end",
+			"end",
+			"on click",
+			"if clicker holding 3 #logs",
+			"say Nice Logs!",
+			"end",
+			"end");
+		Program.Parsed parsed = Program.parse(text);
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		List<Step> steps = parsed.program().steps();
+		assertEquals(new Step.OnClick(new ItemMatch("minecraft:emerald", false)), steps.get(1));
+		assertEquals(new Step.Look(new Target.Clicker()), steps.get(2));
+		// What it asks and offers keeps its case, as say does.
+		assertEquals(new Step.Ask("Trade an Emerald for my Sword?"), steps.get(3));
+		assertEquals(new Step.Choice("Yes, please"), steps.get(4));
+		assertEquals(new Step.Take(new ItemMatch("minecraft:emerald", false), new Target.Clicker()), steps.get(5));
+		assertEquals(new Step.OnClick(null), steps.get(10));
+		assertEquals(new Step.If(new Condition.ClickerHolding(3, new ItemMatch("minecraft:logs", true))), steps.get(11));
+		assertEquals(String.join("\n",
+			"walk to home",
+			"on click with emerald",
+			"  look at clicker",
+			"  ask Trade an Emerald for my Sword?",
+			"  choice Yes, please",
+			"    take emerald from clicker",
+			"  choice No",
+			"    say Suit yourself.",
+			"  end",
+			"end",
+			"on click",
+			"  if clicker holding 3 #logs",
+			"    say Nice Logs!",
+			"  end",
+			"end", ""), parsed.program().print());
+		assertEquals(parsed.program(), Program.parse(parsed.program().print()).program());
+
+		int[] partner = Program.partners(steps);
+		assertEquals(9, partner[1], "on click to its end");
+		assertEquals(4, partner[3], "ask to its first choice");
+		assertEquals(6, partner[4], "a choice to the next");
+		assertEquals(8, partner[6], "the last choice to the end");
+		assertEquals(1, partner[9], "the end back to its on click");
+
+		// Both wordings hand over to the player who clicked; it prints as give.
+		Step given = new Step.Put(new ItemMatch("minecraft:diamond", false), new Target.Clicker());
+		assertEquals(given, Program.parse("give diamond to clicker").program().steps().get(0));
+		assertEquals(given, Program.parse("put diamond into clicker").program().steps().get(0));
+		assertEquals("give diamond to clicker\n", Program.parse("put diamond into clicker").program().print());
+		assertEquals(new Draft.Shape("give", List.of("to"), List.of("diamond", "clicker")), Draft.shape("give diamond to clicker"));
+
+		for (String bad : new String[] {
+			"give diamond to nearest chest",
+			"give diamond",
+			"on click\nwait 1",
+			"repeat 2\non click\nend\nend",
+			"on click\non click\nend\nend",
+			"choice Yes",
+			"if day\nchoice Yes\nend",
+			"ask\nend",
+			"ask Well?",
+			"on tap",
+			"on click with",
+			"if clicker holding",
+			"walk to clickers"}) {
+			assertFalse(Program.parse(bad).ok(), bad);
+		}
+	}
+
+	@Test
 	void pickUpNeedsNoPlace() {
 		Program.Parsed parsed = Program.parse("pick up #wool\npick up any near nearest chest");
 		assertTrue(parsed.ok(), parsed.problems().toString());

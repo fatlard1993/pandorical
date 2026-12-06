@@ -22,7 +22,7 @@ public final class Draft {
 	 * Every verb, in the order the blocks view offers them. Not {@code say}, which only some workers
 	 * can do: a line of it is shown and kept, but never offered to a worker that would fail on it.
 	 */
-	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "attack", "break", "place", "place on", "walk", "look", "wait", "sort", "statue", "repeat", "if", "else", "end", "when", "while");
+	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "attack", "break", "place", "place on", "walk", "look", "wait", "sort", "statue", "repeat", "if", "else", "end", "when", "while", "on click", "ask", "choice");
 
 	private final List<String> lines;
 
@@ -56,15 +56,24 @@ public final class Draft {
 		return bad;
 	}
 
-	/** How deep in repeats and ifs each line sits, for the blocks view to indent it; lines that do not parse count too. */
+	/** Whether a fresh line of this verb comes with an {@code end} below it, as every line that opens a block does. */
+	public static boolean opensBlock(String verb) {
+		return switch (verb) {
+			case "repeat", "if", "on click", "ask" -> true;
+			default -> false;
+		};
+	}
+
+	/** How deep in blocks each line sits, for the blocks view to indent it; lines that do not parse count too. */
 	public List<Integer> depths() {
 		List<Integer> depths = new ArrayList<>();
 		int depth = 0;
 		for (String line : this.lines) {
 			String verb = line.strip().split("\\s+")[0].toLowerCase(Locale.ROOT);
-			if (verb.equals("end") || verb.equals("else")) depth = Math.max(0, depth - 1);
+			boolean between = verb.equals("else") || verb.equals("choice");
+			if (verb.equals("end") || between) depth = Math.max(0, depth - 1);
 			depths.add(depth);
-			if (verb.equals("repeat") || verb.equals("if") || verb.equals("else")) depth++;
+			if (between || verb.equals("on") || opensBlock(verb)) depth++;
 		}
 		return depths;
 	}
@@ -132,6 +141,7 @@ public final class Draft {
 		return switch (verb) {
 			case "take" -> split(verb, "from", rest);
 			case "put" -> split(verb, "into", rest);
+			case "give" -> split(verb, "to", rest);
 			case "place" -> !rest.isEmpty() && rest.get(0).equalsIgnoreCase("on")
 				? new Shape("place on", List.of(), List.of(String.join(" ", rest.subList(1, rest.size()))))
 				: new Shape(verb, List.of(), List.of(String.join(" ", rest)));
@@ -148,6 +158,8 @@ public final class Draft {
 			case "throw" -> new Shape(verb, List.of("toward"), List.of(after("toward", rest)));
 			case "when", "while" -> new Shape(verb, List.of("powered"), List.of(after("powered", rest)));
 			case "sort", "statue" -> new Shape(verb, List.of(), List.of());
+			case "on" -> new Shape("on click", List.of("with"), List.of(after("with", !rest.isEmpty() && rest.get(0).equalsIgnoreCase("click") ? rest.subList(1, rest.size()) : rest)));
+			case "ask", "choice" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
 			case "attack" -> new Shape(verb, List.of("nearest"), List.of(after("nearest", rest)));
 			default -> null;
 		};
@@ -179,6 +191,9 @@ public final class Draft {
 			case "sort" -> "sort";
 			case "attack" -> "attack nearest monster";
 			case "statue" -> "statue";
+			case "on click" -> "on click";
+			case "ask" -> "ask What can I do for you?";
+			case "choice" -> "choice Nothing, thanks";
 			case "repeat" -> "repeat 2";
 			case "if" -> "if holding any";
 			case "else", "end" -> verb;
@@ -201,10 +216,12 @@ public final class Draft {
 
 	private static String compose(String verb, List<String> joins, List<String> fields) {
 		StringBuilder out = new StringBuilder(verb);
-		if (verb.equals("take") || verb.equals("put") || verb.equals("pick up")) {
+		if (verb.equals("take") || verb.equals("put") || verb.equals("give") || verb.equals("pick up")) {
 			out.append(' ').append(fields.get(0));
 			// Pick up's place may be left out: then the word before it goes too.
 			if (!(verb.equals("pick up") && fields.get(1).isBlank())) out.append(' ').append(joins.get(0)).append(' ').append(fields.get(1));
+		} else if (verb.equals("on click") && fields.get(0).isBlank()) {
+			// Any hand: no item, and no word before one.
 		} else {
 			for (String join : joins) out.append(' ').append(join);
 			for (String field : fields) out.append(' ').append(field);
