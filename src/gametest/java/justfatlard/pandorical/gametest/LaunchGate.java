@@ -4,14 +4,21 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import justfatlard.pandorical.api.HudBuilder;
 import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.api.Picture;
 import justfatlard.pandorical.api.ScreenBuilder;
 import justfatlard.pandorical.client.hud.HudManager;
 import justfatlard.pandorical.client.screen.PandoricalScreen;
+import justfatlard.pandorical.picture.PictureRegistry;
+import justfatlard.pandorical.push.DisplaySpins;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import org.joml.Vector3f;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -31,7 +38,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Pandorical launches, applies every mixin, joins a world, and shows a screen and a HUD. */
+/**
+ * Pandorical launches, applies every mixin, joins a world, and shows a screen and a HUD; and the
+ * world, once closed, is let go: nothing Pandorical keeps by entity still holds one of its
+ * entities, or every world a long test run makes would be kept alive behind it.
+ */
 public final class LaunchGate implements FabricClientGameTest {
 	private static final List<String> MIXIN_CONFIGS = List.of("pandorical.mixins.json", "pandorical.client.mixins.json");
 	private static final String OVERLAY_ID = "pandorical-gametest:overlay";
@@ -66,7 +77,27 @@ public final class LaunchGate implements FabricClientGameTest {
 			context.waitFor(client -> HudManager.getActiveOverlays().containsKey(OVERLAY_ID));
 			server.runOnServer(s -> PandoricalApi.hud().hide(connection.getServerPlayer(), OVERLAY_ID));
 			context.waitFor(client -> !HudManager.getActiveOverlays().containsKey(OVERLAY_ID));
+
+			// Left in place for the world to close on: a level closing unloads none of its entities.
+			server.runOnServer(s -> {
+				var level = s.overworld();
+				var at = connection.getServerPlayer().position();
+				ArmorStand stand = new ArmorStand(EntityTypes.ARMOR_STAND, level);
+				stand.setPos(at.x + 2, at.y, at.z);
+				stand.setNoGravity(true);
+				level.addFreshEntity(stand);
+				PandoricalApi.pictures().show(stand, new Picture(1, 1, new int[] {0xFFFFFFFF}, new byte[] {0},
+					new Picture.Pose(0, 1, 0, 0, 0, 1, 1), 0, 0.05F));
+				Display.BlockDisplay display = new Display.BlockDisplay(EntityTypes.BLOCK_DISPLAY, level);
+				display.setPos(at.x - 2, at.y, at.z);
+				level.addFreshEntity(display);
+				PandoricalApi.displaySpins().spin(display, new Vector3f(0.5F), new Vector3f(0, 1, 0), 4F, 0);
+			});
+			if (PictureRegistry.INSTANCE.count() == 0) throw new AssertionError("the picture was never shown");
+			if (DisplaySpins.count() == 0) throw new AssertionError("the display never spun");
 		}
+		// Closed: the server has stopped, or is stopping, and should have let go of both.
+		context.waitFor(client -> PictureRegistry.INSTANCE.count() == 0 && DisplaySpins.count() == 0);
 	}
 
 	/**
