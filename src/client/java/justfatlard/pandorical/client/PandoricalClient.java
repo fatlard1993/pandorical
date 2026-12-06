@@ -654,6 +654,8 @@ public class PandoricalClient implements ClientModInitializer {
         ClientNotices.forgetConnection();
         justfatlard.pandorical.client.settings.ClientModFiles.forget();
         ClientInventorySlotRegistry.reset();
+        // Set on the network thread by the next server's ask, so cleared here, not after it.
+        justfatlard.pandorical.client.keepsake.ClientKeepsakes.forget();
         Minecraft.getInstance().execute(PandoricalClient::forgetRenderState);
     }
 
