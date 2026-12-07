@@ -774,6 +774,41 @@ Set over an entity model, the disguise is what is drawn.
 Kept, sent and dropped as entity models are: broadcast off tracking, kept by UUID, dropped on unload,
 so set it again when the entity loads. Sent only to clients that registered `pandorical:entity_disguise`.
 
+## Screen files
+
+A screen can be written as a JSON file rather than built in code: `data/<namespace>/pandorical/screens/<path>.json`,
+in a datapack or a mod's own resources, named `<namespace>:<path>`. A golem's or an NPC's program opens one for
+the player who clicked with `show <namespace>:<path>`, and each `choice` under it names a button by its id:
+
+```json
+{
+  "title": "The Forge", "width": 200, "height": 90,
+  "components": [
+    { "id": "bg", "type": "panel", "x": 0, "y": 0, "w": 200, "h": 90, "props": { "border": "beveled" } },
+    { "id": "hello", "type": "text", "x": 10, "y": 12, "props": { "text": "Welcome, {clicker}. {worker} can mend that." } },
+    { "id": "mend", "type": "button", "x": 10, "y": 60, "w": 85, "h": 20, "props": { "label": "Mend it" } },
+    { "id": "leave", "type": "button", "x": 105, "y": 60, "w": 85, "h": 20, "props": { "label": "Not now" } }
+  ]
+}
+```
+
+Each component has an `id` (unique in the file), a `type`, `x`, `y`, `w`, `h`, `props` as
+`ComponentBuilder.prop` takes them, and `children` for a panel's. Every type in the list above but the
+container-backed ones (`item_slot`, `inventory_grid`) can go in a screen file. `{clicker}` in any prop or the
+title becomes the player's name, and `{worker}` the golem's or NPC's. Pressing a button closes the screen and
+reports its id; closing it, walking away, or another screen opening reports none. A file with something wrong
+is skipped and the reason logged; files are read again on `/reload`.
+
+From Java, `PandoricalApi.screenFiles()` lists them and shows one, with words of the caller's own to fill in:
+
+```java
+PandoricalApi.screenFiles().show(player, Identifier.parse("mymod:forge"), Map.of("worker", "Smith"),
+    (who, button) -> { if ("mend".equals(button)) mend(who); });
+```
+
+Nothing new is sent to clients: a screen file goes out as any built screen does, so any client with
+Pandorical draws it.
+
 ## Trades
 
 Pandorical has no trade screen; a mod that has one provides it, and whatever hands players things
@@ -1501,7 +1536,7 @@ PandoricalApi.workRights().register(new WorkRightsApi.Rights() {
 
 Every registered rule must allow. chest-utils, moredoor and Kragle register theirs.
 
-A click goes to the runner too. When a player right-clicks the body, hand it over: `runner.clicked(program, player)` runs the program's first `on click` that matches what the player holds and returns true, or returns false having done nothing, and the click is the game's. `Runner.clickFor(program, held)` asks the same question without a runner, for a body that has not ticked yet. Inside a click, `clicker` names that player (`take <item> from clicker`, `give <item> to clicker`, `if clicker holding <item>`, `trade <item> for [count] <item>`) and `ask` puts a question on the [dialog screen](#dialogs). Where a mod provides a [trade screen](#trades), `give` shows its item there as a gift to accept and `trade` as a trade the player pays into, the routine waiting on it as on an ask; refused or walked away from, the worker keeps what it offered and the run fails. Without one, `give` hands it straight over and `trade` takes the price from the player's hand. Copper Golem Workers hands over a plain click, npcd any click its `INTERACT` listeners leave.
+A click goes to the runner too. When a player right-clicks the body, hand it over: `runner.clicked(program, player)` runs the program's first `on click` that matches what the player holds and returns true, or returns false having done nothing, and the click is the game's. `Runner.clickFor(program, held)` asks the same question without a runner, for a body that has not ticked yet. Inside a click, `clicker` names that player (`take <item> from clicker`, `give <item> to clicker`, `if clicker holding <item>`, `trade <item> for [count] <item>`) `ask` puts a question on the [dialog screen](#dialogs), and `show` opens a [screen file](#screen-files), its choices naming its buttons. Where a mod provides a [trade screen](#trades), `give` shows its item there as a gift to accept and `trade` as a trade the player pays into, the routine waiting on it as on an ask; refused or walked away from, the worker keeps what it offered and the run fails. Without one, `give` hands it straight over and `trade` takes the price from the player's hand. Copper Golem Workers hands over a plain click, npcd any click its `INTERACT` listeners leave.
 
 ## Dialogs
 

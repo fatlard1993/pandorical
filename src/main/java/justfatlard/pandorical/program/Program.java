@@ -113,7 +113,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 			if (step instanceof Step.End || step instanceof Step.Else || step instanceof Step.Choice) depth = Math.max(0, depth - 1);
 			out.append("  ".repeat(depth)).append(step).append('\n');
 			if (step instanceof Step.Repeat || step instanceof Step.If || step instanceof Step.Else
-				|| step instanceof Step.OnClick || step instanceof Step.Ask || step instanceof Step.Choice) depth++;
+				|| step instanceof Step.OnClick || step instanceof Step.Ask || step instanceof Step.Show || step instanceof Step.Choice) depth++;
 		}
 		return out.toString();
 	}
@@ -133,6 +133,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				case Step.If check -> open.push(i);
 				case Step.OnClick click -> open.push(i);
 				case Step.Ask ask -> open.push(i);
+				case Step.Show show -> open.push(i);
 				case Step.Else otherwise -> {
 					int opener = open.pop();
 					partner[opener] = i;
@@ -173,13 +174,15 @@ public record Program(Trigger trigger, List<Step> steps) {
 				case Step.Repeat repeat -> open.push(i);
 				case Step.If check -> open.push(i);
 				case Step.Ask ask -> open.push(i);
+				case Step.Show show -> open.push(i);
 				case Step.OnClick click -> {
 					if (!open.isEmpty()) problems.add(new Problem(lines.get(i), "on click goes on its own, outside every repeat, if and on click"));
 					open.push(i);
 				}
 				case Step.Choice choice -> {
-					if (open.isEmpty() || !(steps.get(open.peek()) instanceof Step.Ask || steps.get(open.peek()) instanceof Step.Choice)) {
-						problems.add(new Problem(lines.get(i), "choice belongs under an ask"));
+					if (open.isEmpty() || !(steps.get(open.peek()) instanceof Step.Ask || steps.get(open.peek()) instanceof Step.Show
+							|| steps.get(open.peek()) instanceof Step.Choice)) {
+						problems.add(new Problem(lines.get(i), "choice belongs under an ask or a show"));
 					} else {
 						open.pop();
 						open.push(i);
@@ -194,7 +197,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 					}
 				}
 				case Step.End end -> {
-					if (open.isEmpty()) problems.add(new Problem(lines.get(i), "end with no repeat, if, ask or on click to end"));
+					if (open.isEmpty()) problems.add(new Problem(lines.get(i), "end with no repeat, if, ask, show or on click to end"));
 					else open.pop();
 				}
 				default -> {}
@@ -205,7 +208,8 @@ public record Program(Trigger trigger, List<Step> steps) {
 				case Step.Repeat repeat -> "repeat";
 				case Step.OnClick click -> "on click";
 				case Step.Ask ask -> "ask";
-				case Step.Choice choice -> "ask";
+				case Step.Show show -> "show";
+				case Step.Choice choice -> "ask or show";
 				default -> "if";
 			};
 			problems.add(new Problem(lines.get(opener), what + " with no end"));
@@ -259,6 +263,10 @@ public record Program(Trigger trigger, List<Step> steps) {
 			case "give" -> {
 				if (w.length != 4 || !w[2].equals("to") || !w[3].equals("clicker")) throw new IllegalArgumentException("give <item> to clicker");
 				yield new Step.Put(ItemMatch.parse(w[1]), new Target.Clicker());
+			}
+			case "show" -> {
+				if (w.length != 2 || net.minecraft.resources.Identifier.tryParse(w[1]) == null) throw new IllegalArgumentException("show <screen>, a screen file's id: mymod:forge");
+				yield new Step.Show(net.minecraft.resources.Identifier.parse(w[1]).toString());
 			}
 			case "trade" -> {
 				int at = keyword(w, "for", "trade <item> for [count] <item>");
@@ -336,7 +344,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
 				yield new Step.End();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, ask, choice, give, trade, if, else, end, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, ask, show, choice, give, trade, if, else, end, or when/while powered");
 		};
 	}
 

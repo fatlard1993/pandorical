@@ -153,6 +153,14 @@ class ProgramTest {
 		assertEquals("give diamond to clicker\n", Program.parse("put diamond into clicker").program().print());
 		assertEquals(new Draft.Shape("give", List.of("to"), List.of("diamond", "clicker")), Draft.shape("give diamond to clicker"));
 
+		// A show opens a screen file, and its choices name the screen's buttons, as an ask's do.
+		Program shown = Program.parse("on click\nshow mymod:forge\nchoice mend\nsay Done.\nchoice leave\nend\nend").program();
+		assertEquals(new Step.Show("mymod:forge"), shown.steps().get(1));
+		assertEquals(new Step.Choice("mend"), shown.steps().get(2));
+		assertEquals("on click\n  show mymod:forge\n  choice mend\n    say Done.\n  choice leave\n  end\nend\n", shown.print());
+		assertFalse(Program.parse("show Not An Id").ok());
+		assertFalse(Program.parse("show mymod:forge").ok(), "a show needs its end");
+
 		// A trade: what it holds, for a price, one when no count is said.
 		assertEquals(new Step.Trade(new ItemMatch("minecraft:diamond", false), 1, new ItemMatch("minecraft:emerald", false)),
 			Program.parse("trade diamond for emerald").program().steps().get(0));

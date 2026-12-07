@@ -25,6 +25,17 @@ public sealed interface Step {
 		}
 	}
 
+	/**
+	 * Opens a screen written as a data file for the clicker; its choices name its buttons, and the one
+	 * pressed runs, as an ask's choices do.
+	 */
+	record Show(String screen) implements Step {
+		@Override
+		public String toString() {
+			return "show " + this.screen;
+		}
+	}
+
 	/** Put what it holds into a container, if it matches. */
 	record Put(ItemMatch item, Target into) implements Step {
 		@Override
