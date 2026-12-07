@@ -14,6 +14,17 @@ public sealed interface Step {
 		}
 	}
 
+	/**
+	 * Hands the clicker what it holds for a price: on a trade screen where a mod provides one, the
+	 * player putting the price in; otherwise taken from the player's hand.
+	 */
+	record Trade(ItemMatch gives, int count, ItemMatch wants) implements Step {
+		@Override
+		public String toString() {
+			return "trade " + this.gives + " for " + (this.count == 1 ? "" : this.count + " ") + this.wants;
+		}
+	}
+
 	/** Put what it holds into a container, if it matches. */
 	record Put(ItemMatch item, Target into) implements Step {
 		@Override

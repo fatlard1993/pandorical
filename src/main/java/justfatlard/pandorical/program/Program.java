@@ -260,6 +260,12 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 4 || !w[2].equals("to") || !w[3].equals("clicker")) throw new IllegalArgumentException("give <item> to clicker");
 				yield new Step.Put(ItemMatch.parse(w[1]), new Target.Clicker());
 			}
+			case "trade" -> {
+				int at = keyword(w, "for", "trade <item> for [count] <item>");
+				if (at != 2 || w.length < 4 || w.length > 5) throw new IllegalArgumentException("trade <item> for [count] <item>");
+				yield w.length == 4 ? new Step.Trade(ItemMatch.parse(w[1]), 1, ItemMatch.parse(w[3]))
+					: new Step.Trade(ItemMatch.parse(w[1]), count(w[3]), ItemMatch.parse(w[4]));
+			}
 			// press and flip were the two halves of use before it, and programs saved then still say them.
 			case "use", "press", "flip" -> {
 				if (w[0].equals("use") && w.length > 1 && w[1].equals("on")) {
@@ -330,7 +336,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
 				yield new Step.End();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, ask, choice, give, if, else, end, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, ask, choice, give, trade, if, else, end, or when/while powered");
 		};
 	}
 
