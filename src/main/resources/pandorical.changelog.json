@@ -4,6 +4,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.45.2": [
+      "The disguise, trade and screen file APIs say they are new in 15.45.1, the version they shipped in."
+    ],
     "15.45.1": [
       "An entity can be drawn as another kind of mob.",
       "Programs trade, and hand things over on a trade screen another mod provides.",
