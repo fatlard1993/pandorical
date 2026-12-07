@@ -4,6 +4,11 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.45.1": [
+      "An entity can be drawn as another kind of mob.",
+      "Programs trade, and hand things over on a trade screen another mod provides.",
+      "Programs show screens written as data files."
+    ],
     "15.45.0": [
       "A mod's fence gates can be outlined and walked into on the client exactly as they are drawn, such as Moredoor's wide gates swung open, since the rule for which piece of a leaf a square is now belongs to Pandorical alone.",
       "A minecart and its rider tip at a bend when the cart is drawn there, not early, and a rider's view on a fast loop keeps turning the way the cart goes rather than swinging back overhead.",
@@ -15,8 +20,8 @@
       "Each status effect icon has a bar showing how long the effect has left, on the HUD and in the inventory, with its colour, edge, direction and size yours to set under Pandorical's client settings, and HUD icons can write their time left and level over themselves.",
       "A night sped up by sleeping can grow crops, run furnaces, settle snow and keep animals and monsters living with it, wait for the sleeping percentage, and count down to dawn in the action bar.",
       "Dropped stacks can merge from up to 16 blocks apart and their own distance above and below, merge the moment they land, and be kept apart by item or tag, from the settings or a data pack.",
-   "Dynamic lights come from more than torches: worn items, glow berries and blaze rods, blazes, glow squid and magma cubes, lit items in frames, fireballs and creepers about to explode; flames go out underwater, and lights can move less often for speed.",
-   "Dragging across a crafting, furnace or trade output no longer takes everything it can make; hold shift to sweep one.",
+      "Dynamic lights come from more than torches: worn items, glow berries and blaze rods, blazes, glow squid and magma cubes, lit items in frames, fireballs and creepers about to explode; flames go out underwater, and lights can move less often for speed.",
+      "Dragging across a crafting, furnace or trade output no longer takes everything it can make; hold shift to sweep one.",
       "Faces in chat can sit before the sender's name or at the start of the line, find senders from nicknames and the tab list when the server does not say, and show in name suggestions too.",
       "Status Effect Bars, Status Effect Timer, Minimal Effect HUD, Chat Heads, SleepWarp, Get It Together, Drops!, Drop Stacker and Clumps can no longer be installed alongside Pandorical, which now does everything they did; the first start without one keeps what you had set in it."
     ],
