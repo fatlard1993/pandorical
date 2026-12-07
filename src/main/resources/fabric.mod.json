@@ -3,7 +3,7 @@
 	"id": "pandorical",
 	"version": "${version}",
 	"name": "Pandorical",
-	"description": "Lets a server show custom screens, HUD, blocks and keys; harmless anywhere else",
+	"description": "Lets a server show custom screens, HUD, blocks and keys, and is harmless anywhere else",
 	"authors": [
 		"justfatlard"
 	],
