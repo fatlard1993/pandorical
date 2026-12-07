@@ -42,6 +42,8 @@
     "CustomDataAccessor",
     "DeathScreenDelayMixin",
     "EntityRenderStateMixin",
+    "EntityDisguiseMixin",
+    "LivingEntityBodyAccessor",
     "HiddenDisplayMixin",
     "DisplaySpinMixin",
     "DisplaySpinStateMixin",

@@ -143,6 +143,8 @@ public final class ClientEntityModels {
         EntityModelHolder holder = (EntityModelHolder) state;
         holder.pandorical$setEntityModel(null);
         Assignment a = ASSIGNED.isEmpty() ? null : ASSIGNED.get(entity.getId());
+        // A disguise's stand-in carries its entity's id, and is drawn as itself, not in the entity's model.
+        if (a != null && ClientDisguises.isBody(entity)) a = null;
         if (a == null) {
             extractKind(renderer, entity, state, holder);
             return;
