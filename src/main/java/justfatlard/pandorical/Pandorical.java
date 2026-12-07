@@ -332,6 +332,7 @@ public class Pandorical implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(HelloS2C.TYPE, HelloS2C.STREAM_CODEC);
         PictureRegistry.register();
         justfatlard.pandorical.entitymodel.EntityModelRegistry.register();
+        justfatlard.pandorical.entitymodel.EntityDisguises.register();
         justfatlard.pandorical.capture.Captures.register();
         MapReliefRegistry.register();
         PayloadTypeRegistry.clientboundPlay().register(
@@ -734,6 +735,7 @@ public class Pandorical implements ModInitializer {
             clearOnStop("animations", PlayingAnimations::forgetAll);
             clearOnStop("orientations", justfatlard.pandorical.push.EntityOrientations::forgetAll);
             clearOnStop("entity models", justfatlard.pandorical.entitymodel.EntityModelRegistry.INSTANCE::forgetAll);
+            clearOnStop("disguises", justfatlard.pandorical.entitymodel.EntityDisguises.INSTANCE::forgetAll);
             clearOnStop("entity overlays", PandoricalApi.entityOverlaysImpl()::forgetAll);
             clearOnStop("map reliefs", MapReliefRegistry.INSTANCE::forgetAll);
             clearOnStop("config acks", ackedConfigConnections::clear);

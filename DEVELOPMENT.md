@@ -755,6 +755,25 @@ has set. Sent only to clients that registered `pandorical:entity_model`.
 
 There is still no custom animation: a model moves as its entity's own model class moves it.
 
+## Disguises
+
+A living entity drawn as another kind of mob, for clients with Pandorical 15.46 or later:
+
+```java
+PandoricalApi.disguises().set(npc, EntityTypes.PILLAGER);
+PandoricalApi.disguises().clear(npc);
+```
+
+The client draws the game's own mob in its place: a stand-in of that kind, never added to the level,
+put where the entity is and posed as it is every frame. It walks, turns, looks and swings with the
+entity, burns and flashes red with it, holds and wears what it holds and wears, and carries its name.
+Only the drawing changes: the hitbox, sounds and behaviour stay the entity's, and a client without
+this draws the entity as itself. A kind that is not living (a boat, an arrow) is drawn as the entity.
+Set over an entity model, the disguise is what is drawn.
+
+Kept, sent and dropped as entity models are: broadcast off tracking, kept by UUID, dropped on unload,
+so set it again when the entity loads. Sent only to clients that registered `pandorical:entity_disguise`.
+
 ## Pictures
 
 A grid of palette-coloured cells standing in the world as a thin panel, at any yaw, tilt and
