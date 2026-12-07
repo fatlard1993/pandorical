@@ -62,7 +62,7 @@ class DraftTest {
 			// In the company the screen gives it: a repeat or an if comes with its end, an else and an end sit inside one.
 			String fresh = Draft.fresh(verb, "1 2 3");
 			String text = switch (verb) {
-				case "repeat", "if", "ask", "on click" -> fresh + "\nend";
+				case "repeat", "if", "ask", "show", "on click" -> fresh + "\nend";
 				case "else" -> "if holding any\n" + fresh + "\nend";
 				case "choice" -> "ask Well?\n" + fresh + "\nend";
 				case "end" -> "repeat 2\n" + fresh;

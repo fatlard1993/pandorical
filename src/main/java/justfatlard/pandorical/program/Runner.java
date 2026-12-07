@@ -239,6 +239,79 @@ public final class Runner {
 		this.jump(answer >= 0 && answer < choices.size() ? choices.get(answer) + 1 : end + 1);
 	}
 
+	/**
+	 * Opens a screen file for the clicker, then waits as an ask does: the choice naming the button pressed
+	 * runs; a button no choice names, the screen closed or walked away from, goes on past the end.
+	 */
+	private void show(ServerLevel level, LivingEntity body, List<Step> steps, Step.Show show) {
+		net.minecraft.server.level.ServerPlayer player = this.clicker;
+		if (player == null || player.isRemoved()) {
+			this.fail(level, body, "there was no one to show it to: a show goes under on click");
+			return;
+		}
+		List<Integer> choices = new ArrayList<>();
+		int end = this.partners[this.index];
+		while (steps.get(end) instanceof Step.Choice) {
+			choices.add(end);
+			end = this.partners[end];
+		}
+		this.worker.stand();
+		this.worker.lookAt(player);
+		if (this.phase != Phase.ASK) {
+			Identifier id = Identifier.parse(show.screen());
+			if (!PandoricalApi.screenFiles().exists(id)) {
+				this.fail(level, body, "no screen file is called " + id + ": it goes at data/" + id.getNamespace() + "/pandorical/screens/" + id.getPath() + ".json");
+				return;
+			}
+			this.phase = Phase.ASK;
+			this.ticks = 0;
+			this.answered = UNANSWERED;
+			this.pressed = null;
+			int asked = ++this.asking;
+			boolean shown = PandoricalApi.screenFiles().show(player, id, java.util.Map.of("worker", body.getDisplayName().getString()),
+				(who, button) -> {
+					if (this.asking != asked) return;
+					this.pressed = button;
+					this.answered = button == null ? justfatlard.pandorical.api.DialogApi.WALKED_AWAY : 0;
+				});
+			// A player whose client draws no screens is not shown one: the show is stepped over.
+			if (!shown) {
+				this.phase = Phase.FIND;
+				this.asking++;
+				this.jump(end + 1);
+			}
+			this.onScreenFile = shown;
+			return;
+		}
+		if (this.answered == UNANSWERED) {
+			if (++this.ticks > ASK_GIVE_UP || player.isRemoved() || player.level() != level || player.distanceTo(body) > ASK_FAR) {
+				this.endAsking();
+				this.jump(end + 1);
+			}
+			return;
+		}
+		String button = this.pressed;
+		this.answered = UNANSWERED;
+		this.pressed = null;
+		this.asking++;
+		this.onScreenFile = false;
+		this.phase = Phase.FIND;
+		int to = end + 1;
+		if (button != null) {
+			for (int at : choices) {
+				if (((Step.Choice) steps.get(at)).label().equalsIgnoreCase(button)) {
+					to = at + 1;
+					break;
+				}
+			}
+		}
+		this.jump(to);
+	}
+
+	/** The button a shown screen's player pressed, and whether the wait in ASK is on a shown screen. */
+	private @Nullable String pressed;
+	private boolean onScreenFile;
+
 	/** An ask still on its player's screen is taken off it, and its answer no longer listened for. */
 	private void endAsking() {
 		if (this.phase == Phase.TRADE) {
@@ -252,7 +325,11 @@ public final class Runner {
 		if (this.phase != Phase.ASK) return;
 		this.asking++;
 		this.answered = UNANSWERED;
-		if (this.clicker != null) PandoricalApi.dialogs().close(this.clicker);
+		if (this.clicker != null) {
+			if (this.onScreenFile) PandoricalApi.screenFiles().close(this.clicker);
+			else PandoricalApi.dialogs().close(this.clicker);
+		}
+		this.onScreenFile = false;
 	}
 
 	/** What a step means by clicker: the player who clicked, near enough to hand things to. */
@@ -536,6 +613,7 @@ public final class Runner {
 			// The routine steps over a click's lines; a click starts under them, never here.
 			case Step.OnClick click -> this.jump(this.partners[this.index] + 1);
 			case Step.Ask ask -> this.ask(level, body, program.steps(), ask);
+			case Step.Show show -> this.show(level, body, program.steps(), show);
 			// Reached at the end of a chosen answer's lines: past the ask's end.
 			case Step.Choice choice -> {
 				int end = this.index;
