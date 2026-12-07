@@ -22,7 +22,7 @@ public final class Draft {
 	 * Every verb, in the order the blocks view offers them. Not {@code say}, which only some workers
 	 * can do: a line of it is shown and kept, but never offered to a worker that would fail on it.
 	 */
-	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "attack", "break", "place", "place on", "walk", "look", "wait", "sort", "statue", "repeat", "if", "else", "end", "when", "while", "on click", "ask", "choice");
+	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "attack", "break", "place", "place on", "walk", "look", "wait", "sort", "statue", "repeat", "if", "else", "end", "when", "while", "on click", "ask", "choice", "trade");
 
 	private final List<String> lines;
 
@@ -142,6 +142,7 @@ public final class Draft {
 			case "take" -> split(verb, "from", rest);
 			case "put" -> split(verb, "into", rest);
 			case "give" -> split(verb, "to", rest);
+			case "trade" -> split(verb, "for", rest);
 			case "place" -> !rest.isEmpty() && rest.get(0).equalsIgnoreCase("on")
 				? new Shape("place on", List.of(), List.of(String.join(" ", rest.subList(1, rest.size()))))
 				: new Shape(verb, List.of(), List.of(String.join(" ", rest)));
@@ -194,6 +195,7 @@ public final class Draft {
 			case "on click" -> "on click";
 			case "ask" -> "ask What can I do for you?";
 			case "choice" -> "choice Nothing, thanks";
+			case "trade" -> "trade any for emerald";
 			case "repeat" -> "repeat 2";
 			case "if" -> "if holding any";
 			case "else", "end" -> verb;
@@ -216,7 +218,7 @@ public final class Draft {
 
 	private static String compose(String verb, List<String> joins, List<String> fields) {
 		StringBuilder out = new StringBuilder(verb);
-		if (verb.equals("take") || verb.equals("put") || verb.equals("give") || verb.equals("pick up")) {
+		if (verb.equals("take") || verb.equals("put") || verb.equals("give") || verb.equals("trade") || verb.equals("pick up")) {
 			out.append(' ').append(fields.get(0));
 			// Pick up's place may be left out: then the word before it goes too.
 			if (!(verb.equals("pick up") && fields.get(1).isBlank())) out.append(' ').append(joins.get(0)).append(' ').append(fields.get(1));

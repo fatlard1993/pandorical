@@ -267,6 +267,9 @@ public final class PandoricalApi {
     /** Entities drawn with a model a mod ships, for a client that can. New in 15.16. */
     public static EntityModelApi entityModels() { return justfatlard.pandorical.entitymodel.EntityModelRegistry.INSTANCE; }
 
+    /** A trade screen another mod provides, for handing players things. New in 15.46. */
+    public static TradeApi trades() { return justfatlard.pandorical.trade.Trades.INSTANCE; }
+
     /** Entities drawn as another kind of mob, for a client that can. New in 15.46. */
     public static DisguiseApi disguises() { return justfatlard.pandorical.entitymodel.EntityDisguises.INSTANCE; }
 

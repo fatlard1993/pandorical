@@ -774,6 +774,28 @@ Set over an entity model, the disguise is what is drawn.
 Kept, sent and dropped as entity models are: broadcast off tracking, kept by UUID, dropped on unload,
 so set it again when the entity loads. Sent only to clients that registered `pandorical:entity_disguise`.
 
+## Trades
+
+Pandorical has no trade screen; a mod that has one provides it, and whatever hands players things
+uses it where it can:
+
+```java
+PandoricalApi.trades().provide(provider);   // the mod with the screen, once, at start
+if (PandoricalApi.trades().available(player)) {
+    PandoricalApi.trades().offer(player, Component.literal("Guide"), kit, accepted -> { ... });
+    PandoricalApi.trades().trade(player, from, gives, Component.literal("2 Emerald"),
+        put -> paid(put) >= 2, paid -> { ... });   // null when called off
+    PandoricalApi.trades().show(player, from, kit, accepted -> { if (accepted) equip(player); });
+}
+```
+
+What is offered is the caller's, taken out of its hands first: accepted or traded, the provider puts it
+in the player's inventory; refused, closed, walked off or `close(player)`, the provider has moved none
+of it and the caller puts it back. `show` is an offer whose items the provider never moves: accepted,
+the caller hands them over its own way, a kit worn as well as carried. A trade's `enough` is asked of what the player has put in each time
+it changes, and the other side accepts exactly while it holds; finished, `done` gets everything the
+player put in. Each callback comes once, on the server thread. [Player Trade](https://github.com/fatlard1993/player-trade) provides one.
+
 ## Pictures
 
 A grid of palette-coloured cells standing in the world as a thin panel, at any yaw, tilt and
@@ -1479,7 +1501,7 @@ PandoricalApi.workRights().register(new WorkRightsApi.Rights() {
 
 Every registered rule must allow. chest-utils, moredoor and Kragle register theirs.
 
-A click goes to the runner too. When a player right-clicks the body, hand it over: `runner.clicked(program, player)` runs the program's first `on click` that matches what the player holds and returns true, or returns false having done nothing, and the click is the game's. `Runner.clickFor(program, held)` asks the same question without a runner, for a body that has not ticked yet. Inside a click, `clicker` names that player (`take <item> from clicker`, `give <item> to clicker`, `if clicker holding <item>`) and `ask` puts a question on the [dialog screen](#dialogs). Copper Golem Workers hands over a plain click, npcd any click its `INTERACT` listeners leave.
+A click goes to the runner too. When a player right-clicks the body, hand it over: `runner.clicked(program, player)` runs the program's first `on click` that matches what the player holds and returns true, or returns false having done nothing, and the click is the game's. `Runner.clickFor(program, held)` asks the same question without a runner, for a body that has not ticked yet. Inside a click, `clicker` names that player (`take <item> from clicker`, `give <item> to clicker`, `if clicker holding <item>`, `trade <item> for [count] <item>`) and `ask` puts a question on the [dialog screen](#dialogs). Where a mod provides a [trade screen](#trades), `give` shows its item there as a gift to accept and `trade` as a trade the player pays into, the routine waiting on it as on an ask; refused or walked away from, the worker keeps what it offered and the run fails. Without one, `give` hands it straight over and `trade` takes the price from the player's hand. Copper Golem Workers hands over a plain click, npcd any click its `INTERACT` listeners leave.
 
 ## Dialogs
 

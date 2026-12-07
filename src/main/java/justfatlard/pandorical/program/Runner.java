@@ -75,7 +75,7 @@ public final class Runner {
 	/** How long a body rests after a failed run before starting over. */
 	private static final int AFTER_FAILING = 200;
 
-	private enum Phase { FIND, GO, OPEN, BREAK, WAIT, REST, PUT_BACK, HOME, ASK }
+	private enum Phase { FIND, GO, OPEN, BREAK, WAIT, REST, PUT_BACK, HOME, ASK, TRADE }
 
 	private final Worker worker;
 
@@ -241,6 +241,14 @@ public final class Runner {
 
 	/** An ask still on its player's screen is taken off it, and its answer no longer listened for. */
 	private void endAsking() {
+		if (this.phase == Phase.TRADE) {
+			this.trading++;
+			this.traded = OPEN;
+			this.phase = Phase.FIND;
+			// Closed as refused: the provider gives back nothing it moved, and the callback puts the worker's own back.
+			if (this.clicker != null) PandoricalApi.trades().close(this.clicker);
+			return;
+		}
 		if (this.phase != Phase.ASK) return;
 		this.asking++;
 		this.answered = UNANSWERED;
@@ -257,15 +265,11 @@ public final class Runner {
 			this.fail(level, body, "there was no one who clicked to hand things to: clicker goes under on click");
 			return;
 		}
-		if (body.distanceTo(player) > HANDING) {
-			if (this.phase != Phase.GO) {
-				this.phase = Phase.GO;
-				this.ticks = 0;
-			}
-			this.worker.walkToward(player);
-			if (++this.ticks > WALK_GIVE_UP) this.fail(level, body, "it could not get to the player who clicked");
+		if (this.phase == Phase.TRADE) {
+			this.awaitTrade(level, body, player);
 			return;
 		}
+		if (!this.reach(level, body, player)) return;
 		this.worker.lookAt(player);
 		body.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
 		if (taking) {
@@ -288,9 +292,154 @@ public final class Runner {
 			}
 			ItemStack given = stack.copy();
 			body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+			// Where a trade screen is provided, offered there: the player sees what they are given and takes it.
+			if (PandoricalApi.trades().available(player)) {
+				int offered = this.beginTrade();
+				PandoricalApi.trades().offer(player, body.getDisplayName(), List.of(given), accepted -> {
+					if (!accepted) giveBack(body, given);
+					if (this.trading == offered) this.traded = accepted ? TOOK : REFUSED;
+				});
+				return;
+			}
 			player.getInventory().placeItemBackInInventory(given, net.minecraft.util.Prediction.SERVER_ONLY);
 		}
 		this.next();
+	}
+
+	/** Walks toward the player until near enough to hand things to: true once there. */
+	private boolean reach(ServerLevel level, LivingEntity body, net.minecraft.server.level.ServerPlayer player) {
+		if (body.distanceTo(player) <= HANDING) return true;
+		if (this.phase != Phase.GO) {
+			this.phase = Phase.GO;
+			this.ticks = 0;
+		}
+		this.worker.walkToward(player);
+		if (++this.ticks > WALK_GIVE_UP) this.fail(level, body, "it could not get to the player who clicked");
+		return false;
+	}
+
+	/** Which offer or trade the outcome coming back is for: one walked away from is not listened to. */
+	private int trading;
+	private static final int OPEN = 0, TOOK = 1, REFUSED = 2;
+	private int traded = OPEN;
+
+	private int beginTrade() {
+		this.phase = Phase.TRADE;
+		this.ticks = 0;
+		this.traded = OPEN;
+		return ++this.trading;
+	}
+
+	/** Waits on the trade screen, as an ask waits on its dialog: taken goes on, refused or walked away from fails. */
+	private void awaitTrade(ServerLevel level, LivingEntity body, net.minecraft.server.level.ServerPlayer player) {
+		this.worker.stand();
+		this.worker.lookAt(player);
+		if (this.traded == OPEN) {
+			if (++this.ticks > ASK_GIVE_UP || player.isRemoved() || player.level() != level || player.distanceTo(body) > ASK_FAR) {
+				this.endAsking();
+				this.fail(level, body, "the player who clicked walked away from the trade");
+			}
+			return;
+		}
+		boolean took = this.traded == TOOK;
+		this.traded = OPEN;
+		this.trading++;
+		this.phase = Phase.FIND;
+		if (took) this.next();
+		else this.fail(level, body, "the player who clicked turned it down");
+	}
+
+	/** What a worker offered and was not given, back in its hand, or at its feet if the hand is full or it is gone. */
+	private static void giveBack(LivingEntity body, ItemStack stack) {
+		if (stack.isEmpty()) return;
+		if (body.isAlive() && body.getMainHandItem().isEmpty()) body.setItemSlot(EquipmentSlot.MAINHAND, stack);
+		else if (body.level() instanceof ServerLevel level) body.spawnAtLocation(level, stack);
+	}
+
+	/**
+	 * Hands the clicker what it holds for a price: on a provided trade screen, where the player puts the
+	 * price in and both accept; otherwise the price taken from the player's hand, as a shopkeeper's
+	 * take and give would.
+	 */
+	private void trade(ServerLevel level, LivingEntity body, Step.Trade trade) {
+		net.minecraft.server.level.ServerPlayer player = this.clicker;
+		if (player == null || player.isRemoved() || player.level() != level) {
+			this.fail(level, body, "there was no one who clicked to trade with: a trade goes under on click");
+			return;
+		}
+		if (this.phase == Phase.TRADE) {
+			this.awaitTrade(level, body, player);
+			return;
+		}
+		if (!this.reach(level, body, player)) return;
+		this.worker.lookAt(player);
+		ItemStack stack = body.getMainHandItem();
+		if (!this.matches(trade.gives(), stack)) {
+			this.fail(level, body, "it was not holding what it trades");
+			return;
+		}
+		ItemStack gives = stack.copy();
+		if (PandoricalApi.trades().available(player)) {
+			body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+			int offered = this.beginTrade();
+			PandoricalApi.trades().trade(player, body.getDisplayName(), List.of(gives), price(trade),
+				put -> paid(put, trade) >= trade.count(),
+				put -> {
+					if (put == null) giveBack(body, gives);
+					else keep(body, player, put, trade);
+					if (this.trading == offered) this.traded = put == null ? REFUSED : TOOK;
+				});
+			return;
+		}
+		ItemStack held = player.getMainHandItem();
+		if (!this.matches(trade.wants(), held) || held.getCount() < trade.count()) {
+			this.fail(level, body, "the player who clicked was not holding " + price(trade).getString());
+			return;
+		}
+		body.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+		ItemStack price = held.split(trade.count());
+		body.setItemSlot(EquipmentSlot.MAINHAND, price);
+		player.getInventory().placeItemBackInInventory(gives, net.minecraft.util.Prediction.SERVER_ONLY);
+		this.next();
+	}
+
+	/** How many of what the trade asks for are among what the player put in. */
+	private static int paid(List<ItemStack> put, Step.Trade trade) {
+		int count = 0;
+		for (ItemStack stack : put) if (itemMatches(trade.wants(), stack)) count += stack.getCount();
+		return count;
+	}
+
+	/** The price, kept in the worker's hand; anything put in past it handed back to the player. */
+	private static void keep(LivingEntity body, net.minecraft.server.level.ServerPlayer player, List<ItemStack> put, Step.Trade trade) {
+		int needed = trade.count();
+		ItemStack kept = ItemStack.EMPTY;
+		List<ItemStack> back = new ArrayList<>();
+		for (ItemStack stack : put) {
+			ItemStack rest = stack.copy();
+			if (needed > 0 && itemMatches(trade.wants(), rest) && (kept.isEmpty() || ItemStack.isSameItemSameComponents(kept, rest))) {
+				int take = Math.min(needed, rest.getCount());
+				ItemStack taken = rest.split(take);
+				if (kept.isEmpty()) kept = taken;
+				else kept.grow(take);
+				needed -= take;
+			}
+			if (!rest.isEmpty()) back.add(rest);
+		}
+		giveBack(body, kept);
+		for (ItemStack stack : back) {
+			if (!player.isRemoved()) player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
+			else giveBack(body, stack);
+		}
+	}
+
+	/** What a trade asks for, as the player reads it. */
+	private static net.minecraft.network.chat.Component price(Step.Trade trade) {
+		net.minecraft.network.chat.MutableComponent out = net.minecraft.network.chat.Component.literal(trade.count() + " ");
+		ItemMatch wants = trade.wants();
+		Identifier id = wants.isAny() || wants.tag() ? null : Identifier.tryParse(wants.id());
+		Optional<Item> item = id == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(id);
+		return item.isPresent() ? out.append(new ItemStack(item.get()).getHoverName()) : out.append(wants.toString());
 	}
 
 	/** Takes up a program as the one it runs, from its top. */
@@ -362,6 +511,7 @@ public final class Runner {
 			case Step.Attack attack -> this.attack(level, body, attack.who());
 			case Step.Take take when take.from() instanceof Target.Clicker -> this.withClicker(level, body, take.item(), true);
 			case Step.Put put when put.into() instanceof Target.Clicker -> this.withClicker(level, body, put.item(), false);
+			case Step.Trade trade -> this.trade(level, body, trade);
 			case Step.Take take -> this.atContainer(level, body, take.from(), take.item(), true);
 			case Step.Put put -> this.atContainer(level, body, put.into(), put.item(), false);
 			case Step.UseOn useOn -> this.useOn(level, body, useOn.who());

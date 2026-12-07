@@ -153,7 +153,16 @@ class ProgramTest {
 		assertEquals("give diamond to clicker\n", Program.parse("put diamond into clicker").program().print());
 		assertEquals(new Draft.Shape("give", List.of("to"), List.of("diamond", "clicker")), Draft.shape("give diamond to clicker"));
 
+		// A trade: what it holds, for a price, one when no count is said.
+		assertEquals(new Step.Trade(new ItemMatch("minecraft:diamond", false), 1, new ItemMatch("minecraft:emerald", false)),
+			Program.parse("trade diamond for emerald").program().steps().get(0));
+		assertEquals("trade diamond for 3 emerald\n", Program.parse("trade diamond for 3 emerald").program().print());
+		assertEquals(new Draft.Shape("trade", List.of("for"), List.of("diamond", "3 emerald")), Draft.shape("trade diamond for 3 emerald"));
+
 		for (String bad : new String[] {
+			"trade diamond",
+			"trade diamond for 0 emerald",
+			"trade for emerald",
 			"give diamond to nearest chest",
 			"give diamond",
 			"on click\nwait 1",
