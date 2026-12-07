@@ -267,13 +267,13 @@ public final class PandoricalApi {
     /** Entities drawn with a model a mod ships, for a client that can. New in 15.16. */
     public static EntityModelApi entityModels() { return justfatlard.pandorical.entitymodel.EntityModelRegistry.INSTANCE; }
 
-    /** Screens written as data files, which programs open with show. New in 15.46. */
+    /** Screens written as data files, which programs open with show. New in 15.45.1. */
     public static ScreenFileApi screenFiles() { return justfatlard.pandorical.screenfile.ScreenFiles.INSTANCE; }
 
-    /** A trade screen another mod provides, for handing players things. New in 15.46. */
+    /** A trade screen another mod provides, for handing players things. New in 15.45.1. */
     public static TradeApi trades() { return justfatlard.pandorical.trade.Trades.INSTANCE; }
 
-    /** Entities drawn as another kind of mob, for a client that can. New in 15.46. */
+    /** Entities drawn as another kind of mob, for a client that can. New in 15.45.1. */
     public static DisguiseApi disguises() { return justfatlard.pandorical.entitymodel.EntityDisguises.INSTANCE; }
 
     public static BlockTintApi blockTints() { return BLOCK_TINTS; }
