@@ -4,6 +4,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.45.4": [
+      "The test kit checks that a mod's items sit beside their vanilla kin in the creative tabs, and that it registers no tab of its own."
+    ],
     "15.45.3": [
       "The short description reads as one sentence.",
       "A screen too big for the client is not sent, and the server logs which component is over: the client disconnected the player and nothing on the server said why.",
