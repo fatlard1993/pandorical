@@ -44,6 +44,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.Consumable;
@@ -119,6 +120,7 @@ public class ContentManager {
         interactive.clear();
         pendingConfigContent = null;
         registeredContent = null;
+        placements = null;
         configAssetChunks.clear();
         expectedConfigAssetChunks = -1;
         configContentChunks.clear();
@@ -817,78 +819,117 @@ public class ContentManager {
         waiting.run();
     }
 
+    /** Where the server's tabs put each synced item; null until a server that sends it says, and then the tabs follow it. */
+    private static volatile List<justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.Entry> placements = null;
+
+    public static void receivePlacements(justfatlard.pandorical.protocol.CreativePlacementsConfigS2C payload) {
+        placements = List.copyOf(payload.placements());
+    }
+
+    /** One synced item for a tab: after {@code after}, first in the tab where {@code first}, or else at its end. */
+    private record TabPlacement(Item item, Item after, boolean first) {}
+
     private static void registerCreativeTabItems() {
         SyncedContent content = registeredContent;
         if (content == null) return;
         try {
-            List<Item> buildingBlocks = new ArrayList<>();
-            List<Item> combat = new ArrayList<>();
-            List<Item> tools = new ArrayList<>();
-            List<Item> ingredients = new ArrayList<>();
-            List<Item> naturalBlocks = new ArrayList<>();
-            List<Item> functional = new ArrayList<>();
-
-            for (SyncContentS2C.ItemEntry entry : content.items()) {
-                Identifier id = Identifier.tryParse(entry.id());
-                if (id == null) continue;
-                Item item = BuiltInRegistries.ITEM.getValue(id);
-                if (item == null || item == Items.AIR) continue;
-
-                if (!entry.equipSlot().isEmpty()) {
-                    combat.add(item);
-                } else if (!entry.toolType().isEmpty()) {
-                    tools.add(item);
-                } else if (item instanceof BlockItem blockItem) {
-                    var block = blockItem.getBlock();
-                    String blockId = entry.id();
-                    if (blockId.contains("slab") || blockId.contains("stair") || blockId.contains("fence")
-                            || blockId.contains("wall") || blockId.contains("post") || blockId.contains("floor")) {
-                        buildingBlocks.add(item);
-                    } else if (blockId.contains("crop") || blockId.contains("flower") || blockId.contains("bush")
-                            || blockId.contains("sapling") || blockId.contains("grass") || blockId.contains("moss")
-                            || blockId.contains("vine") || blockId.contains("mushroom") || blockId.contains("fern")
-                            || blockId.contains("leaf") || blockId.contains("petals") || blockId.contains("snow")) {
-                        naturalBlocks.add(item);
-                    } else {
-                        functional.add(item);
-                    }
-                } else {
-                    ingredients.add(item);
-                }
+            Map<ResourceKey<CreativeModeTab>, List<TabPlacement>> byTab = new LinkedHashMap<>();
+            var told = placements;
+            if (told != null) placeAsTold(told, byTab);
+            else guessTabs(content, byTab);
+            // Every tab heard from before is emptied, so one this server leaves out keeps nothing from the last
+            for (var tab : tabItems.keySet()) byTab.putIfAbsent(tab, List.of());
+            int total = 0;
+            for (var entry : byTab.entrySet()) {
+                registerForTab(entry.getKey(), entry.getValue());
+                total += entry.getValue().size();
             }
-
-            registerForTab(CreativeModeTabs.BUILDING_BLOCKS, buildingBlocks);
-            registerForTab(CreativeModeTabs.COMBAT, combat);
-            registerForTab(CreativeModeTabs.TOOLS_AND_UTILITIES, tools);
-            registerForTab(CreativeModeTabs.NATURAL_BLOCKS, naturalBlocks);
-            registerForTab(CreativeModeTabs.FUNCTIONAL_BLOCKS, functional);
-            registerForTab(CreativeModeTabs.INGREDIENTS, ingredients);
-
-            int total = buildingBlocks.size() + combat.size() + tools.size()
-                + naturalBlocks.size() + functional.size() + ingredients.size();
-            Pandorical.LOGGER.info("Registered {} items for creative tabs (building={}, combat={}, tools={}, natural={}, functional={}, ingredients={})",
-                total, buildingBlocks.size(), combat.size(), tools.size(),
-                naturalBlocks.size(), functional.size(), ingredients.size());
+            Pandorical.LOGGER.info("Registered {} items for creative tabs, {}", total,
+                told != null ? "where the server's tabs put them" : "in tabs guessed from their names");
         } catch (Exception e) {
             Pandorical.LOGGER.warn("Failed to register creative tab items: {}", e.getMessage());
         }
     }
 
-    private static final Map<ResourceKey<CreativeModeTab>, List<Item>> tabItems =
+    private static void placeAsTold(List<justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.Entry> told,
+                                    Map<ResourceKey<CreativeModeTab>, List<TabPlacement>> byTab) {
+        for (var entry : told) {
+            Identifier tabId = Identifier.tryParse(entry.tab());
+            Identifier itemId = Identifier.tryParse(entry.item());
+            if (tabId == null || itemId == null) continue;
+            Item item = BuiltInRegistries.ITEM.getValue(itemId);
+            if (item == null || item == Items.AIR) continue;
+            Identifier afterId = entry.after().isEmpty() ? null : Identifier.tryParse(entry.after());
+            Item after = afterId == null ? null : BuiltInRegistries.ITEM.getValue(afterId);
+            if (after == Items.AIR) after = null;
+            byTab.computeIfAbsent(ResourceKey.create(Registries.CREATIVE_MODE_TAB, tabId), k -> new ArrayList<>())
+                .add(new TabPlacement(item, after, entry.after().isEmpty()));
+        }
+    }
+
+    /** From a server that does not say where its items go: a tab guessed from each item's kind and name, at its end. */
+    private static void guessTabs(SyncedContent content, Map<ResourceKey<CreativeModeTab>, List<TabPlacement>> byTab) {
+        for (SyncContentS2C.ItemEntry entry : content.items()) {
+            Identifier id = Identifier.tryParse(entry.id());
+            if (id == null) continue;
+            Item item = BuiltInRegistries.ITEM.getValue(id);
+            if (item == null || item == Items.AIR) continue;
+
+            ResourceKey<CreativeModeTab> tab;
+            if (!entry.equipSlot().isEmpty()) {
+                tab = CreativeModeTabs.COMBAT;
+            } else if (!entry.toolType().isEmpty()) {
+                tab = CreativeModeTabs.TOOLS_AND_UTILITIES;
+            } else if (item instanceof BlockItem) {
+                String blockId = entry.id();
+                if (blockId.contains("slab") || blockId.contains("stair") || blockId.contains("fence")
+                        || blockId.contains("wall") || blockId.contains("post") || blockId.contains("floor")) {
+                    tab = CreativeModeTabs.BUILDING_BLOCKS;
+                } else if (blockId.contains("crop") || blockId.contains("flower") || blockId.contains("bush")
+                        || blockId.contains("sapling") || blockId.contains("grass") || blockId.contains("moss")
+                        || blockId.contains("vine") || blockId.contains("mushroom") || blockId.contains("fern")
+                        || blockId.contains("leaf") || blockId.contains("petals") || blockId.contains("snow")) {
+                    tab = CreativeModeTabs.NATURAL_BLOCKS;
+                } else {
+                    tab = CreativeModeTabs.FUNCTIONAL_BLOCKS;
+                }
+            } else {
+                tab = CreativeModeTabs.INGREDIENTS;
+            }
+            byTab.computeIfAbsent(tab, k -> new ArrayList<>()).add(new TabPlacement(item, null, false));
+        }
+    }
+
+    private static final Map<ResourceKey<CreativeModeTab>, List<TabPlacement>> tabItems =
         new ConcurrentHashMap<>();
 
-    private static void registerForTab(ResourceKey<CreativeModeTab> tabKey,
-                                        List<Item> items) {
+    /**
+     * The tab's synced items, in order, each after the item it follows on the server. One the tab
+     * already shows is left where it is: on a client that has the mod too, the mod placed it.
+     */
+    private static void registerForTab(ResourceKey<CreativeModeTab> tabKey, List<TabPlacement> items) {
         boolean listening = tabItems.containsKey(tabKey);
         tabItems.put(tabKey, List.copyOf(items));
         if (listening) return;
         CreativeModeTabEvents
             .modifyOutputEvent(tabKey)
             .register(output -> {
-                for (Item item : tabItems.getOrDefault(tabKey, List.of())) {
-                    output.accept(item);
+                for (TabPlacement placement : tabItems.getOrDefault(tabKey, List.of())) {
+                    if (shows(output.getDisplayStacks(), placement.item())) continue;
+                    if (placement.after() != null && shows(output.getDisplayStacks(), placement.after())) {
+                        output.insertAfter(placement.after(), placement.item());
+                    } else if (placement.first() && !output.getDisplayStacks().isEmpty()) {
+                        output.insertBefore(output.getDisplayStacks().getFirst().getItem(), placement.item());
+                    } else {
+                        output.accept(placement.item());
+                    }
                 }
             });
+    }
+
+    private static boolean shows(List<ItemStack> stacks, Item item) {
+        for (ItemStack stack : stacks) if (stack.is(item)) return true;
+        return false;
     }
 
 

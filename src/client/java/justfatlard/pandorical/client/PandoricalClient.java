@@ -258,6 +258,10 @@ public class PandoricalClient implements ClientModInitializer {
             justfatlard.pandorical.protocol.EntityBodiesConfigS2C.TYPE,
             (payload, context) -> justfatlard.pandorical.client.entitykind.ClientEntityKinds.receive(payload));
 
+        // Ahead of the content sync too: where the server's tabs put each item, for the tabs to follow
+        ClientConfigurationNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.TYPE,
+            (payload, context) -> ContentManager.receivePlacements(payload));
         ClientConfigurationNetworking.registerGlobalReceiver(SyncContentConfigS2C.TYPE,
             (payload, context) -> receiveContent(payload));
         ClientConfigurationNetworking.registerGlobalReceiver(

@@ -202,6 +202,10 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 			new justfatlard.pandorical.protocol.EntityKindsConfigS2C(List.of(
 				new justfatlard.pandorical.protocol.EntityKindsConfigS2C.Entry("mymod:shark", "minecraft:dolphin",
 					"", "mymod:textures/entity/shark.png", "mymod:textures/entity/shark_pup.png", 1.15F)))));
+		out.put("creative_placements", encode(justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.CreativePlacementsConfigS2C(List.of(
+				new justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.Entry("minecraft:redstone_blocks", "mymod:rail",
+					"minecraft:activator_rail")))));
 		out.put("entity_bodies", encode(justfatlard.pandorical.protocol.EntityBodiesConfigS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.EntityBodiesConfigS2C(List.of(
 				new justfatlard.pandorical.protocol.EntityBodiesConfigS2C.Entry("mymod:shark", "ageable", List.of(0, 1, 8),
