@@ -2,6 +2,7 @@ package justfatlard.pandorical.protocol;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -30,6 +31,34 @@ public record ComponentDef(
     private static final int MAX_DEPTH = 32;
     private static final int MAX_CHILDREN = 1024;
     private static final int MAX_PROPS = 64;
+
+    /**
+     * Why a client would refuse this tree as it decodes it, naming the component, or null when it
+     * would not. A client that refuses a packet is disconnected, so a tree is checked against this
+     * before it is sent, and the encoder holds itself to it too.
+     */
+    public static String refusal(ComponentDef def) {
+        return refusal(def, 0);
+    }
+
+    private static String refusal(ComponentDef def, int depth) {
+        String here = refusalHere(def, depth);
+        if (here != null) return here;
+        for (ComponentDef child : def.children()) {
+            String below = refusal(child, depth + 1);
+            if (below != null) return below;
+        }
+        return null;
+    }
+
+    private static String refusalHere(ComponentDef def, int depth) {
+        if (depth > MAX_DEPTH) return "'" + def.id() + "' is nested deeper than " + MAX_DEPTH;
+        if (def.props().size() > MAX_PROPS)
+            return "'" + def.id() + "' has " + def.props().size() + " props, more than " + MAX_PROPS;
+        if (def.children().size() > MAX_CHILDREN)
+            return "'" + def.id() + "' has " + def.children().size() + " children, more than " + MAX_CHILDREN;
+        return null;
+    }
 
     public static final StreamCodec<ByteBuf, ComponentDef> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -67,6 +96,12 @@ public record ComponentDef(
 
         @Override
         public void encode(ByteBuf buf, ComponentDef def) {
+            encodeWithDepth(buf, def, 0);
+        }
+
+        private void encodeWithDepth(ByteBuf buf, ComponentDef def, int depth) {
+            String refused = refusalHere(def, depth);
+            if (refused != null) throw new EncoderException("A client would refuse this component tree: " + refused);
             ByteBufCodecs.STRING_UTF8.encode(buf, def.id());
             ByteBufCodecs.STRING_UTF8.encode(buf, def.type());
             ByteBufCodecs.VAR_INT.encode(buf, def.x());
@@ -76,7 +111,7 @@ public record ComponentDef(
             STRING_MAP_CODEC.encode(buf, def.props());
             ByteBufCodecs.VAR_INT.encode(buf, def.children().size());
             for (ComponentDef child : def.children()) {
-                ComponentDef.STREAM_CODEC.encode(buf, child);
+                encodeWithDepth(buf, child, depth + 1);
             }
         }
     };
