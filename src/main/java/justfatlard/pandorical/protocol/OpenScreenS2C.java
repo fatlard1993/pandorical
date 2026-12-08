@@ -2,6 +2,7 @@ package justfatlard.pandorical.protocol;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -38,6 +39,17 @@ public record OpenScreenS2C(
 
     /** Matches ComponentDef.MAX_CHILDREN: a screen root is not more permissive than a node. */
     private static final int MAX_ROOT_COMPONENTS = 1024;
+
+    /** Why a client would refuse this screen, naming what is over, or null: see {@link ComponentDef#refusal}. */
+    public String refusal() {
+        if (components.size() > MAX_ROOT_COMPONENTS)
+            return "it has " + components.size() + " components at its root, more than " + MAX_ROOT_COMPONENTS;
+        for (ComponentDef component : components) {
+            String refused = ComponentDef.refusal(component);
+            if (refused != null) return refused;
+        }
+        return null;
+    }
 
     public static final StreamCodec<ByteBuf, OpenScreenS2C> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -77,6 +89,9 @@ public record OpenScreenS2C(
             ByteBufCodecs.VAR_INT.encode(buf, payload.height());
             ByteBufCodecs.BOOL.encode(buf, payload.pauseGame());
             ByteBufCodecs.STRING_UTF8.encode(buf, payload.title());
+            if (payload.components().size() > MAX_ROOT_COMPONENTS) {
+                throw new EncoderException("A client would refuse this screen: " + payload.refusal());
+            }
             ByteBufCodecs.VAR_INT.encode(buf, payload.components().size());
             for (ComponentDef comp : payload.components()) {
                 ComponentDef.STREAM_CODEC.encode(buf, comp);

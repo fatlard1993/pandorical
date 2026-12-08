@@ -80,6 +80,15 @@ public final class ScreenRegistry implements ScreenApi {
 			(uuid, ctx) -> ctx.screenId().equals(screenId) ? null : ctx);
 	}
 
+	/** A screen the client would refuse is not sent: the refusal would disconnect the player. */
+	private static boolean refusedToSend(ServerPlayer player, OpenScreenS2C screen) {
+		String refused = screen.refusal();
+		if (refused == null) return false;
+		Pandorical.LOGGER.error("Screen '{}' was not sent to {}, who would be disconnected by it: {}",
+			screen.screenType(), player.getName().getString(), refused);
+		return true;
+	}
+
 	@Override
 	public void open(ServerPlayer player, OpenScreenS2C screen) {
 		if (!PandoricalApi.hasCapability(player, Capabilities.SCREENS)) {
@@ -93,6 +102,7 @@ public final class ScreenRegistry implements ScreenApi {
 				"container slots will not work. Use openContainer() for screens with inventory slots.",
 				screen.screenType());
 		}
+		if (refusedToSend(player, screen)) return;
 		setPlayerScreen(player.getUUID(), screen.screenType(), screen.screenId());
 		ServerPlayNetworking.send(player, screen);
 	}
@@ -105,6 +115,7 @@ public final class ScreenRegistry implements ScreenApi {
 				player.getName().getString());
 			return;
 		}
+		if (refusedToSend(player, screen)) return;
 		// Close first, or the old screen's removed-handler runs against the new screen's
 		// per-player state (see clearPlayerScreen(UUID, String)).
 		if (player.containerMenu instanceof PandoricalMenu) {
