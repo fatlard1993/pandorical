@@ -104,14 +104,7 @@ final class WhatsNewScreen {
 			justfatlard.pandorical.api.ComponentType.PROP_BORDER_COLOR, FRAME_BORDER));
 
 		int inner = WIDTH - PAD * 2;
-		List<Row> rows = new ArrayList<>();
-		if (since) {
-			add(rows, changes, Changelog.Kind.ADDED, "New here", inner);
-			add(rows, changes, Changelog.Kind.UPDATED, "Changed", inner);
-			add(rows, changes, Changelog.Kind.REMOVED, "No longer here", inner);
-		} else {
-			add(rows, changes, Changelog.Kind.UPDATED, "The latest from each mod", inner);
-		}
+		List<Row> rows = rows(changes, since, inner);
 
 		if (rows.isEmpty()) {
 			screen.text("none", PAD, PAD, "Nothing has changed since your last visit.");
@@ -120,13 +113,7 @@ final class WhatsNewScreen {
 		int height = 0;
 		for (Row row : rows) height += row.height();
 
-		List<justfatlard.pandorical.protocol.ComponentDef> body = new ArrayList<>();
-		int y = 0;
-		int n = 0;
-		for (Row row : rows) {
-			row.draw(body, n++, y, inner);
-			y += row.height();
-		}
+		List<justfatlard.pandorical.protocol.ComponentDef> body = body(rows, inner);
 
 		int listH = HEIGHT - PAD * 2 - 24;
 		screen.scrollPanel("changes", PAD, PAD, inner, listH, Map.of(
@@ -144,6 +131,30 @@ final class WhatsNewScreen {
 		PandoricalApi.screens().open(player, screen.build());
 	}
 
+	static List<Row> rows(List<Changelog.Change> changes, boolean since, int width) {
+		List<Row> rows = new ArrayList<>();
+		if (since) {
+			add(rows, changes, Changelog.Kind.ADDED, "New here", width);
+			add(rows, changes, Changelog.Kind.UPDATED, "Changed", width);
+			add(rows, changes, Changelog.Kind.REMOVED, "No longer here", width);
+		} else {
+			add(rows, changes, Changelog.Kind.UPDATED, "The latest from each mod", width);
+		}
+		return rows;
+	}
+
+	/** One component per row, a heading or a mod, laid out top to bottom. */
+	static List<justfatlard.pandorical.protocol.ComponentDef> body(List<Row> rows, int width) {
+		List<justfatlard.pandorical.protocol.ComponentDef> body = new ArrayList<>();
+		int y = 0;
+		int n = 0;
+		for (Row row : rows) {
+			body.add(row.draw(n++, y, width));
+			y += row.height();
+		}
+		return body;
+	}
+
 	private static void add(List<Row> rows, List<Changelog.Change> changes,
 			Changelog.Kind kind, String heading, int width) {
 		List<Changelog.Change> mine = changes.stream().filter(c -> c.kind() == kind).toList();
@@ -152,21 +163,21 @@ final class WhatsNewScreen {
 		for (Changelog.Change change : mine) rows.add(Entry.of(change, width));
 	}
 
-	private interface Row {
+	interface Row {
 		int height();
-		void draw(List<justfatlard.pandorical.protocol.ComponentDef> out, int n, int y, int width);
+		justfatlard.pandorical.protocol.ComponentDef draw(int n, int y, int width);
 	}
 
 	private record Heading(String text) implements Row {
 		@Override public int height() { return HEADING_ABOVE + LINE + HEADING_BELOW; }
 
 		@Override
-		public void draw(List<justfatlard.pandorical.protocol.ComponentDef> out, int n, int y, int width) {
-			out.add(new justfatlard.pandorical.api.ComponentBuilder("head" + n,
+		public justfatlard.pandorical.protocol.ComponentDef draw(int n, int y, int width) {
+			return new justfatlard.pandorical.api.ComponentBuilder("head" + n,
 					justfatlard.pandorical.api.ComponentType.TEXT)
 				.bounds(0, y + HEADING_ABOVE, width, LINE)
 				.prop(justfatlard.pandorical.api.ComponentType.PROP_TEXT, text)
-				.prop(justfatlard.pandorical.api.ComponentType.PROP_COLOR, HEADING_COLOR).build());
+				.prop(justfatlard.pandorical.api.ComponentType.PROP_COLOR, HEADING_COLOR).build();
 		}
 	}
 
@@ -190,29 +201,39 @@ final class WhatsNewScreen {
 			return LINE * 2 + wrapped.size() * LINE + ENTRY_GAP;
 		}
 
+		/**
+		 * The mod in a panel of its own that draws nothing, its lines placed inside it: the list
+		 * holds one child a mod, where a line each put a day of releases past what a client takes.
+		 */
 		@Override
-		public void draw(List<justfatlard.pandorical.protocol.ComponentDef> out, int n, int y, int width) {
-			out.add(new justfatlard.pandorical.api.ComponentBuilder("name" + n,
+		public justfatlard.pandorical.protocol.ComponentDef draw(int n, int y, int width) {
+			var entry = new justfatlard.pandorical.api.ComponentBuilder("entry" + n,
+					justfatlard.pandorical.api.ComponentType.PANEL)
+				.bounds(0, y, width, height())
+				.prop(justfatlard.pandorical.api.ComponentType.PROP_BACKGROUND, "#00000000")
+				.prop(justfatlard.pandorical.api.ComponentType.PROP_BORDER, "none");
+			entry.child(new justfatlard.pandorical.api.ComponentBuilder("name" + n,
 					justfatlard.pandorical.api.ComponentType.TEXT)
-				.bounds(0, y, width, LINE)
+				.bounds(0, 0, width, LINE)
 				.prop(justfatlard.pandorical.api.ComponentType.PROP_TEXT, change.name())
 				.build());
-			out.add(new justfatlard.pandorical.api.ComponentBuilder("ver" + n,
+			entry.child(new justfatlard.pandorical.api.ComponentBuilder("ver" + n,
 					justfatlard.pandorical.api.ComponentType.TEXT)
-				.bounds(0, y + LINE, width, LINE)
+				.bounds(0, LINE, width, LINE)
 				.prop(justfatlard.pandorical.api.ComponentType.PROP_TEXT, versions())
 				.prop(justfatlard.pandorical.api.ComponentType.PROP_COLOR, VERSION_COLOR).build());
 
-			int at = y + LINE * 2;
+			int at = LINE * 2;
 			int i = 0;
 			for (String line : wrapped) {
-				out.add(new justfatlard.pandorical.api.ComponentBuilder("note" + n + "_" + i++,
+				entry.child(new justfatlard.pandorical.api.ComponentBuilder("note" + n + "_" + i++,
 						justfatlard.pandorical.api.ComponentType.TEXT)
 					.bounds(NOTE_INSET, at, width - NOTE_INSET, LINE)
 					.prop(justfatlard.pandorical.api.ComponentType.PROP_TEXT, line)
 					.prop(justfatlard.pandorical.api.ComponentType.PROP_COLOR, NOTE_COLOR).build());
 				at += LINE;
 			}
+			return entry.build();
 		}
 
 		/** The versions, which is all there is to say when the mod said nothing. */
