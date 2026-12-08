@@ -42,6 +42,8 @@ public class PandoricalSyncTask implements ConfigurationTask {
     private final justfatlard.pandorical.protocol.EntityKindsConfigS2C kinds;
     /** Null when the client cannot take it or there are none. */
     private final justfatlard.pandorical.protocol.EntityBodiesConfigS2C bodies;
+    /** Null when the client cannot take it. */
+    private final justfatlard.pandorical.protocol.CreativePlacementsConfigS2C placements;
 
     /** Logins offered the assets by hash whose answer is still out, with the chunks it may ask for. */
     private static final Map<ServerConfigurationPacketListenerImpl, List<SyncAssetsConfigS2C>> offered =
@@ -60,7 +62,8 @@ public class PandoricalSyncTask implements ConfigurationTask {
             List<String> menuTypes,
             List<String> recipeBookCategories, boolean solidRails,
             justfatlard.pandorical.protocol.EntityKindsConfigS2C kinds,
-            justfatlard.pandorical.protocol.EntityBodiesConfigS2C bodies) {
+            justfatlard.pandorical.protocol.EntityBodiesConfigS2C bodies,
+            justfatlard.pandorical.protocol.CreativePlacementsConfigS2C placements) {
         this.blocks = blocks;
         this.items = items;
         this.handler = handler;
@@ -75,6 +78,7 @@ public class PandoricalSyncTask implements ConfigurationTask {
         this.solidRails = solidRails;
         this.kinds = kinds;
         this.bodies = bodies;
+        this.placements = placements;
     }
 
     /**
@@ -131,6 +135,8 @@ public class PandoricalSyncTask implements ConfigurationTask {
         // registers it.
         if (kinds != null) sender.accept(ServerConfigurationNetworking.createClientboundPacket(kinds));
         if (bodies != null) sender.accept(ServerConfigurationNetworking.createClientboundPacket(bodies));
+        // And the tabs' layout, which the client fills its tabs from as the content registers
+        if (placements != null) sender.accept(ServerConfigurationNetworking.createClientboundPacket(placements));
 
         for (int i = 0; i < total; i++) {
             var contentPacket = new SyncContentConfigS2C(

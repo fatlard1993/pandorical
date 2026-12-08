@@ -308,6 +308,9 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.EntityKindsConfigS2C.TYPE,
             justfatlard.pandorical.protocol.EntityKindsConfigS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundConfiguration().register(
+            justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.TYPE,
+            justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundConfiguration().register(
             justfatlard.pandorical.protocol.EntityBodiesConfigS2C.TYPE,
             justfatlard.pandorical.protocol.EntityBodiesConfigS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundConfiguration().register(SyncAssetsConfigS2C.TYPE, SyncAssetsConfigS2C.STREAM_CODEC);
@@ -620,13 +623,23 @@ public class Pandorical implements ModInitializer {
                         }
                         boolean packed = ServerConfigurationNetworking.canSend(handler,
                             justfatlard.pandorical.protocol.SyncContentConfigV2S2C.TYPE);
+                        // Where the server's tabs put each synced item, for a client that can read it;
+                        // one that cannot goes on guessing a tab from the item's name
+                        justfatlard.pandorical.protocol.CreativePlacementsConfigS2C placements = null;
+                        if (ServerConfigurationNetworking.canSend(handler, justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.TYPE)) {
+                            var synced = new java.util.HashSet<String>();
+                            for (var item : items) synced.add(item.id());
+                            placements = new justfatlard.pandorical.protocol.CreativePlacementsConfigS2C(
+                                justfatlard.pandorical.content.CreativePlacements.fromServer(server, synced));
+                        }
                         var task = new PandoricalSyncTask(handler, packed, blocks, items, assets,
                             entityTypes, blockEntityTypes, villagerProfessions,
                             poiTypes, menuTypes, recipeBookCategories, contentRegistry.railsSolid(),
                             tellsKinds && justfatlard.pandorical.entitykind.EntityKinds.any()
                                 ? justfatlard.pandorical.entitykind.EntityKinds.payload() : null,
                             tellsBodies && justfatlard.pandorical.entitykind.EntityKinds.anyBodies()
-                                ? justfatlard.pandorical.entitykind.EntityKinds.bodiesPayload() : null);
+                                ? justfatlard.pandorical.entitykind.EntityKinds.bodiesPayload() : null,
+                            placements);
                         try {
                             var field = ServerConfigurationPacketListenerImpl.class
                                 .getDeclaredField("configurationTasks");
