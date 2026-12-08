@@ -4,6 +4,11 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.45.3": [
+      "The short description reads as one sentence.",
+      "A screen too big for the client is not sent, and the server logs which component is over: the client disconnected the player and nothing on the server said why.",
+      "The updates screen holds each mod in one panel, so a day the whole suite released no longer disconnects the player who opens it."
+    ],
     "15.45.2": [
       "The disguise, trade and screen file APIs say they are new in 15.45.1, the version they shipped in."
     ],
