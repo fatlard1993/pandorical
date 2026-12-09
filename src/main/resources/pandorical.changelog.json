@@ -4,6 +4,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.45.6": [
+      "A Pandorical screen shows its items and takes clicks in its slots again: on 26.4 every slot was drawn and clicked offscreen, so a hopper filter, a fletching bench or a bag opened looking empty."
+    ],
     "15.45.5": [
       "A server's modded items show in the creative tabs where its mods put them, beside their vanilla kin, rather than at the end of a tab guessed from the item's name.",
       "Runs on minecraft 26.4, and needs it: built against 26.4, fabric api 0.169.2 and loader 0.20.1."
