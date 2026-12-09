@@ -42,7 +42,7 @@ public abstract class InventoryButtonClickMixin extends AbstractContainerScreen<
 			ClientInventoryButtons.press(button);
 			Minecraft.getInstance().getSoundManager().play(
 				SimpleSoundInstance.forUI(
-					SoundEvents.UI_BUTTON_CLICK, 1.0F));
+					SoundEvents.UI_BUTTON_CLICK));
 			cir.setReturnValue(true);
 			return;
 		}

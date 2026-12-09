@@ -77,7 +77,7 @@ public final class DryHolds implements FabricClientGameTest {
 
 			check(!context.computeOnClient(client -> client.player.isInWater()), "the client has the player in water in a dry hold");
 			check(!context.computeOnClient(client -> client.player.isUnderWater()), "the client has the player under water in a dry hold");
-			check(context.computeOnClient(client -> client.gameRenderer.mainCamera().getFluidInCamera()) == FogType.NONE,
+			check(context.computeOnClient(client -> client.gameRenderer.mainCamera().getFogType()) == FogType.NONE,
 				"the camera sees water in a dry hold");
 			check(!server.computeOnServer(s -> connection.getServerPlayer().isInWater()), "the server has the player in water in a dry hold");
 			int air = server.computeOnServer(s -> connection.getServerPlayer().getAirSupply());

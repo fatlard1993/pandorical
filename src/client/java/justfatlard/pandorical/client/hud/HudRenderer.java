@@ -21,7 +21,8 @@ public final class HudRenderer {
 		Pandorical.LOGGER.info("Pandorical HUD renderer registered");
 	}
 
-	private static void render(GuiGraphicsExtractor context, DeltaTracker delta) {
+	private static void render(GuiGraphicsExtractor context) {
+		DeltaTracker delta = context.deltaTracker();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.gui.screen() != null) return;
 

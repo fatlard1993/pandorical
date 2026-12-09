@@ -3,13 +3,13 @@ package justfatlard.pandorical.client.component;
 import justfatlard.pandorical.api.ComponentType;
 import justfatlard.pandorical.protocol.ComponentDef;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.scores.TeamColor;
 
 import java.util.Map;
 
+import net.minecraft.client.gui.GuiPipeline;
 /** Clickable button that sends a ScreenActionC2S on click. */
 public class ButtonComponent extends AbstractComponent {
     private String label;
@@ -68,14 +68,14 @@ public class ButtonComponent extends AbstractComponent {
 
         boolean pressed = enabled && "pressed".equals(style);
         Identifier face = !enabled || pressed ? SPRITE_DISABLED : hovered ? SPRITE_HOVER : SPRITE_NORMAL;
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, face, x, y, width, height);
+        graphics.blitSprite(GuiPipeline.TEXTURED, face, x, y, width, height);
 
         if (accent != 0 && enabled) {
             graphics.fill(x + 2, y + 2, x + 2 + ACCENT_WIDTH, y + height - 2, accent);
         }
 
         if (icon != null) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon,
+            graphics.blitSprite(GuiPipeline.TEXTURED, icon,
                 x + ICON_INSET, y + ICON_INSET,
                 width - ICON_INSET * 2, height - ICON_INSET * 2);
             return;

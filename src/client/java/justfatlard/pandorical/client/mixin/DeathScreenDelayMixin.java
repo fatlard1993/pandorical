@@ -47,7 +47,7 @@ public abstract class DeathScreenDelayMixin {
 
 	@Inject(method = "extractRenderState", at = @At("HEAD"))
 	private void pandorical$armWhenTheSecondIsUp(
-		GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo info) {
+		GuiGraphicsExtractor graphics, CallbackInfo info) {
 		if (this.delayTicker >= ARMED) return;
 		if (System.currentTimeMillis() - this.pandorical$shownAt < 1000L) return;
 

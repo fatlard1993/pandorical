@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import justfatlard.pandorical.client.render.PixelTexture;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -96,12 +96,11 @@ public final class PictureItemRenderer implements SpecialModelRenderer<PictureIt
         Identifier texture() {
             if (textureId == null) {
                 Identifier id = Identifier.fromNamespaceAndPath("pandorical", "item_picture/" + nextSerial++);
-                DynamicTexture texture = new DynamicTexture(id::toString, columns, rows, false);
+                PixelTexture texture = PixelTexture.blank(id, columns, rows);
                 for (int row = 0; row < rows; row++) {
-                    for (int column = 0; column < columns; column++) texture.getPixels().setPixel(column, row, color(column, row));
+                    for (int column = 0; column < columns; column++) texture.pixels().setPixel(column, row, color(column, row));
                 }
                 texture.upload();
-                Minecraft.getInstance().getTextureManager().register(id, texture);
                 textureId = id;
             }
             return textureId;
@@ -110,7 +109,7 @@ public final class PictureItemRenderer implements SpecialModelRenderer<PictureIt
 
     private static void released(RemovalNotification<CustomData, Drawn> removed) {
         Drawn drawn = removed.getValue();
-        if (drawn != null && drawn.textureId != null) Minecraft.getInstance().getTextureManager().release(drawn.textureId);
+        if (drawn != null && drawn.textureId != null) PixelTexture.release(drawn.textureId);
     }
 
     private final String key;

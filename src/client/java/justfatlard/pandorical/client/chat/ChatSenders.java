@@ -47,7 +47,7 @@ final class ChatSenders {
 	static List<Piece> flatten(Component content) {
 		List<Piece> pieces = new ArrayList<>();
 		boolean colors = Minecraft.getInstance().options.chatColors().get();
-		content.visit((style, text) -> {
+		content.visitUnbounded((style, text) -> {
 			if (!colors) {
 				String plain = ChatFormatting.stripFormatting(text);
 				if (plain != null && !plain.isEmpty()) pieces.add(new Piece(style, plain));

@@ -83,8 +83,11 @@ final class AddToMenuScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+		super.extractRenderState(graphics);
 		graphics.centeredText(font, title, width / 2, 16, 0xFFFFFFFF);
 		graphics.centeredText(font, Component.literal("/" + button.command), width / 2, 32, 0xFF7FB8FF);
 		int pages = Math.max(1, (ActionMenus.mine().size() + PER_PAGE - 1) / PER_PAGE);

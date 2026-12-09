@@ -10,7 +10,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Mth;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -143,7 +142,7 @@ public final class DropsPolicy implements DropsApi {
 
 	public static void chooseVerticalTenths(MinecraftServer server, int tenths) {
 		Choices choices = Choices.get(server);
-		choices.verticalTenths = Mth.clamp(tenths, 0, MOST_MERGE_TENTHS);
+		choices.verticalTenths = Math.clamp(tenths, 0, MOST_MERGE_TENTHS);
 		choices.setDirty();
 	}
 
@@ -197,7 +196,7 @@ public final class DropsPolicy implements DropsApi {
 					choices.mergeTenths = mergeTenths((int) Math.round(json.get("radius").getAsDouble() * 10));
 				}
 				if (json.has("verticalRadius") && choices.verticalTenths == null) {
-					choices.verticalTenths = Mth.clamp((int) Math.round(json.get("verticalRadius").getAsDouble() * 10), 0, MOST_MERGE_TENTHS);
+					choices.verticalTenths = Math.clamp((int) Math.round(json.get("verticalRadius").getAsDouble() * 10), 0, MOST_MERGE_TENTHS);
 				}
 				if (json.has("mergeOnSpawn") && choices.onDrop == null) choices.onDrop = json.get("mergeOnSpawn").getAsBoolean();
 				if (json.has("blacklist") && choices.never.isEmpty()) choices.never = strings(json.get("blacklist"));
@@ -280,11 +279,11 @@ public final class DropsPolicy implements DropsApi {
 	}
 
 	private static int mergeTenths(int tenths) {
-		return Mth.clamp(tenths, VANILLA_MERGE_TENTHS, MOST_MERGE_TENTHS);
+		return Math.clamp(tenths, VANILLA_MERGE_TENTHS, MOST_MERGE_TENTHS);
 	}
 
 	private static int trackingBlocks(int blocks) {
-		return Mth.clamp(blocks, 0, MOST_TRACKING_BLOCKS);
+		return Math.clamp(blocks, 0, MOST_TRACKING_BLOCKS);
 	}
 
 	/** An op's choices about drops, kept with the world. Each is null until an op has chosen. */

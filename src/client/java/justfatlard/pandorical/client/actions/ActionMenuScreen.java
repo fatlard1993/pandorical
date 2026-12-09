@@ -58,8 +58,11 @@ final class ActionMenuScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+		super.extractRenderState(graphics);
 		int rows = (menu.buttons.size() + columns(menu.buttons.size()) - 1) / columns(menu.buttons.size());
 		int top = (height - (rows * (IconButton.SIZE + GAP) - GAP)) / 2;
 		graphics.centeredText(font, title, width / 2, top - 14, 0xFFFFFFFF);

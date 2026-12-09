@@ -85,7 +85,7 @@ public final class StructureFluids {
 
 	private static boolean holds(Map<RelPosKey, BlockState> blocks, RelPosKey rel, Direction toward, Fluid fluid) {
 		BlockState next = blocks.get(neighbour(rel, toward));
-		return next != null && next.getFluidState().getType().isSame(fluid);
+		return next != null && next.getFluidState().getType() == fluid;
 	}
 
 	private static boolean covered(Map<RelPosKey, BlockState> blocks, RelPosKey rel, Direction toward) {

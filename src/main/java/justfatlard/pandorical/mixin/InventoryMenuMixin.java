@@ -86,7 +86,7 @@ public abstract class InventoryMenuMixin extends AbstractContainerMenu {
             for (PlayerInventoryApi.SlotEntry entry : slotEntries) {
                 int idx = entry.slotIndex();
                 PlayerInventoryApi.SlotEntry capturedEntry = entry;
-                this.addSlot(new Slot(container, idx, entry.screenX(), entry.screenY()) {
+                this.addSlot(new Slot(container, idx, entry.screenX(), entry.screenY(), Slot.Section.INVENTORY) {
                     @Override
                     public boolean mayPlace(ItemStack stack) {
                         return capturedEntry.validator().test(stack);

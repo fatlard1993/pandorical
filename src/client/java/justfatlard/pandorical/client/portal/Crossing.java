@@ -62,7 +62,7 @@ public final class Crossing {
 
     /** Coming out: the stuff letting go. */
     public static SimpleSoundInstance squelchOut() {
-        play(SimpleSoundInstance.forLocalAmbience(SoundEvents.HONEY_BLOCK_STEP, 0.5F, 0.5F));
+        play(SimpleSoundInstance.forLocalAmbience(SoundEvents.HONEY_BLOCK.stepSound().orElseThrow().value(), 0.5F, 0.5F));
         return SimpleSoundInstance.forLocalAmbience(SoundEvents.SLIME_SQUISH, 0.8F, 0.45F);
     }
 

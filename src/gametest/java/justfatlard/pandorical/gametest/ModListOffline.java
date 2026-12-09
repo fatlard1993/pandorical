@@ -129,7 +129,7 @@ public final class ModListOffline implements FabricClientGameTest {
 		return context.computeOnClient(client -> {
 			for (var child : client.gui.screen().children()) {
 				// The selected row is marked ahead of its name
-				if (child instanceof AbstractWidget w && w.visible && w.getMessage().getString().replace("\u25B6 ", "").equals(label)) {
+				if (child instanceof AbstractWidget w && w.isVisible() && w.getMessage().getString().replace("\u25B6 ", "").equals(label)) {
 					double scale = client.getWindow().getGuiScale();
 					return new double[] {(w.getX() + w.getWidth() / 2.0) * scale, (w.getY() + w.getHeight() / 2.0) * scale};
 				}

@@ -93,7 +93,7 @@ public final class ScreenChatBar {
         this.input.setWidth(screen.width - BAR_MARGIN * 2 - TEXT_INSET * 2 - 2);
 
         graphics.fill(BAR_MARGIN, y, screen.width - BAR_MARGIN, y + BAR_HEIGHT, BACKDROP_COLOR);
-        this.input.extractRenderState(graphics, mouseX, mouseY, delta);
+        this.input.extractRenderState(graphics);
     }
 
     private void send(String text) {

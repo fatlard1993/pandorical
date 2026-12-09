@@ -227,9 +227,9 @@ public final class StructureRegistry implements StructureApi {
 		if (!anyDry) return false;
 		net.minecraft.world.phys.AABB box = entity.getBoundingBox();
 		return dryAt(entity,
-			net.minecraft.util.Mth.clamp((box.minX + box.maxX) * 0.5, pos.getX() + 1.0E-3, pos.getX() + 1 - 1.0E-3),
-			net.minecraft.util.Mth.clamp((box.minY + box.maxY) * 0.5, pos.getY() + 1.0E-3, pos.getY() + 1 - 1.0E-3),
-			net.minecraft.util.Mth.clamp((box.minZ + box.maxZ) * 0.5, pos.getZ() + 1.0E-3, pos.getZ() + 1 - 1.0E-3));
+			Math.clamp((box.minX + box.maxX) * 0.5, pos.getX() + 1.0E-3, pos.getX() + 1 - 1.0E-3),
+			Math.clamp((box.minY + box.maxY) * 0.5, pos.getY() + 1.0E-3, pos.getY() + 1 - 1.0E-3),
+			Math.clamp((box.minZ + box.maxZ) * 0.5, pos.getZ() + 1.0E-3, pos.getZ() + 1 - 1.0E-3));
 	}
 
 	/** Whether any structure has dry cells at all; see {@link #noteDry}. */

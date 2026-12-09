@@ -190,7 +190,7 @@ public final class StructureMeshRenderer implements FeatureRenderer<StructureMes
 		RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
 		GpuBuffer indexBuffer = indices.getBuffer(layer.indexCount());
 		renderPass.pushDebugGroup(() -> "Pandorical structure mesh: " + type.name());
-		renderPass.setPipeline(RenderSystem.getCompiledPipeline(type.pipeline()));
+		renderPass.setPipeline(RenderSystem.getCompiledPipeline(type.pipelineProvider().apply(null), renderPass.activeSubpass()));
 		RenderSystem.bindDefaultUniforms(renderPass);
 		renderPass.setUniform("DynamicTransforms", transform);
 		for (PreparedRenderType.Texture texture : type.textures()) {

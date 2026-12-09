@@ -11,7 +11,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -68,7 +67,7 @@ public final class SleepSpeed {
 
 	public static void chooseFastest(MinecraftServer server, int fastest) {
 		Choices choices = Choices.get(server);
-		choices.fastest = Mth.clamp(fastest, 2, MOST_FASTEST);
+		choices.fastest = Math.clamp(fastest, 2, MOST_FASTEST);
 		choices.setDirty();
 	}
 

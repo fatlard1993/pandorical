@@ -2,11 +2,11 @@ package justfatlard.pandorical.client.component;
 
 import justfatlard.pandorical.protocol.ComponentDef;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 
+import net.minecraft.client.gui.GuiPipeline;
 /**
  * A colour fill, or a {@code texture} (full path with extension) stretched over the bounds.
  * With {@code texture_width} and {@code texture_height} it is drawn at native size, clipped.
@@ -78,11 +78,11 @@ public class SpriteComponent extends AbstractComponent {
                 int drawW = Math.min(Math.round(g.width()), textureWidth - drawU);
                 int drawH = Math.min(Math.round(g.height()), textureHeight - drawV);
                 if (drawW > 0 && drawH > 0) {
-                    graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, drawU, drawV,
+                    graphics.blit(GuiPipeline.TEXTURED, texture, x, y, drawU, drawV,
                         drawW, drawH, textureWidth, textureHeight);
                 }
             } else {
-                graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F,
+                graphics.blit(GuiPipeline.TEXTURED, texture, x, y, 0.0F, 0.0F,
                     width, height, width, height);
             }
             return;

@@ -112,8 +112,11 @@ final class MenuEditScreen extends Screen {
 	private Component clash;
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+		super.extractRenderState(graphics);
 		graphics.centeredText(font, title, width / 2, 16, 0xFFFFFFFF);
 		graphics.centeredText(font, Component.literal("Click a button to change it; the book adds one."),
 			width / 2, 64, 0xFFA0A0A0);

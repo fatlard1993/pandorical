@@ -6,7 +6,8 @@ import com.llamalad7.mixinextras.sugar.Local;
 import justfatlard.pandorical.client.renderer.ClientBlockMaterials;
 import net.minecraft.client.renderer.LevelEventHandler;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,8 +21,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(LevelEventHandler.class)
 public abstract class BlockMaterialDestroyMixin {
 	@WrapOperation(method = "levelEvent", at = @At(value = "INVOKE",
-		target = "Lnet/minecraft/world/level/block/state/BlockState;getSoundType()Lnet/minecraft/world/level/block/SoundType;"))
-	private SoundType pandorical$breakMaterial(BlockState state, Operation<SoundType> original, @Local(argsOnly = true) BlockPos pos) {
-		return original.call(ClientBlockMaterials.as(state, pos));
+		target = "Lnet/minecraft/world/level/block/state/BlockState;getSounds(Lnet/minecraft/world/level/LevelReader;)Lnet/minecraft/world/level/block/sounds/BlockSoundSet;"))
+	private BlockSoundSet pandorical$breakMaterial(BlockState state, LevelReader level, Operation<BlockSoundSet> original, @Local(argsOnly = true) BlockPos pos) {
+		return original.call(ClientBlockMaterials.as(state, pos), level);
 	}
 }

@@ -8,12 +8,12 @@ import justfatlard.pandorical.protocol.PicturesS2C;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import justfatlard.pandorical.client.render.PixelTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -36,8 +36,8 @@ public final class ClientPictures {
     private static final class Shown {
         final Picture picture;
         final Identifier textureId;
-        final DynamicTexture texture;
-        final DynamicTexture back;
+        final PixelTexture texture;
+        final PixelTexture back;
         final Identifier backId;
         boolean dirty = true;
 
@@ -46,28 +46,24 @@ public final class ClientPictures {
             int serial = nextSerial++;
             this.picture = picture;
             this.textureId = Identifier.fromNamespaceAndPath("pandorical", "picture/" + serial);
-            this.texture = new DynamicTexture(textureId::toString, picture.columns(), picture.rows(), false);
+            this.texture = PixelTexture.blank(textureId, picture.columns(), picture.rows());
             this.backId = Identifier.fromNamespaceAndPath("pandorical", "picture/" + serial + "_back");
-            this.back = new DynamicTexture(backId::toString, 1, 1, false);
-            this.back.getPixels().setPixel(0, 0, picture.backColor());
+            this.back = PixelTexture.blank(backId, 1, 1);
+            this.back.pixels().setPixel(0, 0, picture.backColor());
             this.back.upload();
             for (int i = 0; i < picture.cells().length; i++) draw(i);
-            Minecraft mc = Minecraft.getInstance();
-            mc.getTextureManager().register(textureId, texture);
-            mc.getTextureManager().register(backId, back);
         }
 
         void draw(int index) {
             int cell = picture.cells()[index] & 0xFF;
             int color = cell < picture.palette().length ? picture.palette()[cell] : 0xFFFF00FF;
-            texture.getPixels().setPixel(index % picture.columns(), index / picture.columns(), color);
+            texture.pixels().setPixel(index % picture.columns(), index / picture.columns(), color);
             dirty = true;
         }
 
         void release() {
-            Minecraft mc = Minecraft.getInstance();
-            mc.getTextureManager().release(textureId);
-            mc.getTextureManager().release(backId);
+            texture.close();
+            back.close();
         }
     }
 
@@ -112,7 +108,7 @@ public final class ClientPictures {
         SHOWN.clear();
     }
 
-    private static void onCollectSubmits(LevelRenderContext context) {
+    private static void onCollectSubmits(LevelSubmitContext context) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || SHOWN.isEmpty()) return;

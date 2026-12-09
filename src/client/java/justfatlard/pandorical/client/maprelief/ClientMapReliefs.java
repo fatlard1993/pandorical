@@ -14,7 +14,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.MapRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import justfatlard.pandorical.client.render.PixelTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Registry;
@@ -319,7 +319,7 @@ public final class ClientMapReliefs {
             if (decoration.name != null) {
                 Font font = Minecraft.getInstance().font;
                 float width = font.width(decoration.name);
-                float scale = Mth.clamp(25.0F / width, 0.0F, 6.0F / 9.0F);
+                float scale = Math.clamp(25.0F / width, 0.0F, 6.0F / 9.0F);
                 poseStack.pushPose();
                 poseStack.translate(x - width * scale / 2.0F, y + 4.0F, -ground - 0.025F);
                 poseStack.scale(scale, scale, -1.0F);
@@ -339,10 +339,9 @@ public final class ClientMapReliefs {
     /** Colour comes from the vertices, so the texture is one white pixel. */
     private static Identifier white() {
         if (!whiteMade) {
-            DynamicTexture texture = new DynamicTexture(WHITE::toString, 1, 1, false);
-            texture.getPixels().setPixel(0, 0, -1);
+            PixelTexture texture = PixelTexture.blank(WHITE, 1, 1);
+            texture.pixels().setPixel(0, 0, -1);
             texture.upload();
-            Minecraft.getInstance().getTextureManager().register(WHITE, texture);
             whiteMade = true;
         }
         return WHITE;

@@ -69,8 +69,11 @@ final class PromotedPickerScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+		super.extractRenderState(graphics);
 		graphics.centeredText(font, title, width / 2, 16, 0xFFFFFFFF);
 		if (ActionMenus.promoted().isEmpty()) {
 			graphics.centeredText(font, Component.literal(

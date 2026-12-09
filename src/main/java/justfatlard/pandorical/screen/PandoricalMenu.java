@@ -53,11 +53,11 @@ public class PandoricalMenu extends AbstractContainerMenu {
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, 9 + row * 9 + col, -1000, -1000));
+                this.addSlot(new Slot(playerInventory, 9 + row * 9 + col, -1000, -1000, Slot.Section.INVENTORY));
             }
         }
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, -1000, -1000));
+            this.addSlot(new Slot(playerInventory, col, -1000, -1000, Slot.Section.HOTBAR));
         }
     }
 
@@ -90,11 +90,11 @@ public class PandoricalMenu extends AbstractContainerMenu {
         if (includePlayerInv) {
             for (int row = 0; row < 3; row++) {
                 for (int col = 0; col < 9; col++) {
-                    this.addSlot(new Slot(playerInventory, 9 + row * 9 + col, -1000, -1000));
+                    this.addSlot(new Slot(playerInventory, 9 + row * 9 + col, -1000, -1000, Slot.Section.INVENTORY));
                 }
             }
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col, -1000, -1000));
+                this.addSlot(new Slot(playerInventory, col, -1000, -1000, Slot.Section.HOTBAR));
             }
         }
     }
@@ -217,7 +217,7 @@ public class PandoricalMenu extends AbstractContainerMenu {
         private final boolean editable;
 
         public PandoricalSlot(Container container, int index, int x, int y, boolean editable) {
-            super(container, index, x, y);
+            super(container, index, x, y, Slot.Section.CONTAINER);
             this.editable = editable;
         }
 

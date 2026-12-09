@@ -16,7 +16,7 @@ public abstract class StructureDryCameraMixin {
 	@Shadow
 	public abstract Vec3 position();
 
-	@Inject(method = "getFluidInCamera", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "calculateFogType", at = @At("HEAD"), cancellable = true)
 	private void pandorical$dryHold(CallbackInfoReturnable<FogType> cir) {
 		Vec3 at = position();
 		if (StructureHolds.dryAt(at.x, at.y, at.z)) cir.setReturnValue(FogType.NONE);

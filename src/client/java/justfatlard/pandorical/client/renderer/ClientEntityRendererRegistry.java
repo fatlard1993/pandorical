@@ -18,12 +18,18 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 
-import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** {@link EntityRenderers#register} is private, so this writes {@code PROVIDERS} by reflection. */
+import java.util.HashMap;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+/**
+ * Renderers for entity types the server names at join. The client registry of renderers is frozen
+ * by then, so these are kept here and added to what {@link EntityRenderers#createEntityRenderers}
+ * builds (EntityRenderersAddedMixin), which the dispatcher calls again on every reload.
+ */
 @Environment(EnvType.CLIENT)
 public final class ClientEntityRendererRegistry {
     private ClientEntityRendererRegistry() {}
@@ -37,18 +43,33 @@ public final class ClientEntityRendererRegistry {
         return rendererKeys.get(typeId);
     }
 
-    @SuppressWarnings("rawtypes")
-    private static volatile Map providers = null;
+    private static final Map<EntityType<?>, EntityRendererProvider<?>> ADDED = new ConcurrentHashMap<>();
+
+    /** Ours, else vanilla's. */
+    private static EntityRendererProvider<?> provider(EntityType<?> type) {
+        EntityRendererProvider<?> added = ADDED.get(type);
+        return added != null ? added : BuiltInClientRegistries.ENTITY_RENDERER.getValue(BuiltInRegistries.ENTITY_TYPE.getKey(type));
+    }
+
+    /** What the dispatcher builds, with ours in place of or beside vanilla's. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Map<EntityType<?>, EntityRenderer<?, ?>> withAdded(Map<EntityType<?>, EntityRenderer<?, ?>> built,
+            EntityRendererProvider.Context context) {
+        if (ADDED.isEmpty()) return built;
+        Map<EntityType<?>, EntityRenderer<?, ?>> all = new HashMap<>(built);
+        ADDED.forEach((type, provider) -> {
+            try {
+                all.put(type, ((EntityRendererProvider) provider).create(context));
+            } catch (RuntimeException e) {
+                Pandorical.LOGGER.error("[pandorical] Could not make the renderer for {}", BuiltInRegistries.ENTITY_TYPE.getKey(type), e);
+            }
+        });
+        return Map.copyOf(all);
+    }
 
     /** Render thread only. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void applyRenderers(EntityRenderersS2C packet) {
-        Map providersMap = getProvidersMap();
-        if (providersMap == null) {
-            Pandorical.LOGGER.error("[pandorical] Cannot register entity renderers — PROVIDERS map is inaccessible");
-            return;
-        }
-
         boolean addedAny = false;
 
         for (Map.Entry<String, String> entry : packet.renderers().entrySet()) {
@@ -80,7 +101,7 @@ public final class ClientEntityRendererRegistry {
                 continue;
             }
 
-            providersMap.put(entityType, providerFactory);
+            ADDED.put(entityType, providerFactory);
             registeredTypes.add(typeId);
             addedAny = true;
             Pandorical.LOGGER.debug("[pandorical] Registered client renderer '{}' for entity type '{}'",
@@ -102,16 +123,14 @@ public final class ClientEntityRendererRegistry {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void mirror(EntityType<?> stub, EntityType<?> base) {
-        Map providersMap = getProvidersMap();
-        if (providersMap == null) return;
-        Object provider = providersMap.get(base);
+        EntityRendererProvider<?> provider = provider(base);
         if (provider == null) {
             Pandorical.LOGGER.warn("[pandorical] {} has no renderer to stand {} in with",
                 BuiltInRegistries.ENTITY_TYPE.getKey(base), BuiltInRegistries.ENTITY_TYPE.getKey(stub));
             return;
         }
-        if (providersMap.get(stub) == provider) return;
-        providersMap.put(stub, provider);
+        if (ADDED.get(stub) == provider) return;
+        ADDED.put(stub, provider);
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> mc.getEntityRenderDispatcher().onResourceManagerReload(mc.getResourceManager()));
     }
@@ -122,10 +141,8 @@ public final class ClientEntityRendererRegistry {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void provideBody(EntityType<?> type) {
-        Map providersMap = getProvidersMap();
-        if (providersMap == null) return;
-        if (providersMap.get(type) instanceof BodyProvider) return;
-        providersMap.put(type, new BodyProvider(type));
+        if (ADDED.get(type) instanceof BodyProvider) return;
+        ADDED.put(type, new BodyProvider(type));
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> mc.getEntityRenderDispatcher().onResourceManagerReload(mc.getResourceManager()));
     }
@@ -142,7 +159,7 @@ public final class ClientEntityRendererRegistry {
     public static void reset() {
         registeredTypes.clear();
         rendererKeys.clear();
-        // Not the providers map: it holds vanilla's renderers too.
+        // Not ADDED: a type's renderer stays until the game closes, as vanilla's do.
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -155,19 +172,5 @@ public final class ClientEntityRendererRegistry {
                 (EntityRendererProvider) ctx -> new NoopRenderer<>(ctx);
             default -> null;
         };
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Map getProvidersMap() {
-        if (providers != null) return providers;
-        try {
-            Field field = EntityRenderers.class.getDeclaredField("PROVIDERS");
-            field.setAccessible(true);
-            providers = (Map) field.get(null);
-            return providers;
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            Pandorical.LOGGER.error("[pandorical] Failed to access EntityRenderers.PROVIDERS via reflection: {}", e.getMessage());
-            return null;
-        }
     }
 }

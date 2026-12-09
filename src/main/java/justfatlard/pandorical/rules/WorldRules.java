@@ -5,7 +5,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import justfatlard.pandorical.api.WorldRulesApi;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Mth;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -71,7 +70,7 @@ public final class WorldRules implements WorldRulesApi {
 
 	public static void chooseRainTicks(MinecraftServer server, int ticks) {
 		Choices choices = Choices.get(server);
-		choices.rainTicks = Mth.clamp(ticks, 0, MOST_RAIN_TICKS);
+		choices.rainTicks = Math.clamp(ticks, 0, MOST_RAIN_TICKS);
 		choices.setDirty();
 	}
 
@@ -83,13 +82,13 @@ public final class WorldRules implements WorldRulesApi {
 
 	public static void chooseUnattendedPercent(MinecraftServer server, int percent) {
 		Choices choices = Choices.get(server);
-		choices.unattendedPercent = Mth.clamp(percent, 0, 100);
+		choices.unattendedPercent = Math.clamp(percent, 0, 100);
 		choices.setDirty();
 	}
 
 	public static void chooseRequestSeconds(MinecraftServer server, int seconds) {
 		Choices choices = Choices.get(server);
-		choices.requestSeconds = Mth.clamp(seconds, FEWEST_REQUEST_SECONDS, MOST_REQUEST_SECONDS);
+		choices.requestSeconds = Math.clamp(seconds, FEWEST_REQUEST_SECONDS, MOST_REQUEST_SECONDS);
 		choices.setDirty();
 	}
 

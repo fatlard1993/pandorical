@@ -451,10 +451,6 @@ public final class StructureMesh implements AutoCloseable {
 			};
 			quads++;
 			if (quad.materialInfo().isTinted()) tinted = true;
-			if (cellPose == null && scale == 1.0F) {
-				into.putBlockBakedQuad(x, y, z, quad, instance);
-				return;
-			}
 			placed.setIdentity();
 			if (scale != 1.0F) placed.scale(scale, scale, scale);
 			if (cellPose != null) placed.mulPose(cellPose.pose());
@@ -480,7 +476,7 @@ public final class StructureMesh implements AutoCloseable {
 			shade.add(lightCoords);
 		}
 
-		// Only the whole-vertex call above is made, by putBlockBakedQuad and putBakedQuad.
+		// Only the whole-vertex call above is made, by putBakedQuad.
 		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
 			throw new UnsupportedOperationException("whole vertices only");

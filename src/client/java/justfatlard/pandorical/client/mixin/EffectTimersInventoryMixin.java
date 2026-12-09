@@ -3,7 +3,7 @@ package justfatlard.pandorical.client.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import justfatlard.pandorical.client.render.EffectTimers;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.EffectsInInventory;
@@ -17,8 +17,8 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class EffectTimersInventoryMixin {
 
 	@WrapOperation(method = "extractEffects", at = @At(value = "INVOKE",
-		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
-	private void pandorical$effectTimer(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height,
+		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+	private void pandorical$effectTimer(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height,
 			Operation<Void> original, @Local MobEffectInstance effect, @Local(name = "textureWidth") int textureWidth) {
 		EffectTimers.drawInventory(graphics, effect, x - 7, y - 7, textureWidth);
 		original.call(graphics, pipeline, sprite, x, y, width, height);

@@ -336,8 +336,11 @@ public final class ClientSettingsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+		super.extractRenderState(graphics);
 		graphics.centeredText(font, title, width / 2, 12, WHITE);
 		graphics.enableScissor(0, TOP - 2, width, bottom());
 		for (Label label : labels) graphics.text(font, label.text(), label.x(), label.y(), label.color());

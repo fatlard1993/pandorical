@@ -65,6 +65,8 @@ public final class ModCommands {
 	private static final int MAX_DEPTH = 6;
 	private static final int MAX_ENTRIES = 60;
 
+	/** The server no longer keeps the tree it was built from, only the parsers made of it. */
+	private static CommandDispatcher<CommandSourceStack> dispatcher;
 	private static Map<String, List<Entry>> byMod;
 	private static Map<Class<?>, String> owners = new HashMap<>();
 
@@ -75,6 +77,11 @@ public final class ModCommands {
 		return byMod.getOrDefault(modId, List.of());
 	}
 
+	public static synchronized void remember(CommandDispatcher<CommandSourceStack> built) {
+		dispatcher = built;
+		byMod = null;
+	}
+
 	/** The dispatcher is rebuilt on a datapack reload. */
 	public static synchronized void forget() {
 		byMod = null;
@@ -83,7 +90,7 @@ public final class ModCommands {
 
 	/** From the player's own source: a command that needs a player refuses the console. */
 	private static Map<String, List<Entry>> read(MinecraftServer server, ServerPlayer player) {
-		CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
+		if (dispatcher == null) return Map.of();
 		CommandSourceStack ops = player.createCommandSourceStack()
 			.withPermission(PermissionSet.ALL_PERMISSIONS);
 		CommandSourceStack anyone = ops

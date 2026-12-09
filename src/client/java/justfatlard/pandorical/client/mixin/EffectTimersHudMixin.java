@@ -3,7 +3,7 @@ package justfatlard.pandorical.client.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import justfatlard.pandorical.client.render.EffectTimers;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -21,8 +21,8 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class EffectTimersHudMixin {
 
 	@WrapOperation(method = "extractEffects", at = @At(value = "INVOKE",
-		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIII)V"))
-	private void pandorical$effectTimer(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, int color,
+		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V"))
+	private void pandorical$effectTimer(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height, int color,
 			Operation<Void> original, @Local MobEffectInstance effect) {
 		EffectTimers.drawHud(graphics, effect, x - 3, y - 3);
 		original.call(graphics, pipeline, sprite, x, y, width, height, color);
