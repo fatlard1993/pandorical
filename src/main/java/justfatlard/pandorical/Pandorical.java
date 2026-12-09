@@ -870,6 +870,7 @@ public class Pandorical implements ModInitializer {
             (dispatcher, registry, environment) -> TrustCommand.register(dispatcher));
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
             justfatlard.pandorical.settings.ClientVersions.register(dispatcher));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> ModCommands.remember(dispatcher));
         TrustRules.register();
         TrustScreen.register();
 

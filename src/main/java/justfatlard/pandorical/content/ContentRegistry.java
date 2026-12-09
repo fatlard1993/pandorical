@@ -26,7 +26,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -37,6 +37,8 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.GZIPOutputStream;
 
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.resources.ResourceKey;
 public class ContentRegistry implements ContentApi {
     private final Map<String, RegisteredBlock> blocks = new LinkedHashMap<>();
     private final Map<String, RegisteredItem> items = new LinkedHashMap<>();
@@ -803,38 +805,38 @@ public class ContentRegistry implements ContentApi {
 
     private static String inferBaseBlockId(Block block) {
         // The client works out the block's type from its state properties; the base gives sounds.
-        var sound = block.defaultBlockState().getSoundType();
+        var sound = block.defaultBlockState().getSounds().orElse(null);
         return inferBaseBlockFromSound(sound);
     }
 
-    private static String inferBaseBlockFromSound(SoundType sound) {
-        if (sound == SoundType.GRASS)   return "minecraft:grass_block";
-        if (sound == SoundType.GRAVEL)  return "minecraft:gravel";
-        if (sound == SoundType.WOOD)    return "minecraft:oak_planks";
-        if (sound == SoundType.STONE)   return "minecraft:stone";
-        if (sound == SoundType.METAL)   return "minecraft:iron_block";
-        if (sound == SoundType.GLASS)   return "minecraft:glass";
-        if (sound == SoundType.SAND)    return "minecraft:sand";
-        if (sound == SoundType.WOOL)    return "minecraft:white_wool";
-        if (sound == SoundType.SNOW)    return "minecraft:snow_block";
-        if (sound == SoundType.COPPER)  return "minecraft:copper_block";
-        if (sound == SoundType.CORAL_BLOCK)     return "minecraft:brain_coral_block";
-        if (sound == SoundType.NETHER_BRICKS)   return "minecraft:nether_bricks";
-        if (sound == SoundType.NYLIUM)          return "minecraft:crimson_nylium";
-        if (sound == SoundType.NETHERRACK)      return "minecraft:netherrack";
-        if (sound == SoundType.SOUL_SAND)       return "minecraft:soul_sand";
-        if (sound == SoundType.SOUL_SOIL)       return "minecraft:soul_soil";
-        if (sound == SoundType.BASALT)          return "minecraft:basalt";
-        if (sound == SoundType.MOSS)            return "minecraft:moss_block";
-        if (sound == SoundType.MUD)             return "minecraft:mud";
-        if (sound == SoundType.MUDDY_MANGROVE_ROOTS) return "minecraft:muddy_mangrove_roots";
-        if (sound == SoundType.ROOTED_DIRT)     return "minecraft:rooted_dirt";
-        if (sound == SoundType.PACKED_MUD)      return "minecraft:packed_mud";
-        if (sound == SoundType.DEEPSLATE)       return "minecraft:deepslate";
-        if (sound == SoundType.CALCITE)         return "minecraft:calcite";
-        if (sound == SoundType.TUFF)            return "minecraft:tuff";
-        if (sound == SoundType.DRIPSTONE_BLOCK) return "minecraft:dripstone_block";
-        if (sound == SoundType.AMETHYST)        return "minecraft:amethyst_block";
+    private static String inferBaseBlockFromSound(ResourceKey<BlockSoundSet> sound) {
+        if (sound == BlockSoundSets.GRASS)   return "minecraft:grass_block";
+        if (sound == BlockSoundSets.GRAVEL)  return "minecraft:gravel";
+        if (sound == BlockSoundSets.WOOD)    return "minecraft:oak_planks";
+        if (sound == BlockSoundSets.STONE)   return "minecraft:stone";
+        if (sound == BlockSoundSets.METAL)   return "minecraft:iron_block";
+        if (sound == BlockSoundSets.GLASS)   return "minecraft:glass";
+        if (sound == BlockSoundSets.SAND)    return "minecraft:sand";
+        if (sound == BlockSoundSets.WOOL)    return "minecraft:white_wool";
+        if (sound == BlockSoundSets.SNOW)    return "minecraft:snow_block";
+        if (sound == BlockSoundSets.COPPER)  return "minecraft:copper_block";
+        if (sound == BlockSoundSets.CORAL_BLOCK)     return "minecraft:brain_coral_block";
+        if (sound == BlockSoundSets.NETHER_BRICKS)   return "minecraft:nether_bricks";
+        if (sound == BlockSoundSets.NYLIUM)          return "minecraft:crimson_nylium";
+        if (sound == BlockSoundSets.NETHERRACK)      return "minecraft:netherrack";
+        if (sound == BlockSoundSets.SOUL_SAND)       return "minecraft:soul_sand";
+        if (sound == BlockSoundSets.SOUL_SOIL)       return "minecraft:soul_soil";
+        if (sound == BlockSoundSets.BASALT)          return "minecraft:basalt";
+        if (sound == BlockSoundSets.MOSS)            return "minecraft:moss_block";
+        if (sound == BlockSoundSets.MUD)             return "minecraft:mud";
+        if (sound == BlockSoundSets.MUDDY_MANGROVE_ROOTS) return "minecraft:muddy_mangrove_roots";
+        if (sound == BlockSoundSets.ROOTED_DIRT)     return "minecraft:rooted_dirt";
+        if (sound == BlockSoundSets.PACKED_MUD)      return "minecraft:packed_mud";
+        if (sound == BlockSoundSets.DEEPSLATE)       return "minecraft:deepslate";
+        if (sound == BlockSoundSets.CALCITE)         return "minecraft:calcite";
+        if (sound == BlockSoundSets.TUFF)            return "minecraft:tuff";
+        if (sound == BlockSoundSets.DRIPSTONE_BLOCK) return "minecraft:dripstone_block";
+        if (sound == BlockSoundSets.AMETHYST_BLOCK)        return "minecraft:amethyst_block";
         return "minecraft:stone";
     }
 

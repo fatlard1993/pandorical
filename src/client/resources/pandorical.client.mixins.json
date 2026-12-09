@@ -50,6 +50,7 @@
     "InteractiveSyncMixin",
     "InventoryButtonClickMixin",
     "InventoryMenuClientMixin",
+    "EntityRenderersAddedMixin",
     "InventoryScreenMixin",
     "ItemCountRendererMixin",
     "ItemInHandLayerMixin",

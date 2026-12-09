@@ -7,12 +7,13 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
 import java.util.Map;
 
+import net.minecraft.resources.ResourceKey;
 /**
  * The materials the server has set by position: what a block there sounds and crumbles like.
  * Asked on every step, hit and break, so the first question is one flag: whether there are any.
@@ -63,7 +64,7 @@ public final class ClientBlockMaterials {
     }
 
     /** The sounds a block at this position makes: its material's if one is set, else its own. */
-    public static SoundType soundType(BlockState state, BlockPos pos) {
-        return as(state, pos).getSoundType();
+    public static ResourceKey<BlockSoundSet> soundType(BlockState state, BlockPos pos) {
+        return as(state, pos).getSounds().orElse(null);
     }
 }

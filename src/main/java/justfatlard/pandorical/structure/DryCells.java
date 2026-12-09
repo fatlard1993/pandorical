@@ -60,9 +60,9 @@ public final class DryCells {
 	public static Vec3 pointFor(Entity entity, BlockPos pos) {
 		Vec3 middle = entity.getBoundingBox().getCenter();
 		return new Vec3(
-			Mth.clamp(middle.x, pos.getX() + 1.0E-3, pos.getX() + 1 - 1.0E-3),
-			Mth.clamp(middle.y, pos.getY() + 1.0E-3, pos.getY() + 1 - 1.0E-3),
-			Mth.clamp(middle.z, pos.getZ() + 1.0E-3, pos.getZ() + 1 - 1.0E-3));
+			Math.clamp(middle.x, pos.getX() + 1.0E-3, pos.getX() + 1 - 1.0E-3),
+			Math.clamp(middle.y, pos.getY() + 1.0E-3, pos.getY() + 1 - 1.0E-3),
+			Math.clamp(middle.z, pos.getZ() + 1.0E-3, pos.getZ() + 1 - 1.0E-3));
 	}
 
 	/** Whether this point of the world is in a dry cell, with the structure at this pose. */

@@ -249,7 +249,7 @@ public final class DynamicLights {
 		if (swelling <= 0.001F) return 0;
 		return switch (mode) {
 			case "simple" -> CREEPER_LEVEL;
-			case "fancy" -> Mth.clamp((int) (swelling * CREEPER_LEVEL), 0, 15);
+			case "fancy" -> Math.clamp((int) (swelling * CREEPER_LEVEL), 0, 15);
 			default -> 0;
 		};
 	}
@@ -258,7 +258,7 @@ public final class DynamicLights {
 	public static int tntLevel(int fuse, String mode) {
 		return switch (mode) {
 			case "simple" -> TNT_LEVEL;
-			case "fancy" -> Mth.clamp((int) (TNT_LEVEL * (1.0F - fuse / (float) PrimedTnt.DEFAULT_FUSE_TIME)), 0, TNT_LEVEL);
+			case "fancy" -> Math.clamp((int) (TNT_LEVEL * (1.0F - fuse / (float) PrimedTnt.DEFAULT_FUSE_TIME)), 0, TNT_LEVEL);
 			default -> 0;
 		};
 	}

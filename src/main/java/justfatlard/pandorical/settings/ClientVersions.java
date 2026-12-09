@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.minecraft.commands.CommandPermissionLevels;
 /**
  * What each player's game is actually running, written to the server log and answerable in game.
  *
@@ -41,7 +42,7 @@ public final class ClientVersions {
             "Which Pandorical and mods each player's game is running. Ops only.");
         dispatcher.register(Commands.literal("pandorical")
             .then(Commands.literal("clients")
-                .requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .executes(context -> list(context.getSource()))));
     }
 

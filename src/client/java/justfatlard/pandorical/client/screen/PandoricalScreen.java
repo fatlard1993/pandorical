@@ -49,9 +49,12 @@ public class PandoricalScreen extends Screen implements NavigableScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
         // Blur may run only once per frame, so the background is left to super.
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
 
         components.render(graphics, mouseX, mouseY, delta);
         components.renderChat(this, graphics, mouseX, mouseY, delta);

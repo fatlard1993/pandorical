@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.InventoryMenu;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import net.minecraft.client.gui.GuiPipeline;
 /**
  * Draws backgrounds for the slots in {@link ClientInventorySlotRegistry}, which vanilla's
  * background texture does not have.
@@ -55,8 +55,7 @@ public abstract class InventoryScreenMixin extends AbstractContainerScreen<Inven
 
     /** HEAD, so vanilla draws the slot items on top of these backgrounds. */
     @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void pandorical$drawExtraSlotBackgrounds(GuiGraphicsExtractor graphics,
-            int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void pandorical$drawExtraSlotBackgrounds(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         for (PlayerInventoryRegistrationsS2C.SlotGroup group : ClientInventorySlotRegistry.getGroups()) {
             for (PlayerInventoryRegistrationsS2C.SlotPosition pos : group.slots()) {
                 int ax = this.leftPos + pos.screenX() - 1;
@@ -72,15 +71,16 @@ public abstract class InventoryScreenMixin extends AbstractContainerScreen<Inven
 
                 Identifier sprite = pandorical$id(pos.backgroundSprite());
                 if (sprite != null) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, ax, ay, 18, 18);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, sprite, ax, ay, 18, 18);
                 }
             }
         }
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void pandorical$drawInventoryButtons(GuiGraphicsExtractor graphics,
-            int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void pandorical$drawInventoryButtons(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    	int mouseX = graphics.mouseX();
+    	int mouseY = graphics.mouseY();
         var buttons = ClientInventoryButtons.all();
         if (buttons.isEmpty()) return;
 
@@ -101,7 +101,7 @@ public abstract class InventoryScreenMixin extends AbstractContainerScreen<Inven
                 Identifier id = pandorical$id(face);
                 // A glyph like "12:30" has a colon and is not an id; drawing must not throw.
                 if (id != null) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, id, bx + 1, by + 1, size - 2, size - 2);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, id, bx + 1, by + 1, size - 2, size - 2);
                     continue;
                 }
             }

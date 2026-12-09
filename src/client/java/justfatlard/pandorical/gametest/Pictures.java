@@ -126,7 +126,7 @@ public final class Pictures {
 				int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
 				for (int dx = -size / 2; dx <= size / 2; dx += 4) {
 					for (int dz = -size / 2; dz <= size / 2; dz += 4) {
-						int h = generator.getBaseHeight(x + dx, z + dz, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
+						int h = generator.getFirstFreeHeight(x + dx, z + dz, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
 						low = Math.min(low, h);
 						high = Math.max(high, h);
 					}

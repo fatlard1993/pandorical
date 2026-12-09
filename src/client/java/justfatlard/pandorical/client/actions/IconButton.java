@@ -3,7 +3,6 @@ package justfatlard.pandorical.client.actions;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -12,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
+import net.minecraft.client.gui.GuiPipeline;
 /** A square button with an item or a sprite drawn on it and its name on hover. */
 final class IconButton extends Button {
 	static final int SIZE = 24;
@@ -39,11 +39,11 @@ final class IconButton extends Button {
 	}
 
 	@Override
-	protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	protected void extractContents(GuiGraphicsExtractor graphics) {
 		extractDefaultSprite(graphics);
 		int x = getX() + (width - 16) / 2;
 		int y = getY() + (height - 16) / 2;
-		if (icon.sprite() != null) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon.sprite(), x, y, 16, 16);
+		if (icon.sprite() != null) graphics.blitSprite(GuiPipeline.TEXTURED, icon.sprite(), x, y, 16, 16);
 		else graphics.item(icon.item(), x, y);
 	}
 

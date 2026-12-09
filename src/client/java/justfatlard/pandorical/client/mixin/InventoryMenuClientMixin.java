@@ -41,7 +41,7 @@ public abstract class InventoryMenuClientMixin extends AbstractContainerMenu {
             SimpleContainer dummyContainer = new SimpleContainer(size);
 
             for (PlayerInventoryRegistrationsS2C.SlotPosition pos : group.slots()) {
-                this.addSlot(new Slot(dummyContainer, pos.slotIndex(), pos.screenX(), pos.screenY()));
+                this.addSlot(new Slot(dummyContainer, pos.slotIndex(), pos.screenX(), pos.screenY(), Slot.Section.INVENTORY));
             }
         }
     }

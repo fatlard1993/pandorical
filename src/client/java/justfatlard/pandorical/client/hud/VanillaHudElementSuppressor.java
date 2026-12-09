@@ -49,9 +49,9 @@ public final class VanillaHudElementSuppressor {
         installed = true;
         for (Identifier id : SUPPRESSIBLE) {
             try {
-                HudElementRegistry.replaceElement(id, original -> (extractor, delta) -> {
+                HudElementRegistry.replaceElement(id, original -> extractor -> {
                     if (suppressed.contains(id)) return;
-                    original.extractRenderState(extractor, delta);
+                    original.extractRenderState(extractor);
                 });
             } catch (Exception e) {
                 Pandorical.LOGGER.debug("Could not wrap vanilla HUD element {}: {}", id, e.getMessage());

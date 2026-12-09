@@ -18,6 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.HashSet;
 import java.util.Set;
 
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+import org.jspecify.annotations.Nullable;
 /**
  * An empty-hand drag moves every stack it crosses: left quick-moves each, right moves one item
  * from each. Sent as the ordinary clicks a player could make, so the server needs no support.
@@ -25,9 +27,10 @@ import java.util.Set;
 @Mixin(AbstractContainerScreen.class)
 public abstract class ContainerHabitsMixin {
 
-	@Shadow protected Slot hoveredSlot;
+	@Shadow protected abstract @Nullable SlotWidget getHoveredSlot();
 
-	@Shadow protected abstract void slotClicked(Slot slot, int slotId, int button, ContainerInput input);
+	/** A null widget sends the click by slot id alone, which is all a slot that is not hovered can give. */
+	@Shadow protected abstract void slotClicked(@Nullable SlotWidget slotWidget, int slotId, int button, ContainerInput input);
 
 	private AbstractContainerMenu pandorical$menu() {
 		return ((AbstractContainerScreen<?>) (Object) this).getMenu();
@@ -45,20 +48,22 @@ public abstract class ContainerHabitsMixin {
 			CallbackInfoReturnable<Boolean> cir) {
 		if (!ContainerHabits.enabled()) return;
 		if (!pandorical$menu().getCarried().isEmpty()) return;
-		if (this.hoveredSlot == null || !this.hoveredSlot.hasItem()) return;
+		SlotWidget widget = getHoveredSlot();
+		Slot hovered = widget == null ? null : widget.slot();
+		if (hovered == null || !hovered.hasItem()) return;
 
 		boolean rightButton = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
 		if (!rightButton && event.button() != InputConstants.MOUSE_BUTTON_LEFT) return;
 		// An output slot (crafting, furnace, trade) crafts or takes everything it can on a quick-move:
 		// swept over by accident it would spend a stack of ingredients, so it takes shift, and is
 		// never the source of a one-item move.
-		if (pandorical$isOutput(this.hoveredSlot) && (rightButton || !pandorical$shiftDown())) return;
-		if (!pandorical$swept.add(this.hoveredSlot.index)) return;
+		if (pandorical$isOutput(hovered) && (rightButton || !pandorical$shiftDown())) return;
+		if (!pandorical$swept.add(hovered.index)) return;
 
 		if (rightButton) {
-			pandorical$moveOne(this.hoveredSlot);
+			pandorical$moveOne(hovered);
 		} else {
-			slotClicked(this.hoveredSlot, this.hoveredSlot.index, 0, ContainerInput.QUICK_MOVE);
+			slotClicked(widget, hovered.index, 0, ContainerInput.QUICK_MOVE);
 		}
 	}
 
@@ -70,9 +75,9 @@ public abstract class ContainerHabitsMixin {
 		Slot target = pandorical$landingSlot(from);
 		if (target == null) return;
 
-		slotClicked(from, from.index, 0, ContainerInput.PICKUP);
-		slotClicked(target, target.index, 1, ContainerInput.PICKUP);
-		slotClicked(from, from.index, 0, ContainerInput.PICKUP);
+		slotClicked(null, from.index, 0, ContainerInput.PICKUP);
+		slotClicked(null, target.index, 1, ContainerInput.PICKUP);
+		slotClicked(null, from.index, 0, ContainerInput.PICKUP);
 	}
 
 	private Slot pandorical$landingSlot(Slot from) {

@@ -71,7 +71,7 @@ public class TextInputComponent extends AbstractComponent {
     @Override
     public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         if (editBox != null) {
-            editBox.extractRenderState(graphics, mouseX, mouseY, delta);
+            editBox.extractRenderState(graphics);
         }
     }
 
@@ -90,7 +90,7 @@ public class TextInputComponent extends AbstractComponent {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (editBox != null && editBox.isFocused()) {
-            boolean handled = editBox.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
+            boolean handled = editBox.keyPressed(new KeyEvent(keyCode, scanCode, modifiers, false));
             // A focused field takes every key but escape, or the inventory key closes the screen.
             return handled || keyCode != InputConstants.KEY_ESCAPE;
         }

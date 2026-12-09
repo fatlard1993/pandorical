@@ -1,6 +1,5 @@
 package justfatlard.pandorical.client.item;
 
-import net.minecraft.client.renderer.special.SpecialModelRenderers;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -9,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.core.Registry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 /**
  * Item models only a Pandorical client can read. A mod ships its plain model at
  * {@code assets/<ns>/items/<name>.json}, which every client loads, and the one that needs
@@ -32,8 +33,8 @@ public final class PandoricalItemModels {
     private static volatile boolean registered;
 
     public static void register() {
-        SpecialModelRenderers.ID_MAPPER.put(CELLS, CellsItemRenderer.Unbaked.MAP_CODEC);
-        SpecialModelRenderers.ID_MAPPER.put(PICTURE, PictureItemRenderer.Unbaked.MAP_CODEC);
+        Registry.register(BuiltInClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, CELLS, CellsItemRenderer.Unbaked.MAP_CODEC);
+        Registry.register(BuiltInClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, PICTURE, PictureItemRenderer.Unbaked.MAP_CODEC);
         registered = true;
     }
 

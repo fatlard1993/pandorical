@@ -19,7 +19,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.FormattedText;
@@ -47,6 +46,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 
+import net.minecraft.client.gui.GuiPipeline;
 /**
  * The sender's face beside each chat message a player sent: before their name in the message, or
  * at the start of its first line, as the player chooses under Pandorical's client settings.
@@ -378,10 +378,10 @@ public final class ChatFaces {
 		pose.translate(x, y);
 		int v = 8 + (flip ? 8 : 0);
 		int height = flip ? -8 : 8;
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 8.0F, v, FACE, FACE, 8, height, 64, 64, color);
+		graphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, 8.0F, v, FACE, FACE, 8, height, 64, 64, color);
 		if (hat) {
 			if (raised > 0) pose.scaleAround(1.0F + raised * 0.25F, FACE / 2.0F, FACE / 2.0F);
-			graphics.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 40.0F, v, FACE, FACE, 8, height, 64, 64, color);
+			graphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, 40.0F, v, FACE, FACE, 8, height, 64, 64, color);
 		}
 		pose.popMatrix();
 	}

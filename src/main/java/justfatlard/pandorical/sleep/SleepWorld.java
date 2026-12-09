@@ -107,7 +107,7 @@ public final class SleepWorld {
 	}
 
 	static double pull(MinecraftServer server) {
-		return Mth.clamp(amount(server, PULL), 5, 100) / 100.0;
+		return Math.clamp(amount(server, PULL), 5, 100) / 100.0;
 	}
 
 	/** How many must be asleep before the night speeds up: one, unless the sleeping percentage is waited for. */
@@ -315,7 +315,7 @@ public final class SleepWorld {
 			if (choices.enabled == null) choices.enabled = true;
 			JsonElement fastest = json.get("max_ticks_added");
 			if (fastest != null && fastest.isJsonPrimitive() && choices.fastest == null) {
-				choices.fastest = Mth.clamp(fastest.getAsInt() + 1, 2, SleepSpeed.MOST_FASTEST);
+				choices.fastest = Math.clamp(fastest.getAsInt() + 1, 2, SleepSpeed.MOST_FASTEST);
 			}
 			take(json, "use_sleep_percentage", WAIT_FOR_PERCENTAGE, choices);
 			take(json, "action_bar_messages", MESSAGES, choices);
@@ -348,7 +348,7 @@ public final class SleepWorld {
 	private static void hundredths(JsonObject json, String name, Choice<Integer> choice, int least, int most, SleepSpeed.Choices choices) {
 		JsonElement value = json.get(name);
 		if (value != null && value.isJsonPrimitive() && !choices.more.containsKey(choice.key())) {
-			choices.more.put(choice.key(), String.valueOf(Mth.clamp((int) Math.round(value.getAsDouble() * 100), least, most)));
+			choices.more.put(choice.key(), String.valueOf(Math.clamp((int) Math.round(value.getAsDouble() * 100), least, most)));
 		}
 	}
 }

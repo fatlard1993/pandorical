@@ -1,14 +1,16 @@
 package justfatlard.pandorical.trust;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import justfatlard.pandorical.api.Capabilities;
 import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.form.Forms;
 import justfatlard.pandorical.api.Trust;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +19,7 @@ import net.minecraft.world.level.gamerules.GameRules;
 import java.util.Arrays;
 import java.util.UUID;
 
+import net.minecraft.commands.CommandPermissionLevels;
 /**
  * {@code /pandorical trust}: the page, or the same choices by name for a console or a vanilla
  * client. Ops only. A player is named as a word rather than an entity, so one who is offline can be
@@ -35,29 +38,26 @@ public final class TrustCommand {
 
 		dispatcher.register(Commands.literal("pandorical")
 			.then(Commands.literal("trust")
-				.requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.executes(context -> show(context.getSource()))
 				.then(Commands.literal("everyone")
-					.then(Commands.argument("what", StringArgumentType.word()).suggests(TrustCommand::switches)
-						.then(Commands.argument("value", StringArgumentType.word())
-							.suggests((c, b) -> SharedSuggestionProvider.suggest(new String[] {"on", "off"}, b))
+					.then(Commands.argument("what", StringArgument.word()).suggests(SWITCHES)
+						.then(Commands.argument("value", StringArgument.word())
+							.suggests(SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(new String[] {"on", "off"}, b)))
 							.executes(context -> everyone(context.getSource(),
-								StringArgumentType.getString(context, "what"), StringArgumentType.getString(context, "value"))))))
-				.then(Commands.argument("player", StringArgumentType.word())
-					.suggests((context, builder) -> SharedSuggestionProvider.suggest(
-						TrustBook.get(context.getSource().getServer()).known().values(), builder))
-					.then(Commands.argument("what", StringArgumentType.word()).suggests(TrustCommand::switches)
-						.then(Commands.argument("value", StringArgumentType.word())
-							.suggests((c, b) -> SharedSuggestionProvider.suggest(new String[] {"on", "off", "default"}, b))
-							.executes(context -> player(context.getSource(), StringArgumentType.getString(context, "player"),
-								StringArgumentType.getString(context, "what"), StringArgumentType.getString(context, "value"))))))));
+								StringArgument.getString(context, "what"), StringArgument.getString(context, "value"))))))
+				.then(Commands.argument("player", StringArgument.word())
+					.suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggest(
+						TrustBook.get(server).known().values(), builder)))
+					.then(Commands.argument("what", StringArgument.word()).suggests(SWITCHES)
+						.then(Commands.argument("value", StringArgument.word())
+							.suggests(SuggestionProviders.serverOnly((server, c, b) -> SuggestionContext.suggest(new String[] {"on", "off", "default"}, b)))
+							.executes(context -> player(context.getSource(), StringArgument.getString(context, "player"),
+								StringArgument.getString(context, "what"), StringArgument.getString(context, "value"))))))));
 	}
 
-	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> switches(
-			com.mojang.brigadier.context.CommandContext<CommandSourceStack> context,
-			com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
-		return SharedSuggestionProvider.suggest(Arrays.stream(Trust.values()).map(Trust::id), builder);
-	}
+	private static final SuggestionProvider<CommandSourceStack> SWITCHES = SuggestionProviders.serverOnly(
+		(server, context, builder) -> SuggestionContext.suggest(Arrays.stream(Trust.values()).map(Trust::id), builder));
 
 	private static int show(CommandSourceStack source) {
 		if (source.getEntity() instanceof ServerPlayer op && Forms.wanted(op)) {

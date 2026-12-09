@@ -6,7 +6,7 @@ import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.protocol.SkinOverrideS2C;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PlayerSkinRenderCache;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import justfatlard.pandorical.client.render.PixelTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
@@ -65,7 +65,7 @@ public final class SkinOverrides {
 		}
 		// Registering over a live id leaks the old texture.
 		remove(payload.subject());
-		client.getTextureManager().register(id, new DynamicTexture(() -> id.toString(), image));
+		PixelTexture.of(id, image);
 
 		WORN.put(payload.subject(),
 			new Worn(id, payload.slim() ? PlayerModelType.SLIM : PlayerModelType.WIDE));
@@ -74,7 +74,7 @@ public final class SkinOverrides {
 	private static void remove(UUID subject) {
 		HEADS.remove(subject);
 		Worn worn = WORN.remove(subject);
-		if (worn != null) Minecraft.getInstance().getTextureManager().release(worn.texture);
+		if (worn != null) PixelTexture.release(worn.texture);
 	}
 
 	/** Null when there is no override. */

@@ -18,7 +18,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -27,6 +26,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 /**
  * A structure drawn at a scale, and a block with a shape of its own where it stands, as a client
  * takes them, each check paired with the way it could go wrong: the scale refused when it is no
@@ -265,9 +265,9 @@ public final class ScaledModels implements FabricClientGameTest {
 		context.waitFor(client -> ClientBlockMaterials.at(at) == planks && client.level.getBlockState(at.north()).is(Blocks.GLASS));
 
 		// What a step, a hit and a break ask for the sound: the material's here, the block's own next door.
-		check(context.computeOnClient(client -> ClientBlockMaterials.soundType(client.level.getBlockState(at), at)) == SoundType.WOOD,
+		check(context.computeOnClient(client -> ClientBlockMaterials.soundType(client.level.getBlockState(at), at)) == BlockSoundSets.WOOD,
 			"glass given planks as its material does not sound like wood");
-		check(context.computeOnClient(client -> ClientBlockMaterials.soundType(client.level.getBlockState(at.north()), at.north())) == SoundType.GLASS,
+		check(context.computeOnClient(client -> ClientBlockMaterials.soundType(client.level.getBlockState(at.north()), at.north())) == BlockSoundSets.GLASS,
 			"glass with no material set does not sound like glass");
 		check(context.computeOnClient(client -> ClientBlockMaterials.as(Blocks.AIR.defaultBlockState(), at)).isAir(),
 			"air took the material set where a block had been");

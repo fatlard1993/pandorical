@@ -58,12 +58,14 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
+        super.extractRenderState(context);
 
         // Over the slot items, under the tooltip.
         components.renderOverlays(context, mouseX, mouseY, delta);
-        this.extractTooltip(context, mouseX, mouseY);
         components.renderChat(this, context, mouseX, mouseY, delta);
     }
 
@@ -72,13 +74,16 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
      * {@code extractContents} draws widgets first, then slots.
      */
     @Override
-    public void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractContents(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         components.render(context, mouseX, mouseY, delta);
-        super.extractContents(context, mouseX, mouseY, delta);
+        super.extractContents(context);
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor context) {
     }
 
     @Override

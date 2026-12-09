@@ -34,12 +34,18 @@ public class DialComponent extends SpriteComponent {
     private float lastAimAngle = Float.NaN;
     private double lastMouseX;
     private long lastFrameNanos;
+    /** The cursor in window pixels: the handler keeps only the scaled position public. */
+    private static double windowX(net.minecraft.client.Minecraft minecraft) {
+        var window = minecraft.getWindow();
+        return minecraft.mouseHandler.getScaledXPos(window) * window.getGuiScale();
+    }
+
 
     @Override
     public void init(ComponentDef def, ComponentContext context) {
         super.init(def, context);
         readProps();
-        lastMouseX = context.minecraft().mouseHandler.xpos();
+        lastMouseX = windowX(context.minecraft());
         holdCursor();
     }
 
@@ -87,7 +93,7 @@ public class DialComponent extends SpriteComponent {
         lastFrameNanos = now;
 
         // Window pixels, not the scaled GUI coordinates, which round small movements away.
-        double x = context.minecraft().mouseHandler.xpos();
+        double x = windowX(context.minecraft());
         double travel = x - lastMouseX;
         lastMouseX = x;
         if (Math.abs(travel) > WARP_PIXELS) travel = 0;

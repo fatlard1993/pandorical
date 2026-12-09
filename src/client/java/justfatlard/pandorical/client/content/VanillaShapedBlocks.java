@@ -44,7 +44,7 @@ final class VanillaShapedBlocks {
                 break;
             }
         }
-        return BlockSetType.OAK;
+        return BlockSetType.DEFAULT_WOOD;
     }
 
     static boolean isOne(Block block) {

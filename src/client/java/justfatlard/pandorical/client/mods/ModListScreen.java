@@ -16,7 +16,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +25,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import net.minecraft.client.gui.GuiPipeline;
 /**
  * The mods the player's own game is running, drawn by that game: from the title screen, and on a
  * server without Pandorical, where the server-drawn mods screen is not on offer. Each mod's readme,
@@ -252,8 +252,11 @@ public final class ModListScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+		super.extractRenderState(graphics);
 		graphics.centeredText(font, title, width / 2, 8, WHITE);
 		int rows = Math.max(1, (bottom() - listTop()) / ROW);
 		int count = matching().size();
@@ -269,7 +272,7 @@ public final class ModListScreen extends Screen {
 		int x = paneX();
 		Identifier icon = entry.about() == null || entry.about().icon().isEmpty() ? null : Identifier.tryParse(entry.about().icon());
 		if (icon != null && ClientModIcons.drawable(icon)) {
-			graphics.blit(RenderPipelines.GUI_TEXTURED, icon, x, 24, 0.0F, 0.0F, ICON, ICON, ICON, ICON);
+			graphics.blit(GuiPipeline.TEXTURED, icon, x, 24, 0.0F, 0.0F, ICON, ICON, ICON, ICON);
 			x += ICON + 6;
 		}
 		int room = paneX() + paneW() - x;

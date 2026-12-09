@@ -39,9 +39,9 @@ public abstract class PortalCrossingScreenMixin {
 	}
 
 	@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
-		target = "Lnet/minecraft/client/gui/screens/LevelLoadingScreen;extractChunksForRendering(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIIILnet/minecraft/server/level/progress/ChunkLoadStatusView;)V"))
+		target = "Lnet/minecraft/client/gui/screens/LevelLoadingScreen;extractChunksForRendering(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIIILnet/minecraft/server/level/progress/ChunkLoadStatusView;Z)V"))
 	private void pandorical$noChunks(GuiGraphicsExtractor graphics, int x, int y, int size, int margin, ChunkLoadStatusView view,
-			Operation<Void> original) {
-		if (!pandorical$bare()) original.call(graphics, x, y, size, margin, view);
+			boolean flag, Operation<Void> original) {
+		if (!pandorical$bare()) original.call(graphics, x, y, size, margin, view, flag);
 	}
 }

@@ -4,7 +4,6 @@ import justfatlard.pandorical.api.ComponentType;
 import justfatlard.pandorical.protocol.ComponentDef;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.MapRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.data.AtlasIds;
@@ -19,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.client.gui.GuiPipeline;
 /** A map as a north-up HUD minimap. The {@code rotate} prop means the player holds a compass. */
 public class MapComponent extends AbstractComponent {
     private static final float MAP_PIXELS = 128.0f;
@@ -185,7 +185,7 @@ public class MapComponent extends AbstractComponent {
         int mapY = y + border;
         float scale = mapSize / MAP_PIXELS;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, CHECKERBOARD_TEXTURE,
+        graphics.blit(GuiPipeline.TEXTURED, CHECKERBOARD_TEXTURE,
             x, y, 0.0F, 0.0F, footprint, footprint, footprint, footprint);
 
         // The map's own markers stay for vanilla to draw, as it draws a held map's: an explorer
@@ -280,7 +280,7 @@ public class MapComponent extends AbstractComponent {
             npose.translate(nx + size / 2.0f, ny + size / 2.0f);
             npose.rotate((float) Math.toRadians(bearing - facingFromNorth));
             npose.translate(-size / 2.0f, -size / 2.0f);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, needleTexture, 0, 0, 0.0F, 0.0F,
+            graphics.blit(GuiPipeline.TEXTURED, needleTexture, 0, 0, 0.0F, 0.0F,
                 size, size, size, size);
             npose.popMatrix();
         }

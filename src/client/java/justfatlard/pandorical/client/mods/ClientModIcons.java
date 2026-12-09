@@ -9,7 +9,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import justfatlard.pandorical.client.render.PixelTexture;
 import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
@@ -70,8 +70,8 @@ public final class ClientModIcons {
 			return false;
 		}
 		// Registering over a live id leaks the old texture.
-		if (REGISTERED.remove(id)) Minecraft.getInstance().getTextureManager().release(id);
-		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
+		REGISTERED.remove(id);
+		PixelTexture.of(id, image);
 		REGISTERED.add(id);
 		return true;
 	}

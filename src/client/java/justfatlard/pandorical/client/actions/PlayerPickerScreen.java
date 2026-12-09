@@ -74,8 +74,11 @@ final class PlayerPickerScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+		super.extractRenderState(graphics);
 		List<PlayerInfo> players = others();
 		if (players.isEmpty()) {
 			graphics.centeredText(font, Component.literal("Nobody else is here"), width / 2, height / 2 - 10, 0xFFFFFFFF);
@@ -115,7 +118,7 @@ final class PlayerPickerScreen extends Screen {
 		}
 
 		@Override
-		protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		protected void extractContents(GuiGraphicsExtractor graphics) {
 			extractDefaultSprite(graphics);
 			if (picked.contains(info.getProfile().name())) {
 				graphics.fill(getX(), getY(), getX() + width, getY() + 2, SELECTED);

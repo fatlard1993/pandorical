@@ -86,6 +86,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import net.minecraft.core.WritableRegistry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 public class PandoricalClient implements ClientModInitializer {
     private static final List<String> CLIENT_CAPABILITIES = Capabilities.CLIENT;
 
@@ -183,7 +185,7 @@ public class PandoricalClient implements ClientModInitializer {
             }
         });
 
-        MenuScreens.register(Pandorical.MENU_TYPE, PandoricalClient::createContainerScreen);
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN, Pandorical.MENU_TYPE, PandoricalClient::createContainerScreen);
 
         registerConfigPhaseReceivers();
         registerClientHandlers();

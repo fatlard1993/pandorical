@@ -1122,7 +1122,7 @@ public final class Runner {
 			this.opened = opened;
 			this.phase = Phase.OPEN;
 			this.ticks = 1;
-			boolean willDo = taking ? Containers.firstSlot(opened.container(), wanted) >= 0 : hasRoomFor(opened.container(), body.getMainHandItem());
+			boolean willDo = taking ? Containers.firstSlot(opened.getBlockEntityContainer(level), wanted) >= 0 : hasRoomFor(opened.getBlockEntityContainer(level), body.getMainHandItem());
 			this.showing = taking
 				? willDo ? ContainerInteractionState.PICKUP_ITEM : ContainerInteractionState.PICKUP_NO_ITEM
 				: willDo ? ContainerInteractionState.PLACE_ITEM : ContainerInteractionState.PLACE_NO_ITEM;
@@ -1138,7 +1138,7 @@ public final class Runner {
 		if (this.showing != null) this.worker.showOpen(opened, this.showing, this.ticks);
 		if (this.ticks++ < OPEN_TICKS) return;
 
-		Container container = opened.container();
+		Container container = opened.getBlockEntityContainer(level);
 		boolean done;
 		if (taking) {
 			int slot = Containers.firstSlot(container, stack -> this.matches(item, stack));
@@ -1170,7 +1170,7 @@ public final class Runner {
 	private void closeLid(LivingEntity body) {
 		TransportItemTarget opened = this.opened;
 		if (opened != null && body instanceof net.minecraft.world.entity.ContainerUser user
-			&& opened.container().getEntitiesWithContainerOpen().contains(user)) opened.container().stopOpen(user);
+			&& opened.getBlockEntityContainer(body.level()).getEntitiesWithContainerOpen().contains(user)) opened.getBlockEntityContainer(body.level()).stopOpen(user);
 		this.worker.closed();
 		this.opened = null;
 		this.showing = null;
@@ -1248,7 +1248,7 @@ public final class Runner {
 			if (container == null) return true;
 			BlockEntity blockEntity = level.getBlockEntity(pos);
 			TransportItemTarget opened = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
-			return opened != null && container.test(opened.container(), pos);
+			return opened != null && container.test(opened.getBlockEntityContainer(level), pos);
 		};
 		return this.findWhere(level, body, target, fits, true);
 	}
@@ -1460,9 +1460,9 @@ public final class Runner {
 		BlockEntity blockEntity = from == null ? null : level.getBlockEntity(from);
 		TransportItemTarget target = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
 		boolean canPut = target != null && rights().mayOpenContainer(level, this.worker.owner(), from, target.state(), blockEntity)
-			&& hasRoomFor(target.container(), body.getMainHandItem());
+			&& hasRoomFor(target.getBlockEntityContainer(level), body.getMainHandItem());
 		if (canPut && Reach.canWork(level, body, from, target.state())) {
-			body.setItemSlot(EquipmentSlot.MAINHAND, Containers.insert(target.container(), body.getMainHandItem()));
+			body.setItemSlot(EquipmentSlot.MAINHAND, Containers.insert(target.getBlockEntityContainer(level), body.getMainHandItem()));
 		} else if (canPut && this.ticks++ < WALK_GIVE_UP) {
 			this.worker.walkToward(from);
 			return;

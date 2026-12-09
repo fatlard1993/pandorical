@@ -29,7 +29,7 @@ public class ItemFrameReliefMixin {
     @WrapOperation(
         method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemFrameRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
         at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/MapRenderer;render(Lnet/minecraft/client/renderer/state/MapRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ZI)V"))
+            target = "Lnet/minecraft/client/renderer/MapRenderer;submit(Lnet/minecraft/client/renderer/state/MapRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ZI)V"))
     private void pandorical$drawRelief(MapRenderer renderer, MapRenderState map, PoseStack poseStack,
             SubmitNodeCollector collector, boolean showOnlyFrame, int light, Operation<Void> original,
             @Local(argsOnly = true) ItemFrameRenderState state) {

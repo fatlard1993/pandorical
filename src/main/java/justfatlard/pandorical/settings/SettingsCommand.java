@@ -3,7 +3,7 @@ package justfatlard.pandorical.settings;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import justfatlard.pandorical.api.Capabilities;
 import justfatlard.pandorical.api.PandoricalApi;
@@ -63,20 +63,20 @@ public final class SettingsCommand {
                 .executes(context -> open(context.getSource(), settings))
                 .then(Commands.literal("list").executes(context -> list(context.getSource(), settings)))
                 .then(Commands.literal("reset")
-                    .then(Commands.argument("mod", StringArgumentType.word())
+                    .then(Commands.argument("mod", StringArgument.word())
                         .executes(context -> reset(context.getSource(), settings,
-                            StringArgumentType.getString(context, "mod"), null))
-                        .then(Commands.argument("key", StringArgumentType.word())
+                            StringArgument.getString(context, "mod"), null))
+                        .then(Commands.argument("key", StringArgument.word())
                             .executes(context -> reset(context.getSource(), settings,
-                                StringArgumentType.getString(context, "mod"),
-                                StringArgumentType.getString(context, "key"))))))
-                .then(Commands.argument("mod", StringArgumentType.word())
-                    .then(Commands.argument("key", StringArgumentType.word())
-                        .then(Commands.argument("value", StringArgumentType.greedyString())
+                                StringArgument.getString(context, "mod"),
+                                StringArgument.getString(context, "key"))))))
+                .then(Commands.argument("mod", StringArgument.word())
+                    .then(Commands.argument("key", StringArgument.word())
+                        .then(Commands.argument("value", StringArgument.greedyString())
                             .executes(context -> set(context.getSource(), settings,
-                                StringArgumentType.getString(context, "mod"),
-                                StringArgumentType.getString(context, "key"),
-                                StringArgumentType.getString(context, "value"))))))));
+                                StringArgument.getString(context, "mod"),
+                                StringArgument.getString(context, "key"),
+                                StringArgument.getString(context, "value"))))))));
     }
 
     private static int open(CommandSourceStack source, SettingsRegistry settings) throws CommandSyntaxException {

@@ -14,7 +14,7 @@ import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -24,12 +24,12 @@ import justfatlard.pandorical.protocol.PortalViewS2C;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -38,7 +38,9 @@ import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -79,7 +81,7 @@ public final class PortalViews {
 
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("pandorical", "portal_view");
 
-    private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
+    private static final RenderPipeline PIPELINE = RenderPipeline.builder()
         .withLocation(Identifier.fromNamespaceAndPath("pandorical", "pipeline/portal_view"))
         .withVertexShader(Identifier.fromNamespaceAndPath("pandorical", "core/portal_view"))
         .withFragmentShader(Identifier.fromNamespaceAndPath("pandorical", "core/portal_view"))
@@ -91,10 +93,10 @@ public final class PortalViews {
         .withColorTargetState(ColorTargetState.DEFAULT)
         .withDepthStencilState(DepthStencilState.DEFAULT)
         .withCull(false)
-        .build());
+        .build();
 
     private static final RenderType SHEET = RenderType.create("pandorical_portal_view",
-        RenderSetup.builder(PIPELINE)
+        RenderSetup.builder(stage -> stage == null ? PIPELINE : null)
             .withTexture("Sampler0", TEXTURE, () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
             .createRenderSetup());
 
@@ -261,7 +263,7 @@ public final class PortalViews {
     public static void register() {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             texture = new ViewTexture();
-            client.getTextureManager().register(TEXTURE, texture);
+            client.getTextureManager().registerProvider(TEXTURE, new ExternalTextureProvider(texture, (id, out) -> {}));
         });
         ClientPlayNetworking.registerGlobalReceiver(PortalViewS2C.TYPE, (payload, context) -> context.client().execute(() -> {
             ClientLevel level = context.client().level;
@@ -328,7 +330,7 @@ public final class PortalViews {
         try (
             FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(submits);
             RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Pandorical portal view", texture.colorView(), Optional.of(now.sky), texture.depthView(), OptionalDouble.of(0.0))
+                () -> "Pandorical portal view", RenderPassLayouts.COLOR_DEPTH, texture.colorView(), Optional.of(now.sky), texture.depthView(), OptionalDouble.of(0.0))
         ) {
             RenderSystem.bindDefaultUniforms(pass);
             FeatureRenderDispatcher.renderAllFeatures(pass, frame);
@@ -338,7 +340,7 @@ public final class PortalViews {
         drawnThisFrame = true;
     }
 
-    private static void submitSheet(LevelRenderContext context) {
+    private static void submitSheet(LevelSubmitContext context) {
         View now = current();
         if (!drawnThisFrame || now == null) return;
         Vec3 eye = context.levelState().cameraRenderState.pos;
@@ -370,7 +372,9 @@ public final class PortalViews {
     }
 
     /** A colour and depth target the shader samples by name, resized to the window as it changes. */
-    private static final class ViewTexture extends AbstractTexture {
+    private static final class ViewTexture implements TextureHandle {
+        private GpuTexture texture;
+        private GpuTextureView textureView;
         private GpuTexture depth;
         private GpuTextureView depthView;
 
@@ -393,8 +397,20 @@ public final class PortalViews {
         }
 
         @Override
-        public void close() {
-            super.close();
+        public GpuTextureView textureView() {
+            return this.textureView;
+        }
+
+        @Override
+        public GpuSampler sampler() {
+            return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        }
+
+        void close() {
+            if (this.textureView != null) this.textureView.close();
+            if (this.texture != null) this.texture.close();
+            this.textureView = null;
+            this.texture = null;
             if (this.depthView != null) this.depthView.close();
             if (this.depth != null) this.depth.close();
             this.depthView = null;

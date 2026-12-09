@@ -69,7 +69,7 @@ public final class Tool {
 		List<ItemStack> drops = rightTool(state, tool) ? Block.getDrops(state, level, pos, blockEntity, breaker, tool) : List.of();
 		level.destroyBlockProgress(breaker.getId(), pos, -1);
 		level.destroyBlock(pos, false, breaker);
-		state.spawnAfterBreak(level, pos, tool, true);
+		state.spawnAfterBreak(level, pos, tool, true, breaker);
 		if (tool == held && hardness > 0F && held.isDamageableItem()) held.hurtAndBreak(1, holder, EquipmentSlot.MAINHAND);
 		return drops;
 	}
