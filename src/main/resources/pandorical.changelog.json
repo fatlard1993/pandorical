@@ -4,6 +4,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.45.7": [
+      "A skin the server dresses a player in shows on their face in the tab list, the Other Players and friends screens and the spectator menu, not only on them.",
+      "The narrator reads the pack's slots by column and row again with a mod's extra inventory slots installed, and reads those slots as a group named for the mod."
+    ],
     "15.45.6": [
       "A Pandorical screen shows its items and takes clicks in its slots again: on 26.4 every slot was drawn and clicked offscreen, so a hopper filter, a fletching bench or a bag opened looking empty."
     ],
