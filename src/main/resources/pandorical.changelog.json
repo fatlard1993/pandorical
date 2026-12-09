@@ -4,6 +4,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.45.5": [
+      "A server's modded items show in the creative tabs where its mods put them, beside their vanilla kin, rather than at the end of a tab guessed from the item's name.",
+      "Runs on minecraft 26.4, and needs it: built against 26.4, fabric api 0.169.2 and loader 0.20.1."
+    ],
     "15.45.4": [
       "The test kit checks that a mod's items sit beside their vanilla kin in the creative tabs, and that it registers no tab of its own."
     ],
