@@ -83,7 +83,8 @@ public final class SkinOverrides {
 		if (worn == null) return null;
 
 		Patched last = worn.last;
-		if (last != null && last.theirs() == theirs) return last.worn();
+		if (last != null && (last.theirs() == theirs || last.worn() == theirs)) return last.worn();
+		if (theirs.body().id().equals(worn.texture)) return theirs;
 		// Patched, not rebuilt: the cape, elytra and secure flag stay the player's.
 		PlayerSkin patched = theirs.with(PlayerSkin.Patch.create(
 			// Both ids explicit: the one-argument form derives a resource pack path, which this lacks.
