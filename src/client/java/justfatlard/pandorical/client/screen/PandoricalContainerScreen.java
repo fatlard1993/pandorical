@@ -49,6 +49,15 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
         );
 
         components.rebuild(screenDef.components(), context, this.leftPos, this.topPos);
+        syncSlotWidgets();
+    }
+
+    /**
+     * Each slot is drawn, clicked and focused through a widget built from the slot's position at the time, and the
+     * components place the slots only after super.init has built them, so a move means building them again.
+     */
+    private void syncSlotWidgets() {
+        if (menu.takeSlotsMoved()) updateSlotWidgets();
     }
 
     @Override
@@ -133,6 +142,7 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
 
     public void applyUpdates(List<ComponentUpdate> updates) {
         components.applyUpdates(updates);
+        syncSlotWidgets();
     }
 
     /** The recipe book category this screen crafts from, for a recipe-book mod to read. */

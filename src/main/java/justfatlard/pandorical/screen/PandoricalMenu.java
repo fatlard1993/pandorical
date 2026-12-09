@@ -26,6 +26,7 @@ public class PandoricalMenu extends AbstractContainerMenu {
     private final Set<Integer> readOnlySlots;
     private Runnable slotChangeCallback;
     private Runnable removedCallback;
+    private boolean slotsMoved;
 
     /** Client only: the slot count of the definition sent just before the menu; negative if unknown. */
     private static IntSupplier incomingModSlots = () -> -1;
@@ -185,9 +186,23 @@ public class PandoricalMenu extends AbstractContainerMenu {
     public void setRemovedCallback(Runnable callback) { this.removedCallback = callback; }
 
     public void repositionSlot(int slotIndex, int x, int y) {
-        if (slotIndex >= 0 && slotIndex < this.slots.size()) {
-            ((IMutableSlot) this.slots.get(slotIndex)).pandorical$setPosition(x, y);
-        }
+        if (slotIndex < 0 || slotIndex >= this.slots.size()) return;
+
+        Slot slot = this.slots.get(slotIndex);
+
+        if (slot.x == x && slot.y == y) return;
+
+        ((IMutableSlot) slot).pandorical$setPosition(x, y);
+        slotsMoved = true;
+    }
+
+    /** Whether a slot has moved since this was last asked, for the screen to rebuild what it draws them with. */
+    public boolean takeSlotsMoved() {
+        boolean moved = slotsMoved;
+
+        slotsMoved = false;
+
+        return moved;
     }
 
     /**
