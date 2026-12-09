@@ -49,6 +49,7 @@
     "DisplaySpinStateMixin",
     "InteractiveSyncMixin",
     "InventoryButtonClickMixin",
+    "ExtraSlotGroupsMixin",
     "InventoryMenuClientMixin",
     "EntityRenderersAddedMixin",
     "InventoryScreenMixin",
