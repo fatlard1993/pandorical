@@ -2004,6 +2004,43 @@ slot they already know the name of. A slot written on respawn must be written fr
 extra slots across from the default phase, and anything written before that is overwritten with
 the dead player's copy.
 
+## Ambience
+
+Richer ambience, a client setting, layers vanilla's own sounds by where the player is. What it
+plays is data: each strand is `assets/<namespace>/ambience/<name>.json` in any resource pack or
+mod, read again on every resource reload (F3+T). A mod gives its dimension or biomes a sound of
+their own by shipping strands; a pack retunes one of Pandorical's by the same path
+(`assets/pandorical/ambience/birds.json`), or silences it with `"amount": "0"`.
+
+```json
+{
+  "family": "day",
+  "kind": "call",
+  "sound": "minecraft:entity.parrot.ambient",
+  "volume": 0.18,
+  "pitch": [1.4, 1.9],
+  "amount": "outside * daylight * biome(\"#c:is_forest\") * (dawn ? 14 : 5)",
+  "muffled": true
+}
+```
+
+- `kind`: a `bed` loops beneath everything, and `amount` is its share of `volume`, faded toward;
+  a `call` plays now and then from around the player, and `amount` is how many times a minute.
+- `family`: `wind`, `water`, `day`, `night`, `underground`, `strange` or `village`, each a toggle
+  the player has; anything else falls under "Added by mods and packs".
+- `pitch`: one number, or a range picked from each time. `muffled`: a call heard from indoors
+  comes in quieter. `"from": "bell"`: a call rings from the nearest bell.
+- `amount` is arithmetic over the surroundings: `+ - * /`, comparisons, `&& || !` (true is 1),
+  `a ? b : c`, `clamp(x)`, `clamp(x, lo, hi)`, `min`, `max`, `abs`, and `biome("#tag" or "id")`,
+  `block("#tag" or "id")` and `dimension("id")`. The names, most of them 0 to 1: `overworld nether
+  end submerged open underground indoors outdoors outside cavern altitude daylight night dawn dusk
+  full_moon rain snow thunder storm_coming after_rain gust insects eyeblossoms_open creaking_active
+  temperature forest jungle taiga swamp grassland savanna desert badlands snowy beach ocean river
+  peaks pale_garden mushroom deep_dark lush_caves dripstone_caves leaves water lava ice flowers
+  crops bell`. A strand naming anything else is left out when it loads, and the log says why.
+- `/ambience` prints what the player is in and each strand's share; "Show what's playing" in the
+  setting keeps that on screen while tuning.
+
 ## For client-side mods
 
 A mod with no server half reaches Pandorical from the client. What the suite's client mods use:

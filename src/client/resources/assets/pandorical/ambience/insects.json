@@ -1,0 +1,12 @@
+{
+  "family": "night",
+  "kind": "call",
+  "sound": "minecraft:block.firefly_bush.idle",
+  "volume": 0.45,
+  "pitch": [
+    0.9,
+    1.2
+  ],
+  "amount": "insects && rain < 0.5 ? outside * (1 - snowy) * (8 + crops * 10) : 0",
+  "muffled": true
+}

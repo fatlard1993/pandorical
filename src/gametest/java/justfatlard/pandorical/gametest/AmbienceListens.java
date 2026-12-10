@@ -1,0 +1,80 @@
+package justfatlard.pandorical.gametest;
+
+import justfatlard.pandorical.client.ambience.Ambience;
+import justfatlard.pandorical.client.ambience.Expression;
+import justfatlard.pandorical.client.ambience.Strand;
+import justfatlard.pandorical.client.ambience.Strands;
+import justfatlard.pandorical.client.ambience.Surroundings;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+
+/**
+ * Richer ambience is off until turned on; its strands load from the resource packs and name only
+ * sounds the game has, and their amounts work out and refuse unknown names. On, it looks around,
+ * knows noon from midnight and lays a wind bed under an open sky.
+ */
+public final class AmbienceListens implements FabricClientGameTest {
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		Smoke.run(context, "pandorical", session -> {
+			if (context.computeOnClient(client -> Ambience.on())) throw new AssertionError("richer ambience is on by default");
+
+			var strands = context.computeOnClient(client -> Strands.all());
+			if (strands.size() < 20) throw new AssertionError("only " + strands.size() + " ambience strands loaded: " + strands);
+			for (Strand strand : strands) {
+				if (context.computeOnClient(client -> client.getSoundManager().getSoundEvent(strand.sound())) == null) {
+					throw new AssertionError("ambience strand " + strand.id() + " names " + strand.sound() + ", which the game has no sound for");
+				}
+			}
+			expect(Expression.parse("clamp(2 - 3) + (1 < 2 ? 0.5 : 9) * max(2, 4) / 4").at(Surroundings.NOWHERE), 0.5);
+			try {
+				Expression.parse("forest * nowhere");
+				throw new AssertionError("an amount naming nothing the surroundings have was taken");
+			} catch (IllegalArgumentException expected) {
+			}
+
+			session.onServer(server -> {
+				run(server, "weather clear");
+				run(server, "time set noon");
+			});
+			context.runOnClient(client -> offer("ambience", "true"));
+			session.waitTicks(60);
+			Surroundings noon = context.computeOnClient(client -> Ambience.surroundings());
+			if (!noon.is("overworld")) throw new AssertionError("in the overworld the ambience does not know it");
+			if (!(noon.get("daylight") > 0.8F)) throw new AssertionError("at noon the ambience reads daylight " + noon.get("daylight"));
+			if (!(noon.get("open") > 0.5F)) throw new AssertionError("standing in the open, the ambience reads the sky " + noon.get("open") + " open");
+			if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
+				throw new AssertionError("under an open sky no wind bed is sounding: " + context.computeOnClient(client -> Ambience.beds()));
+			}
+
+			session.onServer(server -> run(server, "time set midnight"));
+			session.waitTicks(60);
+			Surroundings midnight = context.computeOnClient(client -> Ambience.surroundings());
+			if (!(midnight.get("daylight") < 0.3F)) throw new AssertionError("at midnight the ambience reads daylight " + midnight.get("daylight"));
+
+			context.runOnClient(client -> offer("ambience", "false"));
+			session.waitTicks(5);
+			if (context.computeOnClient(client -> Ambience.surroundings()) != Surroundings.NOWHERE) {
+				throw new AssertionError("turned off, the ambience still keeps its surroundings");
+			}
+			System.out.println("[pandorical-test] ambience passed");
+		});
+	}
+
+	private static void expect(double got, double wanted) {
+		if (Math.abs(got - wanted) > 1e-9) throw new AssertionError("expected " + wanted + ", got " + got);
+	}
+
+	private static void run(net.minecraft.server.MinecraftServer server, String command) {
+		server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
+	}
+
+	private static void offer(String key, String value) {
+		var setting = justfatlard.pandorical.client.settings.ClientSettings.INSTANCE.groupOf("pandorical").items().stream()
+			.filter(item -> item.key.equals(key)).findFirst()
+			.orElseThrow(() -> new AssertionError("Pandorical's client settings have no " + key));
+		String refused = setting.offer(value);
+		if (refused != null) throw new AssertionError(key + " refused " + value + ": " + refused);
+	}
+}

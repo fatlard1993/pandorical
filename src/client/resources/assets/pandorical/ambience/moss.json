@@ -1,0 +1,11 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.pale_hanging_moss.idle",
+  "volume": 0.35,
+  "pitch": [
+    0.8,
+    1.0
+  ],
+  "amount": "pale_garden * 4"
+}

@@ -1,0 +1,12 @@
+{
+  "family": "night",
+  "kind": "call",
+  "sound": "minecraft:entity.fox.ambient",
+  "volume": 0.25,
+  "pitch": [
+    0.8,
+    1.0
+  ],
+  "amount": "outside * night * (taiga + snowy * 0.5 + forest * 0.3) * 1.2",
+  "muffled": true
+}

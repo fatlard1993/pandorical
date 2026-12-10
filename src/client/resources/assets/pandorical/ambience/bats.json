@@ -1,0 +1,11 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:entity.bat.ambient",
+  "volume": 0.15,
+  "pitch": [
+    0.9,
+    1.1
+  ],
+  "amount": "overworld * underground * (1 - deep_dark) * 0.8"
+}

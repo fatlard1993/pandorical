@@ -1,0 +1,279 @@
+package justfatlard.pandorical.client.ambience;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBiomeTags;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.MoonPhase;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BellBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Where the player is, as an ear would take it in, by the names a strand's amount is written in.
+ * Most run 0 to 1; {@code altitude} is blocks above sea level and {@code temperature} the biome's.
+ * A look around is taken every couple of seconds; {@code gust}, {@code storm_coming} and
+ * {@code after_rain} move between looks and are kept by the ambience itself.
+ *
+ * <p>Biomes are read by the convention tags, so a mod's forest sounds like a forest.
+ */
+public final class Surroundings {
+    /** Every name an amount may use. */
+    public static final Set<String> NAMES = Set.of(
+        "overworld", "nether", "end", "submerged",
+        "open", "underground", "indoors", "outdoors", "outside", "cavern", "altitude",
+        "daylight", "night", "dawn", "dusk", "full_moon",
+        "rain", "snow", "thunder", "storm_coming", "after_rain", "gust",
+        "insects", "eyeblossoms_open", "creaking_active", "temperature",
+        "forest", "jungle", "taiga", "swamp", "grassland", "savanna", "desert", "badlands", "snowy",
+        "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
+        "deep_dark", "lush_caves", "dripstone_caves",
+        "leaves", "water", "lava", "ice", "flowers", "crops", "bell");
+
+    public static final Surroundings NOWHERE = new Surroundings(null, List.of(), List.of(), null);
+
+    private final Map<String, Float> values = new HashMap<>();
+    private final @Nullable Identifier dimension;
+    private final List<Holder<Biome>> biomes;
+    private final List<BlockState> blocks;
+    private final @Nullable BlockPos bell;
+    private final Map<String, Float> asked = new HashMap<>();
+
+    private Surroundings(@Nullable Identifier dimension, List<Holder<Biome>> biomes, List<BlockState> blocks, @Nullable BlockPos bell) {
+        this.dimension = dimension;
+        this.biomes = biomes;
+        this.blocks = blocks;
+        this.bell = bell;
+    }
+
+    public float get(String name) {
+        return values.getOrDefault(name, 0.0F);
+    }
+
+    void set(String name, float value) {
+        values.put(name, value);
+    }
+
+    public boolean is(String name) {
+        return get(name) != 0.0F;
+    }
+
+    /** The nearest bell heard, if any, for a strand that rings from it. */
+    public @Nullable BlockPos bell() {
+        return bell;
+    }
+
+    /** The share of the land around that is this biome, or in this tag when it starts with #. */
+    public float biome(String name) {
+        return asked.computeIfAbsent("biome " + name, key -> {
+            if (biomes.isEmpty()) return 0.0F;
+            int n = 0;
+            if (name.startsWith("#")) {
+                TagKey<Biome> tag = TagKey.create(Registries.BIOME, Identifier.parse(name.substring(1)));
+                for (Holder<Biome> biome : biomes) if (biome.is(tag)) n++;
+            } else {
+                ResourceKey<Biome> id = ResourceKey.create(Registries.BIOME, Identifier.parse(name));
+                for (Holder<Biome> biome : biomes) if (biome.is(id)) n++;
+            }
+            return n / (float) biomes.size();
+        });
+    }
+
+    /** How much of what is near is this block, or in this tag; a tenth of the blocks around is already all of it. */
+    public float block(String name) {
+        return asked.computeIfAbsent("block " + name, key -> {
+            if (blocks.isEmpty()) return 0.0F;
+            int n = 0;
+            if (name.startsWith("#")) {
+                TagKey<Block> tag = TagKey.create(Registries.BLOCK, Identifier.parse(name.substring(1)));
+                for (BlockState state : blocks) if (state.is(tag)) n++;
+            } else {
+                Identifier id = Identifier.parse(name);
+                for (BlockState state : blocks) if (state.typeHolder().is(id)) n++;
+            }
+            return share(n, blocks.size());
+        });
+    }
+
+    public float dimension(String name) {
+        return dimension != null && dimension.equals(Identifier.parse(name)) ? 1.0F : 0.0F;
+    }
+
+    private static float share(int count, int samples) {
+        return samples == 0 ? 0.0F : Math.min(1.0F, count * 10.0F / samples);
+    }
+
+    /** Biome samples across a square this many blocks from the player each way. */
+    private static final int BIOME_REACH = 48;
+    private static final int BIOME_STEP = 24;
+    /** Columns tested for open sky, out to this far. */
+    private static final int SKY_REACH = 10;
+    private static final int SKY_SAMPLES = 24;
+    /** Blocks sampled at random within this many blocks. */
+    private static final int BLOCK_REACH = 14;
+    private static final int BLOCK_SAMPLES = 320;
+    /** A bell this far off is still heard, faintly. */
+    private static final int BELL_REACH = 96;
+
+    /** A fresh look around; {@code before} tells morning from evening, since the light alone is the same at both. */
+    public static Surroundings survey(ClientLevel level, Player player, RandomSource random, Surroundings before) {
+        Vec3 eye = player.getEyePosition();
+        BlockPos at = BlockPos.containing(eye);
+        boolean overworldLike = level.dimension() == Level.OVERWORLD
+            || level.dimension() != Level.NETHER && level.dimension() != Level.END
+                && level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling();
+
+        List<Holder<Biome>> biomes = new ArrayList<>();
+        for (int dx = -BIOME_REACH; dx <= BIOME_REACH; dx += BIOME_STEP) {
+            for (int dz = -BIOME_REACH; dz <= BIOME_REACH; dz += BIOME_STEP) {
+                int x = at.getX() + dx, z = at.getZ() + dz;
+                biomes.add(level.getBiome(new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z)));
+            }
+        }
+        List<BlockState> blocks = new ArrayList<>(BLOCK_SAMPLES);
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+        int air = 0;
+        for (int i = 0; i < BLOCK_SAMPLES; i++) {
+            probe.set(at.getX() + random.nextInt(BLOCK_REACH * 2 + 1) - BLOCK_REACH,
+                at.getY() + random.nextInt(BLOCK_REACH + 1) - BLOCK_REACH / 2,
+                at.getZ() + random.nextInt(BLOCK_REACH * 2 + 1) - BLOCK_REACH);
+            BlockState state = level.getBlockState(probe);
+            blocks.add(state);
+            if (state.isAir()) air++;
+        }
+        BlockPos bell = nearestBell(level, at);
+
+        Surroundings s = new Surroundings(level.dimension().identifier(), biomes, blocks, bell);
+        s.set("overworld", overworldLike ? 1 : 0);
+        s.set("nether", level.dimension() == Level.NETHER ? 1 : 0);
+        s.set("end", level.dimension() == Level.END ? 1 : 0);
+        s.set("submerged", player.isEyeInFluid(FluidTags.WATER) ? 1 : 0);
+
+        int openColumns = 0;
+        for (int i = 0; i < SKY_SAMPLES; i++) {
+            double angle = i * (Math.PI * 2 / SKY_SAMPLES);
+            double reach = (i % 3) * SKY_REACH / 2.0;
+            if (eye.y >= level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(eye.x + Math.cos(angle) * reach), Mth.floor(eye.z + Math.sin(angle) * reach))) {
+                openColumns++;
+            }
+        }
+        float open = openColumns / (float) SKY_SAMPLES;
+        float depth = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()) - (float) eye.y;
+        float underground = open > 0.0F ? 0.0F : Math.clamp((depth - 4.0F) / 20.0F, 0.0F, 1.0F);
+        boolean covered = eye.y < level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ());
+        float indoors = covered && overworldLike ? (1.0F - open) * (1.0F - underground) : 0.0F;
+        float outdoors = overworldLike && !s.is("submerged") ? open * (1.0F - underground) : 0.0F;
+        s.set("open", open);
+        s.set("underground", underground);
+        s.set("indoors", indoors);
+        s.set("outdoors", outdoors);
+        // Heard through walls: what is outside comes in at a third.
+        s.set("outside", s.is("submerged") ? 0 : Math.min(1.0F, outdoors + indoors * 0.35F));
+        s.set("cavern", underground * Math.clamp((air / (float) BLOCK_SAMPLES - 0.3F) / 0.5F, 0.0F, 1.0F));
+        s.set("altitude", (float) eye.y - level.getSeaLevel());
+
+        float daylight = overworldLike ? level.environmentAttributes().getDimensionValue(EnvironmentAttributes.SKY_LIGHT_LEVEL) / 15.0F : 0.0F;
+        float previous = before.get("daylight");
+        boolean twilight = daylight > 0.2F && daylight < 0.85F && before != NOWHERE;
+        s.set("daylight", daylight);
+        s.set("night", overworldLike ? 1.0F - daylight : 0.0F);
+        s.set("dawn", twilight && daylight > previous ? 1 : twilight && daylight == previous ? before.get("dawn") : 0);
+        s.set("dusk", twilight && daylight < previous ? 1 : twilight && daylight == previous ? before.get("dusk") : 0);
+        s.set("full_moon", level.environmentAttributes().getValue(EnvironmentAttributes.MOON_PHASE, eye) == MoonPhase.FULL_MOON ? 1 : 0);
+        s.set("insects", level.environmentAttributes().getValue(EnvironmentAttributes.FIREFLY_BUSH_SOUNDS, eye) ? 1 : 0);
+        s.set("eyeblossoms_open", level.environmentAttributes().getValue(EnvironmentAttributes.EYEBLOSSOM_OPEN, eye).toBoolean(false) ? 1 : 0);
+        s.set("creaking_active", level.environmentAttributes().getValue(EnvironmentAttributes.CREAKING_ACTIVE, eye) ? 1 : 0);
+
+        Biome here = level.getBiome(at).value();
+        Biome.Precipitation falling = here.getPrecipitationAt(at, level.getSeaLevel());
+        float rain = level.getRainLevel(1.0F);
+        s.set("rain", falling == Biome.Precipitation.RAIN ? rain : 0);
+        s.set("snow", falling == Biome.Precipitation.SNOW ? rain : 0);
+        s.set("thunder", falling == Biome.Precipitation.NONE ? 0 : level.getThunderLevel(1.0F));
+        s.set("temperature", here.getBaseTemperature());
+
+        s.set("forest", s.biome("#" + ConventionalBiomeTags.IS_FOREST.location()));
+        s.set("jungle", s.biome("#" + ConventionalBiomeTags.IS_JUNGLE.location()));
+        s.set("taiga", s.biome("#" + ConventionalBiomeTags.IS_TAIGA.location()));
+        s.set("swamp", s.biome("#" + ConventionalBiomeTags.IS_SWAMP.location()));
+        s.set("grassland", s.biome("#" + ConventionalBiomeTags.IS_PLAINS.location()));
+        s.set("savanna", s.biome("#" + ConventionalBiomeTags.IS_SAVANNA.location()));
+        s.set("desert", s.biome("#" + ConventionalBiomeTags.IS_DESERT.location()));
+        s.set("badlands", s.biome("#" + ConventionalBiomeTags.IS_BADLANDS.location()));
+        s.set("snowy", s.biome("#" + ConventionalBiomeTags.IS_SNOWY.location()));
+        s.set("beach", s.biome("#" + ConventionalBiomeTags.IS_BEACH.location()));
+        s.set("ocean", s.biome("#" + ConventionalBiomeTags.IS_OCEAN.location()));
+        s.set("river", s.biome("#" + ConventionalBiomeTags.IS_RIVER.location()));
+        s.set("peaks", Math.max(s.biome("#" + ConventionalBiomeTags.IS_MOUNTAIN_PEAK.location()), s.biome("#" + ConventionalBiomeTags.IS_WINDSWEPT.location())));
+        s.set("pale_garden", s.biome(Biomes.PALE_GARDEN.identifier().toString()));
+        s.set("mushroom", s.biome("#" + ConventionalBiomeTags.IS_MUSHROOM.location()));
+        Holder<Biome> under = level.getBiome(at);
+        s.set("deep_dark", under.is(Biomes.DEEP_DARK) ? 1 : 0);
+        s.set("lush_caves", under.is(Biomes.LUSH_CAVES) ? 1 : 0);
+        s.set("dripstone_caves", under.is(Biomes.DRIPSTONE_CAVES) ? 1 : 0);
+
+        int leaves = 0, water = 0, lava = 0, ice = 0, flowers = 0, crops = 0;
+        for (BlockState state : blocks) {
+            if (state.is(BlockTags.LEAVES)) leaves++;
+            else if (state.getFluidState().is(FluidTags.WATER)) water++;
+            else if (state.getFluidState().is(FluidTags.LAVA)) lava++;
+            else if (state.is(BlockTags.ICE) || state.is(BlockTags.SNOW)) ice++;
+            else if (state.is(BlockTags.FLOWERS)) flowers++;
+            else if (state.is(BlockTags.CROPS)) crops++;
+        }
+        s.set("leaves", share(leaves, blocks.size()));
+        s.set("water", share(water, blocks.size()));
+        s.set("lava", share(lava, blocks.size()));
+        s.set("ice", share(ice, blocks.size()));
+        s.set("flowers", share(flowers, blocks.size()));
+        s.set("crops", share(crops, blocks.size()));
+        s.set("bell", bell == null ? 0 : 1.0F - (float) Math.sqrt(bell.distSqr(at)) / BELL_REACH);
+        return s;
+    }
+
+    /** Bells are few and small, so they are looked for among the block entities, not sampled. */
+    private static @Nullable BlockPos nearestBell(ClientLevel level, BlockPos at) {
+        int reach = BELL_REACH / 16 + 1;
+        ChunkPos centre = ChunkPos.containing(at);
+        BlockPos nearest = null;
+        double best = (double) BELL_REACH * BELL_REACH;
+        for (int cx = centre.x() - reach; cx <= centre.x() + reach; cx++) {
+            for (int cz = centre.z() - reach; cz <= centre.z() + reach; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+                if (chunk == null) continue;
+                for (var entry : chunk.getBlockEntities().entrySet()) {
+                    if (!(entry.getValue() instanceof BellBlockEntity)) continue;
+                    double distance = entry.getKey().distSqr(at);
+                    if (distance < best) {
+                        best = distance;
+                        nearest = entry.getKey();
+                    }
+                }
+            }
+        }
+        return nearest;
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "family": "night",
+  "kind": "call",
+  "sound": "minecraft:entity.frog.ambient",
+  "volume": 0.35,
+  "pitch": [
+    0.8,
+    1.2
+  ],
+  "amount": "outside * swamp * (night + dusk) * 6",
+  "muffled": true
+}
