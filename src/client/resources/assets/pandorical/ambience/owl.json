@@ -20,7 +20,8 @@
       "pitch": 0.92
     }
   ],
-  "amount": "outside * night * (forest + taiga) * (1 - rain) * 0.4 * (1 - hush)",
+  "amount": "max(outdoors, opening * 0.5) * (1 - submerged) * night * (forest + taiga) * (1 - rain) * 0.4 * (1 - hush)",
   "muffled": true,
-  "subtitle": "An owl, far off"
+  "subtitle": "An owl, far off",
+  "from": "outside"
 }

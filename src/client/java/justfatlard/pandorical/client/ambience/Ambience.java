@@ -61,16 +61,17 @@ public final class Ambience {
     private static final String MUSIC = "ambience_music";
     private static final String WIND = "ambience_wind_visible";
     private static final String DOPPLER = "ambience_doppler";
+    private static final String ARROWS = "ambience_arrows";
     private static final int SURVEY_TICKS = 40;
     private static final int CALL_TICKS = 20;
     /** How long birds sing out after rain, in ticks. */
     private static final int AFTER_RAIN_TICKS = 1200;
 
-    private static Boolean on, readout, weight, thunder, acoustics, music, wind, doppler;
+    private static Boolean on, readout, weight, thunder, acoustics, music, wind, doppler, arrows;
     private static Double volume;
     private static final Map<Strand.Family, Boolean> families = new EnumMap<>(Strand.Family.class);
 
-    private static final RandomSource random = RandomSource.create();
+    static final RandomSource random = RandomSource.create();
     private static final Map<Identifier, Bed> beds = new HashMap<>();
     private static Surroundings surroundings = Surroundings.NOWHERE;
     private static int ticks;
@@ -131,6 +132,10 @@ public final class Ambience {
                 "A minecart, an arrow or a friend flying past rises in pitch coming and falls going, as sounds do",
                 Ambience::doppler, Ambience::setDoppler)
             .defaultsTo(true).enabledWhen(Ambience::on);
+        group.toggle(ARROWS, "Arrows whistle past",
+                "An arrow, a trident or a fireball that passes close by whistles as it goes",
+                Ambience::arrows, Ambience::setArrows)
+            .defaultsTo(true).enabledWhen(Ambience::on);
         group.toggle(READOUT, "Show what's playing", "A list in the corner of the screen of where you are and each sound's share, for tuning",
                 Ambience::readout, Ambience::setReadout)
             .defaultsTo(false).enabledWhen(Ambience::on);
@@ -140,8 +145,14 @@ public final class Ambience {
             (payload, context) -> {
                 if (Float.isNaN(payload.value()) || payload.value() == 0.0F) sent.remove(payload.name());
                 else sent.put(payload.name(), payload.value());
+                if (payload.name().contains("|")) rule();
             });
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> sent.clear());
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.FarSoundS2C.TYPE,
+            (payload, context) -> FarSounds.heard(payload));
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            sent.clear();
+            rule();
+        });
         ClientTickEvents.END_CLIENT_TICK.register(Ambience::tick);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("pandorical", "ambience_readout"), Ambience::drawReadout);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
@@ -192,7 +203,8 @@ public final class Ambience {
                 // The game stops every sound on its own now and then, leaving a bed that thinks it plays.
                 if (bed == null || bed.isStopped() || !client.getSoundManager().isActive(bed)) {
                     if (target < 0.001F) continue;
-                    bed = new Bed(strand, strand.from() == Strand.From.PORTAL ? surroundings.portal() : source(strand));
+                    bed = new Bed(strand, strand.from() == Strand.From.PORTAL ? surroundings.portal()
+                        : strand.from() == Strand.From.OUTSIDE ? outsideFrom(player) : source(strand));
                     if (strand.from().anchored() && source(strand) == null) continue;
                     beds.put(strand.id(), bed);
                     client.getSoundManager().play(bed);
@@ -201,6 +213,7 @@ public final class Ambience {
                 if (strand.from() == Strand.From.PORTAL && surroundings.portal() != null) bed.at(surroundings.portal());
                 Vec3 anchored = source(strand);
                 if (anchored != null) bed.at(anchored);
+                if (strand.from() == Strand.From.OUTSIDE) bed.at(outsideFrom(player));
             } else if (strand.kind() == Strand.Kind.CALL) {
                 if (calling && random.nextDouble() < amount / 60.0 * (CALL_TICKS / 20.0)) call(client, player, strand, own);
             } else if (strand.kind() == Strand.Kind.BEAT) {
@@ -213,6 +226,7 @@ public final class Ambience {
             }
         }
         walk(client, player, master);
+        if (arrows()) Flights.watch(client, player, master);
         if (windVisible()) WindYouSee.blow(client, surroundings, ticks);
         // A strand a reload took away fades out rather than stopping dead.
         beds.forEach((id, bed) -> {
@@ -230,11 +244,21 @@ public final class Ambience {
             var creature = surroundings.creature(strand.at());
             return creature == null ? null : creature.getEyePosition();
         }
+        if (strand.from() == Strand.From.PLACE) {
+            BlockPos at = surroundings.placed(strand.at());
+            return at == null ? null : Vec3.atCenterOf(at);
+        }
         if (strand.from() == Strand.From.FRAMED) {
             var frame = surroundings.frame(strand.at());
             return frame == null ? null : frame.position();
         }
         return null;
+    }
+
+    /** Where a bed of what's outside stands: on the listener out in it, at the nearest way out when shut in. */
+    private static Vec3 outsideFrom(Player player) {
+        Vec3 opening = surroundings.opening();
+        return opening != null ? opening : player.getEyePosition();
     }
 
     /** A strand's own loudness formula, from 0 to 1; 1 without one. */
@@ -244,8 +268,48 @@ public final class Ambience {
         return Double.isFinite(value) ? (float) Math.clamp(value, 0.0, 1.0) : 0.0F;
     }
 
+    /**
+     * What the server says to play, mute and hush, from zones and mods, each sent as
+     * {@code <source>|play:<strand>}, {@code <source>|mute:<strand>} or {@code <source>|hush}:
+     * the strongest of each, gathered whenever one changes.
+     */
+    private static volatile Map<String, Float> played = Map.of(), muted = Map.of();
+    private static volatile float ruledHush;
+
+    private static void rule() {
+        Map<String, Float> play = new HashMap<>(), mute = new HashMap<>();
+        float hush = 0.0F;
+        for (var entry : sent.entrySet()) {
+            String name = entry.getKey();
+            int bar = name.indexOf('|');
+            if (bar < 0) continue;
+            String what = name.substring(bar + 1);
+            if (what.startsWith("play:")) play.merge(what.substring(5), entry.getValue(), Math::max);
+            else if (what.startsWith("mute:")) mute.merge(what.substring(5), entry.getValue(), Math::max);
+            else if (what.equals("hush")) hush = Math.max(hush, entry.getValue());
+        }
+        played = Map.copyOf(play);
+        muted = Map.copyOf(mute);
+        ruledHush = hush;
+    }
+
+    /** A bed a zone plays sounds full; a call or beat, this many a minute. */
+    private static final double PLAYED_CALLS = 6.0;
+
     private static double amountOf(Strand strand) {
         if (!enabled(strand.family()) || tune(strand) <= 0.0) return 0.0;
+        String id = strand.id().toString();
+        if (muted.containsKey(id)) return 0.0;
+        Float play = played.get(id);
+        if (play != null) {
+            // Played where it is, if it sounds from something there; a zone can't conjure the something.
+            if (strand.from().anchored() && source(strand) == null) return 0.0;
+            return Math.max(own(strand), play * (strand.kind() == Strand.Kind.BED ? 1.0 : PLAYED_CALLS));
+        }
+        return own(strand);
+    }
+
+    private static double own(Strand strand) {
         Surroundings asked = surroundings;
         if (strand.from() == Strand.From.PORTAL) {
             asked = surroundings.far();
@@ -299,12 +363,16 @@ public final class Ambience {
             loudness *= 0.25F + 0.75F * switch (strand.from()) {
                 case NEAR -> surroundings.near(strand.at());
                 case ENTITY -> surroundings.entity(strand.at());
+                case PLACE -> surroundings.place(strand.at());
                 default -> surroundings.framed(strand.at());
             };
         } else if (strand.from() == Strand.From.PORTAL) {
             Vec3 portal = surroundings.portal();
             if (portal == null) return;
             from = portal.add(random.nextDouble() - 0.5, random.nextDouble() * 2 - 1, random.nextDouble() - 0.5);
+        } else if (strand.from() == Strand.From.OUTSIDE && surroundings.opening() != null) {
+            // Shut in, what's outside comes in by the nearest way out.
+            from = surroundings.opening().add(random.nextDouble() - 0.5, random.nextDouble() - 0.5, random.nextDouble() - 0.5);
         } else if (strand.from() == Strand.From.BELL) {
             BlockPos bell = surroundings.bell();
             if (bell == null) return;
@@ -348,7 +416,7 @@ public final class Ambience {
         surroundings.set("thin_ice", player.level().getBlockState(under).is(net.minecraft.world.level.block.Blocks.ICE)
             && player.level().getFluidState(under.below()).is(net.minecraft.tags.FluidTags.WATER) ? 1 : 0);
         // Nature holds its breath near a shrieker, in an ancient city, or where a server mod hushes it.
-        surroundings.set("hush", Math.clamp(Math.max(Math.max(sent("pandorical:hush"), surroundings.near("minecraft:sculk_shrieker") * 1.5F),
+        surroundings.set("hush", Math.clamp(Math.max(Math.max(Math.max(sent("pandorical:hush"), ruledHush), surroundings.near("minecraft:sculk_shrieker") * 1.5F),
             sent("structure:minecraft:ancient_city")), 0.0F, 1.0F));
         Discoveries.notice(Minecraft.getInstance());
         surroundings.set("air", player.getMaxAirSupply() > 0 ? Math.max(0, player.getAirSupply()) / (float) player.getMaxAirSupply() : 1.0F);
@@ -595,6 +663,13 @@ public final class Ambience {
             new Vec3(asked.getX(), asked.getY(), asked.getZ()), asked.isRelative(), asked.getAttenuation(), 0);
     }
 
+    /** Plays a composed sound at the listener's ear, as the ambience's own: a structure's motif. */
+    static void playComposed(Strand composed) {
+        if (composed.sound() == null) return;
+        voice(Minecraft.getInstance(), composed, composed.sound(), SoundSource.AMBIENT, composed.volume() * (float) volume(),
+            composed.lowPitch(), Vec3.ZERO, true, SoundInstance.Attenuation.NONE, 0);
+    }
+
     private static void silence() {
         for (Bed bed : beds.values()) bed.target = 0.0F;
         surroundings = Surroundings.NOWHERE;
@@ -786,6 +861,16 @@ public final class Ambience {
         ClientPrefs.set(ACOUSTICS, value);
     }
 
+    static boolean arrows() {
+        if (arrows == null) arrows = ClientPrefs.getBoolean(ARROWS, true);
+        return arrows;
+    }
+
+    private static void setArrows(boolean value) {
+        arrows = value;
+        ClientPrefs.set(ARROWS, value);
+    }
+
     public static boolean doppler() {
         if (doppler == null) doppler = ClientPrefs.getBoolean(DOPPLER, true);
         return doppler;
@@ -806,7 +891,7 @@ public final class Ambience {
         ClientPrefs.set(WEIGHT, value);
     }
 
-    private static double volume() {
+    static double volume() {
         if (volume == null) {
             try {
                 volume = Double.parseDouble(ClientPrefs.get(VOLUME, "1.0"));

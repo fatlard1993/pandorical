@@ -5,6 +5,7 @@
   "volume": 0.35,
   "pitch": 0.55,
   "treble": 0.3,
-  "amount": "outside * clamp((altitude - 50) / 80 + peaks * 0.5 + storm_coming + thunder * 0.6) * (0.2 + gust * gust)",
-  "subtitle": "The wind howls"
+  "amount": "max(outdoors, opening * 0.5) * (1 - submerged) * clamp((altitude - 50) / 80 + peaks * 0.5 + storm_coming + thunder * 0.6) * (0.2 + gust * gust)",
+  "subtitle": "The wind howls",
+  "from": "outside"
 }

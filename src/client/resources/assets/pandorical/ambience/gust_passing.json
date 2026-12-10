@@ -15,16 +15,7 @@
   "attack": 0.7,
   "release": 0.9,
   "treble": 0.6,
-  "motion": [
-    9,
-    0,
-    0
-  ],
-  "offset": [
-    -9,
-    1,
-    0
-  ],
-  "amount": "outside * clamp(gust * 1.8 - 0.9) * 8",
-  "subtitle": "A gust passes"
+  "amount": "opening * 0.5 * (1 - outdoors) * clamp(gust * 1.8 - 0.9) * 8",
+  "subtitle": "A gust at the window",
+  "from": "outside"
 }

@@ -33,6 +33,12 @@ public final class AmbienceListens implements FabricClientGameTest {
 			}
 			expect(Expression.parse("clamp(2 - 3) + (1 < 2 ? 0.5 : 9) * max(2, 4) / 4").at(Surroundings.NOWHERE), 0.5);
 			expect(Expression.parse("rain_on(\"#minecraft:leaves\") + rain_on(\"minecraft:water\")").at(Surroundings.NOWHERE), 0.0);
+			expect(Expression.parse("place(\"sea\") + place(\"lava\") + opening").at(Surroundings.NOWHERE), 0.0);
+			try {
+				Expression.parse("place(\"swamp\")");
+				throw new AssertionError("a place that isn't one was taken");
+			} catch (IllegalArgumentException expected) {
+			}
 			expect(Expression.parse("framed(\"minecraft:clock\") + approach(\"minecraft:mansion\") + near(\"minecraft:blast_furnace[lit]\")").at(Surroundings.NOWHERE), 0.0);
 			var chirp = net.minecraft.resources.Identifier.fromNamespaceAndPath("pandorical-gametest", "chirp");
 			Strand composed = context.computeOnClient(client -> Strands.composed(chirp));
@@ -82,6 +88,25 @@ public final class AmbienceListens implements FabricClientGameTest {
 				throw new AssertionError("an explosion was taken for a composed sound");
 			}
 			session.onServer(server -> run(server, "execute as @a at @s run fill ~20 ~-1 ~-12 ~22 ~12 ~12 minecraft:air"));
+
+			// A zone an operator draws around the player mutes the wind there and hushes nature.
+			session.onServer(server -> {
+				run(server, "execute as @a at @s run pandorical ambience zone add quiet ~-8 ~-8 ~-8 ~8 ~8 ~8");
+				run(server, "pandorical ambience zone mute quiet pandorical:wind");
+				run(server, "pandorical ambience zone hush quiet 0.8");
+			});
+			session.waitTicks(160);
+			if (context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
+				throw new AssertionError("in a zone muting the wind, the wind bed still sounds");
+			}
+			if (!(context.computeOnClient(client -> Ambience.surroundings().get("hush")) >= 0.79F)) {
+				throw new AssertionError("in a zone hushed to 0.8, the hush is " + context.computeOnClient(client -> Ambience.surroundings().get("hush")));
+			}
+			session.onServer(server -> run(server, "pandorical ambience zone remove quiet"));
+			session.waitTicks(80);
+			if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
+				throw new AssertionError("the zone gone, the wind doesn't come back");
+			}
 
 			session.onServer(server -> run(server, "item replace entity @a weapon.mainhand with minecraft:torch"));
 			session.waitTicks(5);

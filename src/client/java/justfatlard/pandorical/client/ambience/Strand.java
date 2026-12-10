@@ -147,11 +147,13 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
      * nearest portal, its amount then worked out from what lies past it.
      */
     public enum From {
-        AROUND, BELL, SELF, PORTAL, NEAR, ENTITY, FRAMED;
+        AROUND, BELL, SELF, PORTAL, NEAR, ENTITY, FRAMED, PLACE,
+        /** Around the listener outdoors; indoors or in a cave, from the nearest way out to the sky. */
+        OUTSIDE;
 
         /** Whether a strand from here sounds from a real thing it names with {@code "at"}. */
         boolean anchored() {
-            return this == NEAR || this == ENTITY || this == FRAMED;
+            return this == NEAR || this == ENTITY || this == FRAMED || this == PLACE;
         }
     }
 
@@ -210,6 +212,9 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
             low = high = pitch.getAsFloat();
         }
         From from = json.has("from") ? From.valueOf(json.get("from").getAsString().toUpperCase(Locale.ROOT)) : From.AROUND;
+        if (from == From.PLACE && json.has("at") && !Surroundings.PLACES.contains(json.get("at").getAsString())) {
+            throw new IllegalArgumentException("a strand from \"place\" is at one of " + Surroundings.PLACES);
+        }
         if (from.anchored() && !json.has("at")) {
             throw new IllegalArgumentException("a strand from \"" + from.name().toLowerCase(Locale.ROOT) + "\" names what it sounds from with \"at\"");
         }

@@ -54,7 +54,7 @@ public final class Surroundings {
         "overworld", "nether", "end", "submerged",
         "open", "underground", "indoors", "outdoors", "outside", "cavern", "altitude",
         "daylight", "night", "dawn", "dusk", "full_moon",
-        "rain", "snow", "thin_ice", "thunder", "storm_coming", "after_rain", "gust",
+        "rain", "snow", "thin_ice", "opening", "thunder", "storm_coming", "after_rain", "gust",
         "insects", "eyeblossoms_open", "creaking_active", "temperature",
         "forest", "jungle", "taiga", "swamp", "grassland", "savanna", "desert", "badlands", "snowy",
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
@@ -76,6 +76,10 @@ public final class Surroundings {
     private final Map<String, Float> asked = new HashMap<>();
     /** The nearest of each kind of block and block entity found, and of each kind of entity, for {@code near} and {@code entity}. */
     private final Map<Block, BlockPos> landmarks = new HashMap<>();
+    /** The nearest of each kind of open water and lava out to 48 blocks: sea, stream, lake, lava. */
+    private final Map<String, BlockPos> places = new HashMap<>();
+    /** Indoors or in a cave, the nearest way out to the sky: a window, a door, a cave mouth. */
+    private @Nullable Vec3 opening;
     /** The nearest lit one of each kind of block that can be lit, a furnace or a campfire: what {@code near("id[lit]")} asks for. */
     private final Map<Block, BlockPos> lit = new HashMap<>();
     /** The nearest item frame holding each kind of item. */
@@ -140,6 +144,90 @@ public final class Surroundings {
     }
 
     private static final String LIT = "[lit]";
+    private static final int PLACE_REACH = 48;
+    private static final int PLACE_STEP = 6;
+    private static final float OPENING_REACH = 16.0F;
+    /** The kinds of place {@code place("...")} knows. */
+    static final java.util.Set<String> PLACES = java.util.Set.of("sea", "stream", "lake", "lava");
+
+    /** How near the nearest place of this kind is: 1 at it, 0 at 48 blocks. */
+    public float place(String kind) {
+        BlockPos at = places.get(kind);
+        return at == null || centre == null ? 0.0F : Math.max(0.0F, 1.0F - (float) Math.sqrt(at.distSqr(centre)) / PLACE_REACH);
+    }
+
+    /** Where the nearest place of this kind is, if one is near. */
+    public @Nullable BlockPos placed(String kind) {
+        return places.get(kind);
+    }
+
+    /** The nearest way out to the sky, indoors or in a cave; null outside or shut in. */
+    public @Nullable Vec3 opening() {
+        return opening;
+    }
+
+    /**
+     * The open water and lava at the surface around, sampled a column every six blocks: the sea
+     * where the biome is ocean or beach, a stream where water flows or the biome is a river, a lake
+     * anywhere else still, and lava. Underground the surface is not heard; lava the column scan saw
+     * stands for it.
+     */
+    private static void findPlaces(ClientLevel level, BlockPos at, Surroundings s, boolean underground) {
+        if (!underground) {
+            BlockPos.MutableBlockPos column = new BlockPos.MutableBlockPos();
+            for (int dx = -PLACE_REACH; dx <= PLACE_REACH; dx += PLACE_STEP) {
+                for (int dz = -PLACE_REACH; dz <= PLACE_REACH; dz += PLACE_STEP) {
+                    if (dx * dx + dz * dz > PLACE_REACH * PLACE_REACH) continue;
+                    int x = at.getX() + dx, z = at.getZ() + dz;
+                    column.set(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
+                    var fluid = level.getFluidState(column);
+                    if (fluid.isEmpty()) continue;
+                    String kind;
+                    if (fluid.is(FluidTags.LAVA)) {
+                        kind = "lava";
+                    } else {
+                        Holder<Biome> biome = level.getBiome(column);
+                        if (biome.is(ConventionalBiomeTags.IS_OCEAN) || biome.is(ConventionalBiomeTags.IS_BEACH)) kind = "sea";
+                        else if (!fluid.isSource() || biome.is(ConventionalBiomeTags.IS_RIVER)) kind = "stream";
+                        else kind = "lake";
+                    }
+                    BlockPos here = column.immutable();
+                    s.places.merge(kind, here, (a, b) -> a.distSqr(at) <= b.distSqr(at) ? a : b);
+                }
+            }
+        }
+        BlockPos lava = s.landmarks.get(net.minecraft.world.level.block.Blocks.LAVA);
+        if (lava != null) s.places.merge("lava", lava, (a, b) -> a.distSqr(at) <= b.distSqr(at) ? a : b);
+    }
+
+    /**
+     * Indoors, the nearest point the sky can be seen from, looking out level, a little down and up
+     * in sixteen directions: where the wind and the night come in.
+     */
+    private static @Nullable Vec3 findOpening(ClientLevel level, Vec3 eye) {
+        Vec3 nearest = null;
+        double best = Double.MAX_VALUE;
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+        for (double rise : new double[] {-0.2, 0.0, 0.45}) {
+            for (int i = 0; i < 16; i++) {
+                double angle = i * Math.PI / 8;
+                Vec3 step = new Vec3(Math.cos(angle), rise, Math.sin(angle)).normalize().scale(0.5);
+                Vec3 point = eye;
+                for (int n = 1; n <= OPENING_REACH * 2 && n * 0.5 < best; n++) {
+                    point = point.add(step);
+                    probe.set(point.x, point.y, point.z);
+                    var state = level.getBlockState(probe);
+                    if (state.isSolidRender()) break;
+                    if (level.canSeeSky(probe)) {
+                        best = n * 0.5;
+                        nearest = point;
+                        break;
+                    }
+                }
+            }
+        }
+        return nearest;
+    }
     private static final float FRAMED_REACH = 16.0F;
 
     /** How near the nearest item frame holding this item is, by item id or {@code #tag}: 1 beside it, 0 at 16 blocks. */
@@ -504,6 +592,9 @@ public final class Surroundings {
         s.centre = at;
         s.landmarks.putAll(seen);
         marked.forEach((block, pos) -> s.landmarks.merge(block, pos, (a, b) -> a.distSqr(at) <= b.distSqr(at) ? a : b));
+        findPlaces(level, at, s, s.get("underground") > 0.5F);
+        if (s.get("outdoors") < 0.5F) s.opening = findOpening(level, eye);
+        s.set("opening", s.opening == null ? 0 : Math.max(0.0F, 1.0F - (float) s.opening.distanceTo(eye) / OPENING_REACH));
         for (var pos : s.landmarks.values()) {
             BlockState state = level.getBlockState(pos);
             if (state.getValueOrElse(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, false)) s.lit.put(state.getBlock(), pos);

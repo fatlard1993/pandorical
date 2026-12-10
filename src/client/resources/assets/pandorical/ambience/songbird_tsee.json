@@ -28,7 +28,8 @@
       "pitch": 0.94
     }
   ],
-  "amount": "outside * daylight * (forest + taiga + jungle + leaves) * (1 - rain) * (1 - snow) * 3 * (1 - hush)",
+  "amount": "max(outdoors, opening * 0.5) * (1 - submerged) * daylight * (forest + taiga + jungle + leaves) * (1 - rain) * (1 - snow) * 3 * (1 - hush)",
   "muffled": true,
-  "subtitle": "Birds, far off"
+  "subtitle": "Birds, far off",
+  "from": "outside"
 }

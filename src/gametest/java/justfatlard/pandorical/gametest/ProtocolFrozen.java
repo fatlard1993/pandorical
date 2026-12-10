@@ -217,6 +217,8 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 			new justfatlard.pandorical.protocol.EntityDisguiseS2C(7, "minecraft:pillager")));
 		out.put("ambience_value", encode(justfatlard.pandorical.protocol.AmbienceValueS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.AmbienceValueS2C("mymod:corruption", 0.5F)));
+		out.put("far_sound", encode(justfatlard.pandorical.protocol.FarSoundS2C.STREAM_CODEC, new justfatlard.pandorical.protocol.FarSoundS2C(
+			net.minecraft.resources.Identifier.withDefaultNamespace("entity.generic.explode"), 100.5, 64.0, -20.25, 1.0F)));
 		out.put("camera_hint", encode(CameraHintS2C.STREAM_CODEC, new CameraHintS2C(
 			"perspective", Map.of("mode", "third_person_back"))));
 		out.put("keybind_defaults", encode(KeybindDefaultsS2C.STREAM_CODEC,

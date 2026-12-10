@@ -1,0 +1,24 @@
+{
+  "sound": "minecraft:block.note_block.didgeridoo",
+  "volume": 0.35,
+  "pitch": 0.5,
+  "release": 1.2,
+  "treble": 0.4,
+  "pattern": [
+    {
+      "delay": 0,
+      "pitch": 1.0,
+      "volume": 1.0
+    },
+    {
+      "delay": 10,
+      "pitch": 1.059,
+      "volume": 1.0
+    },
+    {
+      "delay": 20,
+      "pitch": 1.0,
+      "volume": 0.85
+    }
+  ]
+}
