@@ -7,6 +7,7 @@
     0.8,
     1.0
   ],
-  "amount": "outside * night * (taiga + snowy * 0.5 + forest * 0.3) * 1.2",
-  "muffled": true
+  "amount": "entity(\"minecraft:fox\") > 0 ? 3 * (1 - hush) : 0",
+  "from": "entity",
+  "at": "minecraft:fox"
 }

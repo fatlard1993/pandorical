@@ -7,6 +7,6 @@
     0.8,
     1.1
   ],
-  "amount": "outside * leaves * (2 + gust * 10 + rain * 4) * (1 - snow * 0.6)",
+  "amount": "(outside * leaves * (2 + gust * 10 + rain * 4) * (1 - snow * 0.6)) * (1 - hush)",
   "muffled": true
 }

@@ -23,7 +23,8 @@ import org.jspecify.annotations.Nullable;
  *   "muffled": true,                       // optional: a call heard from indoors comes in quieter
  *   "who": "others",                       // optional, steps: other players' and mobs' footsteps, not the player's
  *   "subtitle": "Birdsong",                // optional: its subtitle, words or a translation key; none without
- *   "loudness": "value(\"mod:near\")"       // optional, not beds: each sound's volume times this, from 0 to 1
+ *   "loudness": "value(\"mod:near\")",      // optional, not beds: each sound's volume times this, from 0 to 1
+ *   "at": "minecraft:pointed_dripstone"    // with "from": "near" a block or block entity, "entity" a creature: sounds from the nearest
  * }
  * }</pre>
  *
@@ -42,7 +43,8 @@ import org.jspecify.annotations.Nullable;
  */
 public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifier sound, @Nullable Borrowed borrowed,
         float volume, float lowPitch, float highPitch, Expression amount, From from, boolean muffled, Who who,
-        net.minecraft.network.chat.@org.jspecify.annotations.Nullable Component subtitle, @org.jspecify.annotations.Nullable Expression loudness) {
+        net.minecraft.network.chat.@org.jspecify.annotations.Nullable Component subtitle, @org.jspecify.annotations.Nullable Expression loudness,
+        @org.jspecify.annotations.Nullable String at) {
 
     /** Sounds that are not one sound, for strands that follow a walker. */
     public enum Borrowed {
@@ -66,7 +68,7 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
      * Where a strand sounds from: anywhere around the player, the nearest bell, the player, or the
      * nearest portal, its amount then worked out from what lies past it.
      */
-    public enum From { AROUND, BELL, SELF, PORTAL }
+    public enum From { AROUND, BELL, SELF, PORTAL, NEAR, ENTITY }
 
     /** Whose footsteps a step strand follows: the player's, or everyone else's nearby. */
     public enum Who { SELF, OTHERS }
@@ -121,12 +123,16 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
             low = high = pitch.getAsFloat();
         }
         From from = json.has("from") ? From.valueOf(json.get("from").getAsString().toUpperCase(Locale.ROOT)) : From.AROUND;
+        if ((from == From.NEAR || from == From.ENTITY) && !json.has("at")) {
+            throw new IllegalArgumentException("a strand from \"" + from.name().toLowerCase(Locale.ROOT) + "\" names what it sounds from with \"at\"");
+        }
         boolean muffled = json.has("muffled") && json.get("muffled").getAsBoolean();
         Who who = json.has("who") ? Who.valueOf(json.get("who").getAsString().toUpperCase(Locale.ROOT)) : Who.SELF;
         // A translation key or the words themselves: an untranslated key falls back to its own text.
         var subtitle = json.has("subtitle") ? net.minecraft.network.chat.Component.translatableWithFallback(
             json.get("subtitle").getAsString(), json.get("subtitle").getAsString()) : null;
         return new Strand(id, family, kind, sound, borrowed, volume, low, high, Expression.parse(json.get("amount").getAsString()), from, muffled, who, subtitle,
-            json.has("loudness") ? Expression.parse(json.get("loudness").getAsString()) : null);
+            json.has("loudness") ? Expression.parse(json.get("loudness").getAsString()) : null,
+            json.has("at") ? json.get("at").getAsString() : null);
     }
 }

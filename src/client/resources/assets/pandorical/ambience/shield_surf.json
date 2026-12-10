@@ -1,8 +1,11 @@
 {
   "family": "gear",
-  "kind": "bed",
-  "sound": "minecraft:entity.minecart.riding",
-  "volume": 0.4,
-  "pitch": 1.5,
-  "amount": "blocking * (1 - riding) * clamp((speed - 5) / 6)"
+  "kind": "beat",
+  "sound": "minecraft:block.gravel.hit",
+  "volume": 0.3,
+  "pitch": [
+    1.1,
+    1.4
+  ],
+  "amount": "blocking && riding < 1 && speed > 5 ? speed * 40 : 0"
 }

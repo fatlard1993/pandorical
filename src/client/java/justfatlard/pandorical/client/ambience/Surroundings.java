@@ -60,7 +60,7 @@ public final class Surroundings {
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
         "deep_dark", "lush_caves", "dripstone_caves",
         "leaves", "water", "lava", "ice", "flowers", "crops", "bell",
-        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air", "portal", "weeping", "riding", "speed", "blocking", "soft", "raid", "dreaming");
+        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air", "portal", "weeping", "riding", "speed", "blocking", "soft", "raid", "dreaming", "hush");
 
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
@@ -74,6 +74,10 @@ public final class Surroundings {
     private final List<BlockState> tops;
     private final @Nullable BlockPos bell;
     private final Map<String, Float> asked = new HashMap<>();
+    /** The nearest of each kind of block and block entity found, and of each kind of entity, for {@code near} and {@code entity}. */
+    private final Map<Block, BlockPos> landmarks = new HashMap<>();
+    private final Map<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.Entity> creatures = new HashMap<>();
+    private BlockPos centre = BlockPos.ZERO;
     /** The nearest portal's middle, and what lies past it as far as this client can tell. */
     private @Nullable Vec3 portal;
     private @Nullable Surroundings far;
@@ -98,6 +102,74 @@ public final class Surroundings {
 
     public boolean is(String name) {
         return get(name) != 0.0F;
+    }
+
+    /** A landmark this far off is not near at all; one this close is as near as it gets. */
+    private static final float LANDMARK_REACH = 32.0F;
+    private static final float CREATURE_REACH = 64.0F;
+
+    /**
+     * How near the nearest of these blocks is, by id or {@code #tag}: 1 beside it, 0 at 32 blocks.
+     * Any block within twelve across and eight up or down is seen; a block entity (a spawner, a
+     * shrieker, suspicious sand) much further.
+     */
+    public float near(String name) {
+        BlockPos at = nearest(name);
+        return at == null ? 0.0F : Math.max(0.0F, 1.0F - (float) Math.sqrt(at.distSqr(centre)) / LANDMARK_REACH);
+    }
+
+    /** Where the nearest of these blocks stands, if one was seen. */
+    public @Nullable BlockPos nearest(String name) {
+        Predicate<Holder<Block>> match = blockMatch(name);
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (var entry : landmarks.entrySet()) {
+            if (!match.test(entry.getKey().builtInRegistryHolder())) continue;
+            double distance = entry.getValue().distSqr(centre);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = entry.getValue();
+            }
+        }
+        return best;
+    }
+
+    /** How near the nearest of these creatures is, by entity type id or {@code #tag}: 1 beside one, 0 at 64 blocks. */
+    public float entity(String name) {
+        var found = creature(name);
+        return found == null ? 0.0F : Math.max(0.0F, 1.0F - (float) Math.sqrt(found.blockPosition().distSqr(centre)) / CREATURE_REACH);
+    }
+
+    /** The nearest of these creatures this client can see, if any is still there. */
+    public net.minecraft.world.entity.@Nullable Entity creature(String name) {
+        Predicate<Holder<net.minecraft.world.entity.EntityType<?>>> match;
+        if (name.startsWith("#")) {
+            var tag = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse(name.substring(1)));
+            match = holder -> holder.is(tag);
+        } else {
+            Identifier id = Identifier.parse(name);
+            match = holder -> holder.is(id);
+        }
+        net.minecraft.world.entity.Entity best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (var entry : creatures.entrySet()) {
+            if (entry.getValue().isRemoved() || !match.test(entry.getKey().builtInRegistryHolder())) continue;
+            double distance = entry.getValue().blockPosition().distSqr(centre);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = entry.getValue();
+            }
+        }
+        return best;
+    }
+
+    private static Predicate<Holder<Block>> blockMatch(String name) {
+        if (name.startsWith("#")) {
+            TagKey<Block> tag = TagKey.create(Registries.BLOCK, Identifier.parse(name.substring(1)));
+            return holder -> holder.is(tag);
+        }
+        Identifier id = Identifier.parse(name);
+        return holder -> holder.is(id);
     }
 
     /** The middle of the nearest portal heard, if any, for a strand that sounds from its far side. */
@@ -305,12 +377,14 @@ public final class Surroundings {
             blocks.add(state);
             if (state.isAir()) air++;
         }
-        BlockPos bell = nearestBell(level, at);
+        Map<Block, BlockPos> marked = new HashMap<>();
+        BlockPos bell = nearestBell(level, at, marked);
 
         // Every column near: the block rain lands on, and any water falling past.
         List<BlockState> tops = new ArrayList<>();
         int fallingWater = 0;
         List<BlockPos> portalBlocks = new ArrayList<>();
+        Map<Block, BlockPos> seen = new HashMap<>();
         for (int dx = -SCAN_REACH; dx <= SCAN_REACH; dx++) {
             for (int dz = -SCAN_REACH; dz <= SCAN_REACH; dz++) {
                 int x = at.getX() + dx, z = at.getZ() + dz;
@@ -321,6 +395,10 @@ public final class Surroundings {
                     var fluid = state.getFluidState();
                     if (fluid.isFalling() && fluid.is(FluidTags.WATER)) fallingWater++;
                     if (state.is(Blocks.NETHER_PORTAL)) portalBlocks.add(probe.immutable());
+                    if (!state.isAir()) {
+                        BlockPos was = seen.get(state.getBlock());
+                        if (was == null || probe.distSqr(at) < was.distSqr(at)) seen.put(state.getBlock(), probe.immutable());
+                    }
                 }
             }
         }
@@ -386,6 +464,13 @@ public final class Surroundings {
         s.set("waterfall", Math.min(1.0F, fallingWater / 40.0F));
         s.set("bell", bell == null ? 0 : 1.0F - (float) Math.sqrt(bell.distSqr(at)) / BELL_REACH);
         hearPortal(level, s, eye, portalBlocks);
+        s.centre = at;
+        s.landmarks.putAll(seen);
+        marked.forEach((block, pos) -> s.landmarks.merge(block, pos, (a, b) -> a.distSqr(at) <= b.distSqr(at) ? a : b));
+        for (var entity : level.entitiesForRendering()) {
+            if (entity == player || entity.distanceToSqr(player) > CREATURE_REACH * CREATURE_REACH) continue;
+            s.creatures.merge(entity.getType(), entity, (a, b) -> a.distanceToSqr(player) <= b.distanceToSqr(player) ? a : b);
+        }
         return s;
     }
 
@@ -507,8 +592,12 @@ public final class Surroundings {
         s.far = far;
     }
 
-    /** Bells are few and small, so they are looked for among the block entities, not sampled. */
-    private static @Nullable BlockPos nearestBell(ClientLevel level, BlockPos at) {
+    /**
+     * The nearest bell, and on the way every other block entity's nearest of its kind, into
+     * {@code marked}: bells, spawners and suspicious sand are few and small, so they are looked
+     * for among the block entities, not sampled.
+     */
+    private static @Nullable BlockPos nearestBell(ClientLevel level, BlockPos at, Map<Block, BlockPos> marked) {
         int reach = BELL_REACH / 16 + 1;
         ChunkPos centre = ChunkPos.containing(at);
         BlockPos nearest = null;
@@ -518,6 +607,9 @@ public final class Surroundings {
                 LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
                 if (chunk == null) continue;
                 for (var entry : chunk.getBlockEntities().entrySet()) {
+                    Block kind = entry.getValue().getBlockState().getBlock();
+                    BlockPos was = marked.get(kind);
+                    if (was == null || entry.getKey().distSqr(at) < was.distSqr(at)) marked.put(kind, entry.getKey());
                     if (!(entry.getValue() instanceof BellBlockEntity)) continue;
                     double distance = entry.getKey().distSqr(at);
                     if (distance < best) {

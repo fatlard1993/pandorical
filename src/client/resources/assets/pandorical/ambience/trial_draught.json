@@ -1,0 +1,9 @@
+{
+  "family": "wind",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.2,
+  "pitch": 1.6,
+  "amount": "structure(\"minecraft:trial_chambers\")",
+  "subtitle": "A draught down the corridors"
+}

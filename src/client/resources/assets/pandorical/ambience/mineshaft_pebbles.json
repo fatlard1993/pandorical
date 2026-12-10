@@ -1,0 +1,12 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:block.gravel.fall",
+  "volume": 0.25,
+  "pitch": [
+    0.9,
+    1.2
+  ],
+  "amount": "(structure(\"minecraft:mineshaft\") + structure(\"minecraft:mineshaft_mesa\")) * 5",
+  "subtitle": "Pebbles fall"
+}

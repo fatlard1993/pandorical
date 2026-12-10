@@ -116,6 +116,10 @@ public final class Ambience {
                 "Leaves blow off the trees in the gusts you hear",
                 Ambience::windVisible, Ambience::setWindVisible)
             .defaultsTo(true).enabledWhen(Ambience::on);
+        group.toggle(Discoveries.KEY, "Discovery chime",
+                "The first time you step into a kind of structure in a world, a soft chime and its name; needs Pandorical on the server",
+                Discoveries::on, Discoveries::setOn)
+            .defaultsTo(true).enabledWhen(Ambience::on);
         if (!Acoustics.SOUND_PHYSICS) {
             group.toggle(ACOUSTICS, "Echo and muffling",
                     "Every sound in the world rings in the room you hear it from, caves long and halls short, and comes through walls and water muffled",
@@ -180,12 +184,15 @@ public final class Ambience {
                 // The game stops every sound on its own now and then, leaving a bed that thinks it plays.
                 if (bed == null || bed.isStopped() || !client.getSoundManager().isActive(bed)) {
                     if (target < 0.001F) continue;
-                    bed = new Bed(strand, strand.from() == Strand.From.PORTAL ? surroundings.portal() : null);
+                    bed = new Bed(strand, strand.from() == Strand.From.PORTAL ? surroundings.portal() : source(strand));
+                    if ((strand.from() == Strand.From.NEAR || strand.from() == Strand.From.ENTITY) && source(strand) == null) continue;
                     beds.put(strand.id(), bed);
                     client.getSoundManager().play(bed);
                 }
                 bed.target = target;
                 if (strand.from() == Strand.From.PORTAL && surroundings.portal() != null) bed.at(surroundings.portal());
+                Vec3 anchored = source(strand);
+                if (anchored != null) bed.at(anchored);
             } else if (strand.kind() == Strand.Kind.CALL) {
                 if (calling && random.nextDouble() < amount / 60.0 * (CALL_TICKS / 20.0)) call(client, player, strand, own);
             } else if (strand.kind() == Strand.Kind.BEAT) {
@@ -203,6 +210,19 @@ public final class Ambience {
         beds.forEach((id, bed) -> {
             if (!present.contains(id)) bed.target = 0.0F;
         });
+    }
+
+    /** Where a strand that sounds from a block or a creature finds it now, if it is still about. */
+    private static @Nullable Vec3 source(Strand strand) {
+        if (strand.from() == Strand.From.NEAR) {
+            BlockPos at = surroundings.nearest(strand.at());
+            return at == null ? null : Vec3.atCenterOf(at);
+        }
+        if (strand.from() == Strand.From.ENTITY) {
+            var creature = surroundings.creature(strand.at());
+            return creature == null ? null : creature.getEyePosition();
+        }
+        return null;
     }
 
     /** A strand's own loudness formula, from 0 to 1; 1 without one. */
@@ -259,7 +279,13 @@ public final class Ambience {
             return;
         }
         Vec3 from;
-        if (strand.from() == Strand.From.PORTAL) {
+        if (strand.from() == Strand.From.NEAR || strand.from() == Strand.From.ENTITY) {
+            // From the very block or creature, so the sound is only ever where its source is.
+            Vec3 at = source(strand);
+            if (at == null) return;
+            from = at;
+            loudness *= 0.25F + 0.75F * (strand.from() == Strand.From.NEAR ? surroundings.near(strand.at()) : surroundings.entity(strand.at()));
+        } else if (strand.from() == Strand.From.PORTAL) {
             Vec3 portal = surroundings.portal();
             if (portal == null) return;
             from = portal.add(random.nextDouble() - 0.5, random.nextDouble() * 2 - 1, random.nextDouble() - 0.5);
@@ -301,6 +327,10 @@ public final class Ambience {
         surroundings.moving(player);
         surroundings.set("raid", raidOn(Minecraft.getInstance()) ? 1 : 0);
         surroundings.set("dreaming", sent("pandorical:dreaming"));
+        // Nature holds its breath near a shrieker, in an ancient city, or where a server mod hushes it.
+        surroundings.set("hush", Math.clamp(Math.max(Math.max(sent("pandorical:hush"), surroundings.near("minecraft:sculk_shrieker") * 1.5F),
+            sent("structure:minecraft:ancient_city")), 0.0F, 1.0F));
+        Discoveries.notice(Minecraft.getInstance());
         surroundings.set("air", player.getMaxAirSupply() > 0 ? Math.max(0, player.getAirSupply()) / (float) player.getMaxAirSupply() : 1.0F);
     }
 
@@ -609,6 +639,11 @@ public final class Ambience {
 
     /** Numbers the server has sent for strands to read with {@code value("mod:name")}, until it leaves. */
     private static final java.util.Map<String, Float> sent = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Every name the server has sent a number for, for the structure discoveries. */
+    static Set<String> sentNames() {
+        return sent.keySet();
+    }
 
     /** A number the server sent by this name; 0 until it sends one. */
     public static float sent(String name) {

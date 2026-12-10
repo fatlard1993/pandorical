@@ -7,5 +7,5 @@
     0.8,
     1.1
   ],
-  "amount": "outdoors * (grassland + savanna + desert + badlands) * (1 + gust * 6 + thunder * 4) * (1 - snow * 0.6)"
+  "amount": "(outdoors * (grassland + savanna + desert + badlands) * (1 + gust * 6 + thunder * 4) * (1 - snow * 0.6)) * (1 - hush)"
 }

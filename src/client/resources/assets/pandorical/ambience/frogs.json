@@ -7,6 +7,7 @@
     0.8,
     1.2
   ],
-  "amount": "(outside * swamp * (night + dusk) * 6) * (1 - clamp(value(\"pandorical:hush\")))",
-  "muffled": true
+  "amount": "entity(\"minecraft:frog\") > 0 ? 6 * (1 - hush) : 0",
+  "from": "entity",
+  "at": "minecraft:frog"
 }

@@ -2050,6 +2050,10 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   `a ? b : c`, `clamp(x)`, `clamp(x, lo, hi)`, `min`, `max`, `abs`, and `biome("#tag" or "id")`,
   `block("#tag" or "id")`, `dimension("id")`, `holding("#tag" or "id")`, `wearing("#tag" or "id")`
   and `rain_on("#tag" or "id")`, the share of the open-topped columns around with that on top;
+  `near("#tag" or "id")`, how near the nearest such block is (1 beside it, 0 at 32 blocks; any
+  block within twelve across, a block entity such as a spawner or suspicious sand much further);
+  `entity("#tag" or "id")`, the same for a creature this client can see, out to 64; `structure("id"
+  or "#tag")`, 1 inside such a structure (the server says which, so only with Pandorical there);
   `standing_on("#tag" or "id")`, the block under the player's feet; `vehicle("#tag" or "id")`, the
   entity type they ride; and `value("mod:name")`, a number the server sent with
   `PandoricalApi.setAmbience(player, "mod:name", value)`, 0 until it does. A server mod can so
@@ -2059,9 +2063,18 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   full_moon rain snow thunder storm_coming after_rain gust insects eyeblossoms_open creaking_active
   temperature forest jungle taiga swamp grassland savanna desert badlands snowy beach ocean river
   peaks pale_garden mushroom deep_dark lush_caves dripstone_caves leaves water lava ice flowers
-  crops bell health dripping self sprinting sneaking armor brushing rained_on fall waterfall air portal weeping riding speed blocking soft raid dreaming` (`speed` in blocks a second, the mount's when riding; `soft` the share of wool, carpet, beds, books and hay near; `raid` while a raid's bar shows; `dreaming` in one of Pandorical's dreams). A strand naming anything else is left out when it loads, and the log says why.
+  crops bell health dripping self sprinting sneaking armor brushing rained_on fall waterfall air portal weeping riding speed blocking soft raid dreaming hush` (`hush` from 0 to 1 near a sculk shrieker, in an ancient city, or as a server mod sends `pandorical:hush`; `speed` in blocks a second, the mount's when riding; `soft` the share of wool, carpet, beds, books and hay near; `raid` while a raid's bar shows; `dreaming` in one of Pandorical's dreams). A strand naming anything else is left out when it loads, and the log says why.
 - `/ambience` prints what the player is in and each strand's share; "Show what's playing" in the
   setting keeps that on screen while tuning.
+
+### Sounds that mean something
+
+Many of the game's sounds tell the player something is there: a zombie's groan, a sculk sensor's
+click, the warden's heartbeat, a nether portal's hum, a dripleaf tilting under a foot. A strand uses
+such a sound only where its source really is: `"from": "entity"` with `"at": "minecraft:fox"` calls
+from the nearest fox this client can see (further off than vanilla carries it), and `"from": "near"`
+with `"at": "minecraft:pointed_dripstone"` drips from real dripstone. Anywhere else, use a texture
+that claims nothing: wind, water, wood and stone knocks, metal, sand, gravel.
 
 ### Subtitles, loudness and hushing
 

@@ -1,0 +1,12 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:block.copper.hit",
+  "volume": 0.2,
+  "pitch": [
+    0.6,
+    0.8
+  ],
+  "amount": "structure(\"minecraft:trial_chambers\") * 6",
+  "muffled": true
+}
