@@ -1,0 +1,11 @@
+{
+  "family": "gear",
+  "kind": "swing",
+  "sound": "minecraft:entity.player.attack.nodamage",
+  "volume": 0.25,
+  "pitch": [
+    1.1,
+    1.3
+  ],
+  "amount": "holding(\"#minecraft:swords\") + holding(\"#minecraft:spears\")"
+}

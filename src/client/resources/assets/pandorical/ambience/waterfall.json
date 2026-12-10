@@ -1,0 +1,8 @@
+{
+  "family": "water",
+  "kind": "bed",
+  "sound": "minecraft:block.water.ambient",
+  "volume": 0.5,
+  "pitch": 0.55,
+  "amount": "submerged ? 0 : waterfall * (1 - indoors * 0.6)"
+}

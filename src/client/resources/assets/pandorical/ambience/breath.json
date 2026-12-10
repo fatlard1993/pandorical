@@ -1,0 +1,9 @@
+{
+  "family": "gear",
+  "kind": "beat",
+  "sound": "minecraft:entity.warden.heartbeat",
+  "volume": 0.3,
+  "pitch": 1.0,
+  "amount": "submerged && air < 0.4 ? 60 + (0.4 - air) * 150 : 0",
+  "from": "self"
+}

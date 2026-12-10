@@ -1,0 +1,11 @@
+{
+  "family": "water",
+  "kind": "call",
+  "sound": "minecraft:block.azalea_leaves.hit",
+  "volume": 0.18,
+  "pitch": [
+    0.9,
+    1.3
+  ],
+  "amount": "rain * outside * rain_on(\"#minecraft:leaves\") * 90"
+}

@@ -1,0 +1,11 @@
+{
+  "family": "water",
+  "kind": "call",
+  "sound": "minecraft:block.glass.step",
+  "volume": 0.08,
+  "pitch": [
+    1.5,
+    1.9
+  ],
+  "amount": "rain * outside * (rain_on(\"#c:glass_blocks\") + rain_on(\"#c:glass_panes\")) * 120"
+}

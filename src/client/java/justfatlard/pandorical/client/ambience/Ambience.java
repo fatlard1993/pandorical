@@ -239,6 +239,7 @@ public final class Ambience {
         else dripping = Math.max(0.0F, dripping - 1.0F / DRIPPING_TICKS);
         wet = nowWet;
         surroundings.set("dripping", dripping);
+        surroundings.set("air", player.getMaxAirSupply() > 0 ? Math.max(0, player.getAirSupply()) / (float) player.getMaxAirSupply() : 1.0F);
     }
 
     /**
@@ -269,6 +270,15 @@ public final class Ambience {
         if (player != client.player || !on() || surroundings == Surroundings.NOWHERE) return;
         walked(client, player, true, Strand.Kind.STEP, 0.0F, (float) volume());
         surroundings.about(player, true);
+    }
+
+    /** The player swung to attack: at the air or a creature, not at a block they mean to break. */
+    public static void swung() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || !on() || surroundings == Surroundings.NOWHERE) return;
+        if (client.hitResult != null && client.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) return;
+        walked(client, client.player, true, Strand.Kind.SWING, 0.0F, (float) volume());
+        surroundings.about(client.player, true);
     }
 
     private static boolean stridden(LivingEntity walker) {
@@ -436,7 +446,7 @@ public final class Ambience {
             lines.add(switch (strand.kind()) {
                 case BED -> String.format(Locale.ROOT, "  %s  %.0f%%", name, Math.min(1.0, amount) * 100);
                 case STEP -> String.format(Locale.ROOT, "  %s  %.0f%% of steps", name, Math.min(1.0, amount) * 100);
-                case JUMP, LAND -> String.format(Locale.ROOT, "  %s  %.0f%% of %ss", name, Math.min(1.0, amount) * 100,
+                case JUMP, LAND, SWING -> String.format(Locale.ROOT, "  %s  %.0f%% of %ss", name, Math.min(1.0, amount) * 100,
                     strand.kind().name().toLowerCase(Locale.ROOT));
                 default -> String.format(Locale.ROOT, "  %s  %.1f a minute", name, amount);
             });
