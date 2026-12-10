@@ -1,0 +1,12 @@
+{
+  "family": "gear",
+  "kind": "call",
+  "sound": "minecraft:block.bubble_column.bubble_pop",
+  "volume": 0.15,
+  "pitch": [
+    1.2,
+    1.6
+  ],
+  "amount": "holding(\"pale-staff-justfatlard:pale_staff\") * 20",
+  "from": "self"
+}

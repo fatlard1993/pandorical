@@ -1,0 +1,12 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:block.amethyst_block.chime",
+  "volume": 0.5,
+  "pitch": [
+    0.8,
+    1.2
+  ],
+  "amount": "clamp(block(\"#minecraft:crystal_sound_blocks\") * 2) * 30",
+  "muffled": true
+}

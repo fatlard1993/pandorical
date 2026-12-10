@@ -13,7 +13,9 @@ import java.util.Set;
  * {@code min}, {@code max}, {@code abs}; and {@code biome("#c:is_forest")}, {@code block("#minecraft:leaves")},
  * {@code dimension("minecraft:the_end")}, {@code holding("minecraft:torch")} and
  * {@code wearing("#minecraft:head_armor")} and {@code rain_on("#minecraft:leaves")} (the share of
- * the open-topped columns around with that on top) for anything the names do not cover. A name the
+ * the open-topped columns around with that on top), {@code standing_on("#minecraft:ice")},
+ * {@code vehicle("minecraft:minecart")} and {@code value("mod:name")} (a number the server sent,
+ * 0 until it does) for anything the names do not cover. A name the
  * surroundings do not have is refused when the strand loads, not when it would play.
  */
 public final class Expression {
@@ -168,7 +170,7 @@ public final class Expression {
         }
 
         Node call(String name) {
-            if (Set.of("biome", "block", "dimension", "holding", "wearing", "rain_on").contains(name)) {
+            if (Set.of("biome", "block", "dimension", "holding", "wearing", "rain_on", "standing_on", "vehicle", "value").contains(name)) {
                 String argument = string();
                 expect(")");
                 return switch (name) {
@@ -176,6 +178,9 @@ public final class Expression {
                     case "block" -> s -> s.block(argument);
                     case "holding" -> s -> s.holding(argument);
                     case "rain_on" -> s -> s.rainOn(argument);
+                    case "standing_on" -> s -> s.standingOn(argument);
+                    case "vehicle" -> s -> s.vehicle(argument);
+                    case "value" -> s -> Ambience.sent(argument);
                     case "wearing" -> s -> s.wearing(argument);
                     default -> s -> s.dimension(argument);
                 };

@@ -117,6 +117,12 @@ public final class Ambience {
             .defaultsTo(false).enabledWhen(Ambience::on);
 
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new Strands());
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.AmbienceValueS2C.TYPE,
+            (payload, context) -> {
+                if (Float.isNaN(payload.value()) || payload.value() == 0.0F) sent.remove(payload.name());
+                else sent.put(payload.name(), payload.value());
+            });
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> sent.clear());
         ClientTickEvents.END_CLIENT_TICK.register(Ambience::tick);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("pandorical", "ambience_readout"), Ambience::drawReadout);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
@@ -262,6 +268,7 @@ public final class Ambience {
         else dripping = Math.max(0.0F, dripping - 1.0F / DRIPPING_TICKS);
         wet = nowWet;
         surroundings.set("dripping", dripping);
+        surroundings.moving(player);
         surroundings.set("air", player.getMaxAirSupply() > 0 ? Math.max(0, player.getAirSupply()) / (float) player.getMaxAirSupply() : 1.0F);
     }
 
@@ -406,11 +413,17 @@ public final class Ambience {
         boolean grounded = true, left;
     }
 
-    /** One of the walker's armor pieces, at random, by its own equip sound. */
+    /** One of the walker's armor pieces, at random, by the sound given it in {@code ambience_worn} or else its own equip sound. */
     private static @Nullable Identifier wornSound(LivingEntity walker) {
         List<Identifier> sounds = new ArrayList<>(4);
         for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            Equippable equippable = walker.getItemBySlot(slot).get(DataComponents.EQUIPPABLE);
+            var piece = walker.getItemBySlot(slot);
+            Identifier given = Strands.wornSound(piece);
+            if (given != null) {
+                sounds.add(given);
+                continue;
+            }
+            Equippable equippable = piece.get(DataComponents.EQUIPPABLE);
             if (equippable != null) equippable.equipSound().ifPresent(sound -> sounds.add(sound.value().location()));
         }
         return sounds.isEmpty() ? null : sounds.get(random.nextInt(sounds.size()));
@@ -512,6 +525,14 @@ public final class Ambience {
     private static void setReadout(boolean value) {
         readout = value;
         ClientPrefs.set(READOUT, value);
+    }
+
+    /** Numbers the server has sent for strands to read with {@code value("mod:name")}, until it leaves. */
+    private static final java.util.Map<String, Float> sent = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A number the server sent by this name; 0 until it sends one. */
+    public static float sent(String name) {
+        return sent.getOrDefault(name, 0.0F);
     }
 
     /** True when thunder should roll in from afar. */

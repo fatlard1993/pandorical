@@ -1,0 +1,8 @@
+{
+  "family": "gear",
+  "kind": "bed",
+  "sound": "minecraft:entity.minecart.riding",
+  "volume": 0.4,
+  "pitch": 1.5,
+  "amount": "blocking * (1 - riding) * clamp((speed - 5) / 6)"
+}
