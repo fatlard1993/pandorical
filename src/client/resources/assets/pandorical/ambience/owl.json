@@ -1,0 +1,26 @@
+{
+  "family": "night",
+  "kind": "call",
+  "sound": "minecraft:block.note_block.flute",
+  "volume": 0.06,
+  "pitch": [
+    0.5,
+    0.55
+  ],
+  "length": 0.5,
+  "attack": 0.08,
+  "release": 0.25,
+  "treble": 0.25,
+  "pattern": [
+    {
+      "delay": 0
+    },
+    {
+      "delay": 14,
+      "pitch": 0.92
+    }
+  ],
+  "amount": "outside * night * (forest + taiga) * (1 - rain) * 0.4 * (1 - hush)",
+  "muffled": true,
+  "subtitle": "An owl, far off"
+}

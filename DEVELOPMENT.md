@@ -2067,6 +2067,21 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
 - `/ambience` prints what the player is in and each strand's share; "Show what's playing" in the
   setting keeps that on screen while tuning.
 
+### Shaping and layering
+
+A strand can make a sound vanilla doesn't have from the ones it does. `"pitch"` reaches from 0.1 to
+6, past vanilla's half to double. `"start"` (seconds, or a range) begins partway in, and `"length"`
+cuts it short, so a sliver of a chime becomes a chirp. `"attack"` and `"release"` swell it in and
+fade it out over seconds. `"treble"` and `"bass"` keep a share of each (0 to 1). `"offset"` stands it
+aside and `"motion"` moves it, in blocks and blocks a second. `"layers"` plays several sounds
+together, each with its own `sound`, `volume`, `pitch` and `delay` and inheriting the strand's
+shaping unless it sets its own. `"pattern"` plays the whole voice again at each step, with its own
+`delay`, `pitch`, `volume` and `offset`: three rising steps make a phrase. A burst of voices is
+capped, so a pattern can't take every channel the game has. Treble and bass need OpenAL's effects,
+which nearly every system has; without them a sound plays unfiltered.
+
+Anything that implies life, a bird or an owl, stays faint and far back: muffled, low, rare.
+
 ### Sounds that mean something
 
 Many of the game's sounds tell the player something is there: a zombie's groan, a sculk sensor's

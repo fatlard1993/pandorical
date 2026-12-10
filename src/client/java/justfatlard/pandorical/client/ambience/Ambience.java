@@ -164,6 +164,7 @@ public final class Ambience {
         }
         if (client.isPaused()) return;
         ticks++;
+        voices = Math.min(VOICES, voices + VOICES_A_TICK);
         if (ticks % SURVEY_TICKS == 0 || surroundings == Surroundings.NOWHERE) {
             surroundings = Surroundings.survey(client.level, player, random, surroundings);
             Acoustics.hear(surroundings);
@@ -425,8 +426,8 @@ public final class Ambience {
                 // A step falls a little to one side, then the other, as two feet do.
                 playNear(client, strand, sound, loudness, pitch, kind == Strand.Kind.STEP ? (gait.left ? -0.2 : 0.2) : 0.0, -1.2, 0.0);
             } else {
-                client.getSoundManager().play(new AmbienceSound.Once(strand.subtitle(), sound, SoundSource.AMBIENT, loudness, pitch, 0,
-                    SoundInstance.Attenuation.LINEAR, walker.getX(), walker.getY() + 0.3, walker.getZ(), false));
+                voice(client, strand, sound, loudness, pitch, new Vec3(walker.getX(), walker.getY() + 0.3, walker.getZ()), false,
+                    SoundInstance.Attenuation.LINEAR, 0);
             }
         }
         surroundings.set("fall", 0.0F);
@@ -492,13 +493,44 @@ public final class Ambience {
 
     /** At the listener, offset in their own frame: x to the right, y up, z ahead is negative. */
     private static void playNear(Minecraft client, Strand strand, Identifier sound, float volume, float pitch, double x, double y, double z) {
-        client.getSoundManager().play(new AmbienceSound.Once(strand.subtitle(), sound, SoundSource.AMBIENT, volume, pitch, 0,
-            SoundInstance.Attenuation.NONE, x, y, z, true));
+        voice(client, strand, sound, volume, pitch, new Vec3(x, y, z), true, SoundInstance.Attenuation.NONE, 0);
     }
 
     private static void play(Minecraft client, Strand strand, float volume, float pitch, Vec3 at, int delay) {
-        client.getSoundManager().play(new AmbienceSound.Once(strand.subtitle(), strand.sound(), SoundSource.AMBIENT, volume, pitch, delay,
-            SoundInstance.Attenuation.NONE, at.x, at.y, at.z, false));
+        voice(client, strand, strand.sound(), volume, pitch, at, false, SoundInstance.Attenuation.NONE, delay);
+    }
+
+    /** How many voices may start in a burst, and how many more each tick allows: a layered pattern must not take every channel the game has. */
+    private static final int VOICES = 40;
+    private static final int VOICES_A_TICK = 2;
+    private static int voices = VOICES;
+
+    /**
+     * Plays a strand's whole voice: every layer, at every step of its pattern, each shaped as the
+     * strand says. A plain strand is one layer, once.
+     */
+    private static void voice(Minecraft client, Strand strand, Identifier sound, float volume, float pitch, Vec3 at, boolean relative,
+                              SoundInstance.Attenuation attenuation, int delay) {
+        for (Strand.Step step : strand.pattern()) {
+            for (Strand.Layer layer : strand.layers()) {
+                if (voices <= 0) return;
+                voices--;
+                Identifier which = layer.sound() != null ? layer.sound() : sound;
+                float start = layer.startLow() + random.nextFloat() * (layer.startHigh() - layer.startLow());
+                AmbienceSound.Tone tone = layer.treble() < 1.0F || layer.bass() < 1.0F || start > 0.0F
+                    ? new AmbienceSound.Tone(layer.treble(), layer.bass(), start) : AmbienceSound.Tone.PLAIN;
+                int length = Math.round(layer.length() * 20), attack = Math.round(layer.attack() * 20), release = Math.round(layer.release() * 20);
+                boolean moving = layer.mx() != 0 || layer.my() != 0 || layer.mz() != 0;
+                AmbienceSound.Shape shape = length > 0 || attack > 0 || moving
+                    ? new AmbienceSound.Shape(length, attack, release, layer.mx() / 20, layer.my() / 20, layer.mz() / 20) : AmbienceSound.Shape.PLAIN;
+                var instance = new AmbienceSound.Voice(strand.subtitle(), which, SoundSource.AMBIENT,
+                    volume * step.volume() * layer.volume(), pitch * step.pitch() * layer.pitch(), 0, attenuation,
+                    at.x + step.dx() + layer.dx(), at.y + step.dy() + layer.dy(), at.z + step.dz() + layer.dz(), relative, tone, shape);
+                int late = delay + step.delay() + layer.delay();
+                if (late > 0) client.getSoundManager().playDelayed(instance, late);
+                else client.getSoundManager().play(instance);
+            }
+        }
     }
 
     private static void silence() {
@@ -731,10 +763,16 @@ public final class Ambience {
     private static final class Bed extends AbstractTickableSoundInstance implements AmbienceSound {
         float target;
         private final @Nullable Component subtitle;
+        private final AmbienceSound.@Nullable Tone tone;
 
         @Override
         public @Nullable Component subtitle() {
             return subtitle;
+        }
+
+        @Override
+        public AmbienceSound.@Nullable Tone tone() {
+            return tone;
         }
 
         /** A bed with somewhere to stand stays there, as a portal's does; one without follows the listener. */
@@ -746,6 +784,8 @@ public final class Ambience {
             this.pitch = strand.lowPitch();
             this.volume = 0.0F;
             this.subtitle = strand.subtitle();
+            Strand.Layer first = strand.layers().get(0);
+            this.tone = first.treble() < 1.0F || first.bass() < 1.0F ? new AmbienceSound.Tone(first.treble(), first.bass(), 0.0F) : null;
             if (at != null) at(at);
         }
 

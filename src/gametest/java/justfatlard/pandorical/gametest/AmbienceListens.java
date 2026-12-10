@@ -25,8 +25,10 @@ public final class AmbienceListens implements FabricClientGameTest {
 			if (strands.size() < 20) throw new AssertionError("only " + strands.size() + " ambience strands loaded: " + strands);
 			for (Strand strand : strands) {
 				if (strand.borrows()) continue;
-				if (context.computeOnClient(client -> client.getSoundManager().getSoundEvent(strand.sound())) == null) {
-					throw new AssertionError("ambience strand " + strand.id() + " names " + strand.sound() + ", which the game has no sound for");
+				for (var named : strand.sounds()) {
+					if (context.computeOnClient(client -> client.getSoundManager().getSoundEvent(named)) == null) {
+						throw new AssertionError("ambience strand " + strand.id() + " names " + named + ", which the game has no sound for");
+					}
 				}
 			}
 			expect(Expression.parse("clamp(2 - 3) + (1 < 2 ? 0.5 : 9) * max(2, 4) / 4").at(Surroundings.NOWHERE), 0.5);

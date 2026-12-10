@@ -1,0 +1,33 @@
+{
+  "family": "day",
+  "kind": "call",
+  "sound": "minecraft:block.amethyst_block.chime",
+  "volume": 0.06,
+  "pitch": [
+    2.6,
+    3.0
+  ],
+  "start": [
+    0.0,
+    0.3
+  ],
+  "length": 0.1,
+  "treble": 0.7,
+  "pattern": [
+    {
+      "delay": 0
+    },
+    {
+      "delay": 4,
+      "pitch": 1.12
+    },
+    {
+      "delay": 8,
+      "pitch": 1.26,
+      "volume": 1.2
+    }
+  ],
+  "amount": "outside * (dawn + daylight * 0.4) * (forest + grassland + leaves) * (1 - rain) * 2.5 * (1 - hush)",
+  "muffled": true,
+  "subtitle": "Birds, far off"
+}

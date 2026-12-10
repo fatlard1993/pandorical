@@ -132,12 +132,17 @@ public final class Acoustics {
         return walls;
     }
 
-    /** On the sound thread, as a sound's channel is set up: its share of the room and its muffling. */
-    public static void apply(Channel channel, float clarity) {
-        // Never set up and not wanted: vanilla's sound, untouched, without making anything.
-        if (clarity < 0.0F && context == 0) return;
-        if (!ready()) return;
+    /**
+     * On the sound thread, as a sound's channel is set up: its share of the room, its muffling, and
+     * the ambience's own shaping of it, its treble and bass and where it starts.
+     */
+    public static void apply(Channel channel, float clarity, AmbienceSound.@org.jspecify.annotations.Nullable Tone tone) {
         int source = ((ChannelAccessor) channel).pandorical$source();
+        if (tone != null && tone.start() > 0.0F) startAt.put(source, tone.start());
+        boolean shaped = tone != null && tone.filtered();
+        // Never set up and not wanted: vanilla's sound, untouched, without making anything.
+        if (clarity < 0.0F && !shaped && context == 0) return;
+        if (!ready()) return;
         // The room moves for every sound still ringing in it, so it is updated on any sound's setup.
         if (appliedVersion != roomVersion) {
             appliedVersion = roomVersion;
@@ -146,18 +151,43 @@ public final class Acoustics {
             EXTEfx.alAuxiliaryEffectSloti(slot, EXTEfx.AL_EFFECTSLOT_EFFECT, effect);
             EXTEfx.alAuxiliaryEffectSlotf(slot, EXTEfx.AL_EFFECTSLOT_GAIN, Math.clamp(send, 0.0F, 1.0F));
         }
-        if (clarity < 0.0F) {
+        if (clarity < 0.0F && !shaped) {
             AL10.alSourcef(source, EXTEfx.AL_AIR_ABSORPTION_FACTOR, 0.0F);
             AL10.alSourcei(source, EXTEfx.AL_DIRECT_FILTER, EXTEfx.AL_FILTER_NULL);
             org.lwjgl.openal.AL11.alSource3i(source, EXTEfx.AL_AUXILIARY_SEND_FILTER, EXTEfx.AL_EFFECTSLOT_NULL, 0, EXTEfx.AL_FILTER_NULL);
             return;
         }
-        EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAIN, 1.0F);
-        EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAINHF, clarity);
+        float treble = (clarity < 0.0F ? 1.0F : clarity) * (tone != null ? tone.treble() : 1.0F);
+        float bass = tone != null ? tone.bass() : 1.0F;
+        // One filter, set again for each source: OpenAL copies it onto the source as it is attached.
+        if (bass < 1.0F) {
+            EXTEfx.alFilteri(filter, EXTEfx.AL_FILTER_TYPE, EXTEfx.AL_FILTER_BANDPASS);
+            EXTEfx.alFilterf(filter, EXTEfx.AL_BANDPASS_GAIN, 1.0F);
+            EXTEfx.alFilterf(filter, EXTEfx.AL_BANDPASS_GAINLF, Math.clamp(bass, 0.0F, 1.0F));
+            EXTEfx.alFilterf(filter, EXTEfx.AL_BANDPASS_GAINHF, Math.clamp(treble, 0.0F, 1.0F));
+        } else {
+            EXTEfx.alFilteri(filter, EXTEfx.AL_FILTER_TYPE, EXTEfx.AL_FILTER_LOWPASS);
+            EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAIN, 1.0F);
+            EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAINHF, Math.clamp(treble, 0.0F, 1.0F));
+        }
         AL10.alSourcei(source, EXTEfx.AL_DIRECT_FILTER, filter);
+        if (clarity < 0.0F) {
+            // Shaped, but with no room to ring in.
+            org.lwjgl.openal.AL11.alSource3i(source, EXTEfx.AL_AUXILIARY_SEND_FILTER, EXTEfx.AL_EFFECTSLOT_NULL, 0, EXTEfx.AL_FILTER_NULL);
+            return;
+        }
         AL10.alSourcef(source, EXTEfx.AL_AIR_ABSORPTION_FACTOR, AIR);
         if (dreaming) AL10.alSourcef(source, AL10.AL_PITCH, AL10.alGetSourcef(source, AL10.AL_PITCH) * DREAM_PITCH);
         org.lwjgl.openal.AL11.alSource3i(source, EXTEfx.AL_AUXILIARY_SEND_FILTER, slot, 0, EXTEfx.AL_FILTER_NULL);
+    }
+
+    /** Where each source about to start should start, in seconds: set up before its buffer arrives, used as it plays. */
+    private static final java.util.Map<Integer, Float> startAt = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** On the sound thread, as a channel starts: moved partway in when its sound was shaped to start there. */
+    public static void starting(Channel channel) {
+        Float seconds = startAt.remove(((ChannelAccessor) channel).pandorical$source());
+        if (seconds != null) AL10.alSourcef(((ChannelAccessor) channel).pandorical$source(), org.lwjgl.openal.AL11.AL_SEC_OFFSET, seconds);
     }
 
     /** Makes the effect, its slot and the filter for the sound engine's current context, once per context. */
