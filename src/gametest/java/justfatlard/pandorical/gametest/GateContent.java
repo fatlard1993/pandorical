@@ -15,6 +15,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import java.util.Optional;
 
 /**
  * One synced block: with no content, joining a world skips the configuration-phase sync. One
@@ -23,6 +29,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
  */
 public final class GateContent implements ModInitializer {
 	static final String BLOCK_ID = "pandorical-gametest:gate_block";
+	/** Sounds of wool when soft and copper when not, standing in as oak planks: for {@code StandInsSoundTrue}. */
+	static final String MUFFLED_ID = "pandorical-gametest:muffled_block";
+	static final BooleanProperty SOFT = BooleanProperty.create("soft");
 	static final Identifier POCKET = Identifier.fromNamespaceAndPath("pandorical-gametest", "pocket");
 	static final Identifier BLOB_ID = Identifier.fromNamespaceAndPath("pandorical-gametest", "blob");
 
@@ -37,6 +46,11 @@ public final class GateContent implements ModInitializer {
 		Registry.register(BuiltInRegistries.BLOCK, key, new Block(BlockBehaviour.Properties.of().setId(key)));
 		PandoricalApi.content().registerBlock(BLOCK_ID, new BlockRegistration());
 
+		ResourceKey<Block> muffled = ResourceKey.create(Registries.BLOCK, Identifier.parse(MUFFLED_ID));
+		Registry.register(BuiltInRegistries.BLOCK, muffled, new MuffledBlock(BlockBehaviour.Properties.of()
+			.sound(BlockSoundSets.COPPER).setId(muffled)));
+		PandoricalApi.content().registerBlock(MUFFLED_ID, new BlockRegistration().baseBlock("minecraft:oak_planks"));
+
 		Registry.register(BuiltInRegistries.ENTITY_TYPE, BLOB_ID, BLOB);
 		// A cow cannot read a blob's own values, so vanilla clients are not shown one after all.
 		PandoricalApi.content().registerEntity(BLOB, new EntityRegistration()
@@ -45,5 +59,23 @@ public final class GateContent implements ModInitializer {
 
 		PandoricalApi.playerInventory().registerSlots(POCKET, java.util.List.of(
 			new justfatlard.pandorical.api.PlayerInventoryApi.SlotEntry(0, 77, 44, stack -> true, null)));
+	}
+
+	/** A block whose sound is per state, as a mixed slab's is its top half's. */
+	static final class MuffledBlock extends Block {
+		MuffledBlock(BlockBehaviour.Properties properties) {
+			super(properties);
+			registerDefaultState(stateDefinition.any().setValue(SOFT, false));
+		}
+
+		@Override
+		protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+			builder.add(SOFT);
+		}
+
+		@Override
+		protected Optional<ResourceKey<BlockSoundSet>> getSounds(BlockState state) {
+			return state.getValue(SOFT) ? Optional.of(BlockSoundSets.WOOL) : super.getSounds(state);
+		}
 	}
 }

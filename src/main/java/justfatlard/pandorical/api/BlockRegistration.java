@@ -18,9 +18,11 @@ public class BlockRegistration {
     public static final int INHERIT_FLAG = -1;
 
     /**
-     * The client builds its stand-in from this block's settings and class, so pick it for
-     * material feel (sound, hardness, slab or stair). State properties always come from the real
-     * server block; a base whose same-named property has a different value range is rejected.
+     * The client builds its stand-in from this block's settings and class, so pick it for shape
+     * and behaviour (slab, stair, rail, door). Its sound does not matter: the server sends the real
+     * block's sound sets wherever they differ, state by state, and the stand-in plays those. State
+     * properties always come from the real server block; a base whose same-named property has a
+     * different value range is rejected.
      */
     public BlockRegistration baseBlock(String baseBlockId) {
         this.baseBlockId = baseBlockId;

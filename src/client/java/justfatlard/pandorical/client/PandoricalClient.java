@@ -267,6 +267,10 @@ public class PandoricalClient implements ClientModInitializer {
         ClientConfigurationNetworking.registerGlobalReceiver(
             justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.TYPE,
             (payload, context) -> ContentManager.receivePlacements(payload));
+        // And what each block really sounds like, for the stand-ins built from that content to wear
+        ClientConfigurationNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.BlockSoundsConfigS2C.TYPE,
+            (payload, context) -> justfatlard.pandorical.client.content.StandInSounds.receive(payload));
         ClientConfigurationNetworking.registerGlobalReceiver(SyncContentConfigS2C.TYPE,
             (payload, context) -> receiveContent(payload));
         ClientConfigurationNetworking.registerGlobalReceiver(
