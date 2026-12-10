@@ -60,7 +60,7 @@ public final class Surroundings {
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
         "deep_dark", "lush_caves", "dripstone_caves",
         "leaves", "water", "lava", "ice", "flowers", "crops", "bell",
-        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air", "portal", "weeping", "riding", "speed", "blocking");
+        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air", "portal", "weeping", "riding", "speed", "blocking", "soft", "raid", "dreaming");
 
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
@@ -425,6 +425,13 @@ public final class Surroundings {
         s.set("ice", share(ice, blocks.size()));
         s.set("flowers", share(flowers, blocks.size()));
         s.set("crops", share(crops, blocks.size()));
+        int soft = 0;
+        for (BlockState state : blocks) {
+            if (state.is(BlockTags.WOOL) || state.is(BlockTags.WOOL_CARPETS) || state.is(BlockTags.BEDS)
+                || state.is(Blocks.BOOKSHELF) || state.is(Blocks.CHISELED_BOOKSHELF) || state.is(Blocks.HAY_BLOCK)) soft++;
+        }
+        // Wool, carpet, books and hay soak sound up; a tenth of what is near is a room lined with them.
+        s.set("soft", share(soft, blocks.size()));
     }
 
     /** A portal this far off is still heard, faintly; at this near it is as loud as it gets. */

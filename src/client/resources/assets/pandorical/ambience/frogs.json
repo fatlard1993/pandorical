@@ -7,6 +7,6 @@
     0.8,
     1.2
   ],
-  "amount": "outside * swamp * (night + dusk) * 6",
+  "amount": "(outside * swamp * (night + dusk) * 6) * (1 - clamp(value(\"pandorical:hush\")))",
   "muffled": true
 }

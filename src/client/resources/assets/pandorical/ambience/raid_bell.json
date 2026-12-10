@@ -1,0 +1,13 @@
+{
+  "family": "village",
+  "kind": "call",
+  "sound": "minecraft:block.bell.use",
+  "volume": 0.6,
+  "pitch": [
+    0.95,
+    1.05
+  ],
+  "amount": "raid * bell * 25",
+  "from": "bell",
+  "subtitle": "The village bell rings the alarm"
+}

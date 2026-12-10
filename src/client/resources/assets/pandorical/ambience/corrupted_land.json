@@ -4,5 +4,6 @@
   "sound": "minecraft:ambient.nether_wastes.loop",
   "volume": 0.35,
   "pitch": 0.9,
-  "amount": "overworld * clamp((block(\"minecraft:netherrack\") + block(\"#minecraft:nylium\") + block(\"minecraft:soul_soil\") + block(\"minecraft:soul_sand\") + block(\"minecraft:blackstone\") + block(\"minecraft:basalt\") + block(\"minecraft:magma_block\")) * 1.5 + value(\"festering-portal:corruption\"))"
+  "amount": "overworld * clamp((block(\"minecraft:netherrack\") + block(\"#minecraft:nylium\") + block(\"minecraft:soul_soil\") + block(\"minecraft:soul_sand\") + block(\"minecraft:blackstone\") + block(\"minecraft:basalt\") + block(\"minecraft:magma_block\")) * 1.5 + value(\"festering-portal:corruption\"))",
+  "subtitle": "The nether drones"
 }

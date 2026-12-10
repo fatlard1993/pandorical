@@ -32,6 +32,11 @@ public final class AmbienceListens implements FabricClientGameTest {
 			expect(Expression.parse("clamp(2 - 3) + (1 < 2 ? 0.5 : 9) * max(2, 4) / 4").at(Surroundings.NOWHERE), 0.5);
 			expect(Expression.parse("rain_on(\"#minecraft:leaves\") + rain_on(\"minecraft:water\")").at(Surroundings.NOWHERE), 0.0);
 			if (context.computeOnClient(client -> InventorySounds.on())) throw new AssertionError("inventory sounds are on by default");
+			Strand alarm = strands.stream().filter(strand -> strand.id().toString().equals("pandorical:raid_bell")).findFirst()
+				.orElseThrow(() -> new AssertionError("no raid bell strand loaded"));
+			if (alarm.subtitle() == null) throw new AssertionError("the raid bell has no subtitle of its own");
+			if (context.computeOnClient(client -> Ambience.tune(alarm)) != 1.0) throw new AssertionError("a strand is tuned away from its file's volume by default");
+			if (context.computeOnClient(client -> Ambience.musicShare()) != 1.0F) throw new AssertionError("with the ambience off, music is turned down");
 			try {
 				Expression.parse("forest * nowhere");
 				throw new AssertionError("an amount naming nothing the surroundings have was taken");

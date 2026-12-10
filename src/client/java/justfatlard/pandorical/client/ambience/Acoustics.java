@@ -18,7 +18,8 @@ import org.lwjgl.openal.EXTEfx;
  * Echo and muffling: OpenAL's effects extension, which vanilla never touches, giving every sound
  * in the world the room it is heard in. One reverb, sized by the surroundings the ambience already
  * surveys, from a dry open field to a ringing cavern; and each sound muffled by the solid blocks
- * between it and the listener, and by water when the listener is under it.
+ * between it and the listener, by water when the listener is under it, and by the air when it
+ * is far. A room lined with wool and books rings less; a dream rings long and hazy, and low.
  *
  * <p>Sounds that follow the listener (music, the interface, the ambience's own beds) are left as
  * they are. Off when Sound Physics Remastered is installed, which does all this and more.
@@ -38,11 +39,19 @@ public final class Acoustics {
     private static final float PER_BLOCK = 0.2F;
     private static final float MOST_MUFFLED = 0.12F;
     private static final float UNDERWATER = 0.25F;
+    private static final float DREAM_HAZE = 0.45F;
+    /** Far sounds lose their treble to the air, as they do: OpenAL's own figure, a little over its real-world one. */
+    private static final float AIR = 2.0F;
+    /** A dream's sounds come a little low, as if slowed. */
+    private static final float DREAM_PITCH = 0.92F;
 
     /** The room, set on the game thread, read on the sound thread. */
     private static volatile float decay = 0.5F;
     private static volatile float send = 0.0F;
     private static volatile boolean submerged = false;
+    private static volatile boolean dreaming = false;
+    /** How much of the echo's treble the room soaks up: wool and books, or a dream's haze. */
+    private static volatile float damping = 0.0F;
     /** Bumped each time the room changes, so the sound thread knows to update the effect. */
     private static volatile int roomVersion = 0;
 
@@ -61,13 +70,26 @@ public final class Acoustics {
         float enclosed = Math.clamp(1.0F - s.get("open"), 0.0F, 1.0F);
         float cavern = s.get("cavern");
         float indoors = s.get("indoors");
-        float newDecay = 0.4F + cavern * 3.6F + indoors * 0.5F + s.get("underground") * 0.6F;
-        float newSend = active() ? enclosed * (0.12F + cavern * 0.55F + indoors * 0.08F) : 0.0F;
+        // Wool, carpet and books soak a room's echo up; bare stone keeps it ringing.
+        float soft = s.get("soft");
+        float newDecay = (0.4F + cavern * 3.6F + indoors * 0.5F + s.get("underground") * 0.6F) * (1.0F - soft * 0.6F);
+        float newSend = active() ? enclosed * (0.12F + cavern * 0.55F + indoors * 0.08F) * (1.0F - soft * 0.5F) : 0.0F;
+        float newDamping = soft;
         boolean newSubmerged = active() && s.is("submerged");
-        if (Math.abs(newDecay - decay) > 0.05F || Math.abs(newSend - send) > 0.01F || newSubmerged != submerged) {
+        // A dream rings: everything far off and long, whatever room it is.
+        boolean newDreaming = active() && s.get("dreaming") > 0.5F;
+        if (newDreaming) {
+            newDecay = 7.0F;
+            newSend = 0.8F;
+            newDamping = 0.5F;
+        }
+        if (Math.abs(newDecay - decay) > 0.05F || Math.abs(newSend - send) > 0.01F || newSubmerged != submerged
+            || newDreaming != dreaming || Math.abs(newDamping - damping) > 0.05F) {
             decay = newDecay;
             send = newSend;
+            damping = newDamping;
             submerged = newSubmerged;
+            dreaming = newDreaming;
             roomVersion++;
         }
     }
@@ -88,6 +110,7 @@ public final class Acoustics {
         double distance = ear.distanceTo(from);
         if (distance <= OCCLUSION_REACH) clarity -= PER_BLOCK * wallsBetween(level, ear, from, distance);
         if (submerged) clarity = Math.min(clarity, UNDERWATER);
+        if (dreaming) clarity = Math.min(clarity, DREAM_HAZE);
         return Math.max(clarity, MOST_MUFFLED);
     }
 
@@ -119,11 +142,12 @@ public final class Acoustics {
         if (appliedVersion != roomVersion) {
             appliedVersion = roomVersion;
             EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_DECAY_TIME, Math.clamp(decay, 0.1F, 20.0F));
-            EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_GAINHF, submerged ? 0.2F : 0.85F);
+            EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_GAINHF, submerged ? 0.2F : 0.85F * (1.0F - damping * 0.7F));
             EXTEfx.alAuxiliaryEffectSloti(slot, EXTEfx.AL_EFFECTSLOT_EFFECT, effect);
             EXTEfx.alAuxiliaryEffectSlotf(slot, EXTEfx.AL_EFFECTSLOT_GAIN, Math.clamp(send, 0.0F, 1.0F));
         }
         if (clarity < 0.0F) {
+            AL10.alSourcef(source, EXTEfx.AL_AIR_ABSORPTION_FACTOR, 0.0F);
             AL10.alSourcei(source, EXTEfx.AL_DIRECT_FILTER, EXTEfx.AL_FILTER_NULL);
             org.lwjgl.openal.AL11.alSource3i(source, EXTEfx.AL_AUXILIARY_SEND_FILTER, EXTEfx.AL_EFFECTSLOT_NULL, 0, EXTEfx.AL_FILTER_NULL);
             return;
@@ -131,6 +155,8 @@ public final class Acoustics {
         EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAIN, 1.0F);
         EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAINHF, clarity);
         AL10.alSourcei(source, EXTEfx.AL_DIRECT_FILTER, filter);
+        AL10.alSourcef(source, EXTEfx.AL_AIR_ABSORPTION_FACTOR, AIR);
+        if (dreaming) AL10.alSourcef(source, AL10.AL_PITCH, AL10.alGetSourcef(source, AL10.AL_PITCH) * DREAM_PITCH);
         org.lwjgl.openal.AL11.alSource3i(source, EXTEfx.AL_AUXILIARY_SEND_FILTER, slot, 0, EXTEfx.AL_FILTER_NULL);
     }
 
