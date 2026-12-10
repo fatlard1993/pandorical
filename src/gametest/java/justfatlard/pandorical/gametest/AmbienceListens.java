@@ -29,6 +29,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 				}
 			}
 			expect(Expression.parse("clamp(2 - 3) + (1 < 2 ? 0.5 : 9) * max(2, 4) / 4").at(Surroundings.NOWHERE), 0.5);
+			expect(Expression.parse("rain_on(\"#minecraft:leaves\") + rain_on(\"minecraft:water\")").at(Surroundings.NOWHERE), 0.0);
 			try {
 				Expression.parse("forest * nowhere");
 				throw new AssertionError("an amount naming nothing the surroundings have was taken");
@@ -57,6 +58,23 @@ public final class AmbienceListens implements FabricClientGameTest {
 			if (context.computeOnClient(client -> Ambience.surroundings().holding("minecraft:lantern")) != 0.0F) {
 				throw new AssertionError("with a torch in hand, the ambience hears a lantern held");
 			}
+
+			// A frame of crying obsidian beside the player, lit: heard as a portal to the nether, weeping.
+			session.onServer(server -> {
+				run(server, "execute at @a run fill ~2 ~ ~3 ~5 ~4 ~3 minecraft:crying_obsidian");
+				run(server, "execute at @a run fill ~3 ~1 ~3 ~4 ~3 ~3 minecraft:nether_portal[axis=x]");
+			});
+			session.waitTicks(60);
+			Surroundings beside = context.computeOnClient(client -> Ambience.surroundings());
+			Surroundings past = beside.far();
+			if (past == null) throw new AssertionError("beside a lit portal the ambience hears none");
+			if (!past.is("nether")) throw new AssertionError("past an overworld portal the ambience does not hear the nether");
+			if (!(beside.get("weeping") > 0.9F)) throw new AssertionError("a frame all of crying obsidian weeps only " + beside.get("weeping"));
+			if (!(beside.get("portal") > 0.5F)) throw new AssertionError("a portal three blocks off is heard as near as " + beside.get("portal"));
+			if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:portal_nether_wastes")) {
+				throw new AssertionError("beside a nether portal the nether is not heard through it: " + context.computeOnClient(client -> Ambience.beds()));
+			}
+			session.onServer(server -> run(server, "execute at @a run fill ~2 ~ ~3 ~5 ~4 ~3 minecraft:air"));
 
 			session.onServer(server -> run(server, "time set midnight"));
 			session.waitTicks(60);

@@ -19,11 +19,14 @@ import org.jspecify.annotations.Nullable;
  *   "volume": 0.18,
  *   "pitch": [1.4, 1.9],                   // one number, or a range picked from each time
  *   "amount": "outdoors * daylight * forest * (dawn ? 14 : 5)",
- *   "from": "bell",                        // optional: a call rings from the nearest bell, or "self" at the player
+ *   "from": "bell",                        // optional: from the nearest bell, "self" the player, or "portal"
  *   "muffled": true,                       // optional: a call heard from indoors comes in quieter
  *   "who": "others"                        // optional, steps: other players' and mobs' footsteps, not the player's
  * }
  * }</pre>
+ *
+ * <p>A strand from a portal is asked about the portal's far side ({@link Surroundings#far}), and
+ * sounds from the portal itself, a bed there included.
  *
  * <p>For a bed, {@code amount} is its share of {@code volume}, faded toward; for a call, how many
  * times a minute, at random; for a beat, how many times a minute, evenly; for a step, the chance
@@ -56,8 +59,11 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
         }
     }
 
-    /** Where a call or beat sounds from: anywhere around the player, the nearest bell, or the player. */
-    public enum From { AROUND, BELL, SELF }
+    /**
+     * Where a strand sounds from: anywhere around the player, the nearest bell, the player, or the
+     * nearest portal, its amount then worked out from what lies past it.
+     */
+    public enum From { AROUND, BELL, SELF, PORTAL }
 
     /** Whose footsteps a step strand follows: the player's, or everyone else's nearby. */
     public enum Who { SELF, OTHERS }

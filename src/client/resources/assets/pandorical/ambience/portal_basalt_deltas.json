@@ -1,0 +1,9 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:ambient.basalt_deltas.loop",
+  "volume": 0.5,
+  "pitch": 1.0,
+  "amount": "portal * biome(\"minecraft:basalt_deltas\") * (0.4 + weeping * 1.2)",
+  "from": "portal"
+}

@@ -1,0 +1,12 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:ambient.nether_wastes.mood",
+  "volume": 0.3,
+  "pitch": [
+    0.8,
+    1.0
+  ],
+  "amount": "portal * weeping * nether * 2",
+  "from": "portal"
+}

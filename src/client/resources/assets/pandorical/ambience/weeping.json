@@ -1,0 +1,12 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.pointed_dripstone.drip_lava",
+  "volume": 0.35,
+  "pitch": [
+    0.7,
+    1.0
+  ],
+  "amount": "portal * weeping * 24",
+  "from": "portal"
+}

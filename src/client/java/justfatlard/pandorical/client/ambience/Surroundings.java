@@ -28,7 +28,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.MoonPhase;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import justfatlard.pandorical.client.portal.PortalViews;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -57,7 +60,7 @@ public final class Surroundings {
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
         "deep_dark", "lush_caves", "dripstone_caves",
         "leaves", "water", "lava", "ice", "flowers", "crops", "bell",
-        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air");
+        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air", "portal", "weeping");
 
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
@@ -71,6 +74,9 @@ public final class Surroundings {
     private final List<BlockState> tops;
     private final @Nullable BlockPos bell;
     private final Map<String, Float> asked = new HashMap<>();
+    /** The nearest portal's middle, and what lies past it as far as this client can tell. */
+    private @Nullable Vec3 portal;
+    private @Nullable Surroundings far;
     /** Whose hands and armor {@code holding} and {@code wearing} look at: the player, or a walker. */
     private @Nullable LivingEntity subject;
 
@@ -92,6 +98,20 @@ public final class Surroundings {
 
     public boolean is(String name) {
         return get(name) != 0.0F;
+    }
+
+    /** The middle of the nearest portal heard, if any, for a strand that sounds from its far side. */
+    public @Nullable Vec3 portal() {
+        return portal;
+    }
+
+    /**
+     * What lies past the nearest portal, by the same names: its world, its biome and blocks when the
+     * server shows its far side, and otherwise vanilla's guess, the nether past an overworld portal
+     * and the overworld past a nether one. {@code portal} and {@code weeping} are the near portal's.
+     */
+    public @Nullable Surroundings far() {
+        return far;
     }
 
     /** The nearest bell heard, if any, for a strand that rings from it. */
@@ -261,14 +281,17 @@ public final class Surroundings {
         // Every column near: the block rain lands on, and any water falling past.
         List<BlockState> tops = new ArrayList<>();
         int fallingWater = 0;
+        List<BlockPos> portalBlocks = new ArrayList<>();
         for (int dx = -SCAN_REACH; dx <= SCAN_REACH; dx++) {
             for (int dz = -SCAN_REACH; dz <= SCAN_REACH; dz++) {
                 int x = at.getX() + dx, z = at.getZ() + dz;
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
                 if (top > level.getMinY()) tops.add(level.getBlockState(probe.set(x, top, z)));
                 for (int dy = -SCAN_TALL; dy <= SCAN_TALL; dy++) {
-                    var fluid = level.getFluidState(probe.set(x, at.getY() + dy, z));
+                    BlockState state = level.getBlockState(probe.set(x, at.getY() + dy, z));
+                    var fluid = state.getFluidState();
                     if (fluid.isFalling() && fluid.is(FluidTags.WATER)) fallingWater++;
+                    if (state.is(Blocks.NETHER_PORTAL)) portalBlocks.add(probe.immutable());
                 }
             }
         }
@@ -323,6 +346,22 @@ public final class Surroundings {
         s.set("thunder", falling == Biome.Precipitation.NONE ? 0 : level.getThunderLevel(1.0F));
         s.set("temperature", here.getBaseTemperature());
 
+        nameBiomes(s);
+        Holder<Biome> under = level.getBiome(at);
+        s.set("deep_dark", under.is(Biomes.DEEP_DARK) ? 1 : 0);
+        s.set("lush_caves", under.is(Biomes.LUSH_CAVES) ? 1 : 0);
+        s.set("dripstone_caves", under.is(Biomes.DRIPSTONE_CAVES) ? 1 : 0);
+
+        nameBlocks(s, blocks);
+        // Forty blocks of falling water is a proper waterfall.
+        s.set("waterfall", Math.min(1.0F, fallingWater / 40.0F));
+        s.set("bell", bell == null ? 0 : 1.0F - (float) Math.sqrt(bell.distSqr(at)) / BELL_REACH);
+        hearPortal(level, s, eye, portalBlocks);
+        return s;
+    }
+
+    /** The biome names, by the convention tags, from whatever land was sampled. */
+    private static void nameBiomes(Surroundings s) {
         s.set("forest", s.biome("#" + ConventionalBiomeTags.IS_FOREST.location()));
         s.set("jungle", s.biome("#" + ConventionalBiomeTags.IS_JUNGLE.location()));
         s.set("taiga", s.biome("#" + ConventionalBiomeTags.IS_TAIGA.location()));
@@ -338,11 +377,10 @@ public final class Surroundings {
         s.set("peaks", Math.max(s.biome("#" + ConventionalBiomeTags.IS_MOUNTAIN_PEAK.location()), s.biome("#" + ConventionalBiomeTags.IS_WINDSWEPT.location())));
         s.set("pale_garden", s.biome(Biomes.PALE_GARDEN.identifier().toString()));
         s.set("mushroom", s.biome("#" + ConventionalBiomeTags.IS_MUSHROOM.location()));
-        Holder<Biome> under = level.getBiome(at);
-        s.set("deep_dark", under.is(Biomes.DEEP_DARK) ? 1 : 0);
-        s.set("lush_caves", under.is(Biomes.LUSH_CAVES) ? 1 : 0);
-        s.set("dripstone_caves", under.is(Biomes.DRIPSTONE_CAVES) ? 1 : 0);
+    }
 
+    /** The block names, from whatever blocks were sampled. */
+    private static void nameBlocks(Surroundings s, List<BlockState> blocks) {
         int leaves = 0, water = 0, lava = 0, ice = 0, flowers = 0, crops = 0;
         for (BlockState state : blocks) {
             if (state.is(BlockTags.LEAVES)) leaves++;
@@ -358,10 +396,79 @@ public final class Surroundings {
         s.set("ice", share(ice, blocks.size()));
         s.set("flowers", share(flowers, blocks.size()));
         s.set("crops", share(crops, blocks.size()));
-        // Forty blocks of falling water is a proper waterfall.
-        s.set("waterfall", Math.min(1.0F, fallingWater / 40.0F));
-        s.set("bell", bell == null ? 0 : 1.0F - (float) Math.sqrt(bell.distSqr(at)) / BELL_REACH);
-        return s;
+    }
+
+    /** A portal this far off is still heard, faintly; at this near it is as loud as it gets. */
+    private static final float PORTAL_REACH = 16.0F;
+    private static final float PORTAL_NEAR = 2.0F;
+
+    /**
+     * The nearest portal, its frame, and its far side. The server's view of the far side is used
+     * when it sends one for this portal; otherwise the far world is vanilla's guess and its land
+     * unknown, so only what is true of that whole world is heard.
+     */
+    private static void hearPortal(ClientLevel level, Surroundings s, Vec3 eye, List<BlockPos> blocks) {
+        PortalViews.FarSide shown = PortalViews.farSide();
+        Vec3 middle;
+        if (shown != null && shown.sheet().getCenter().distanceTo(eye) <= PORTAL_REACH) {
+            middle = shown.sheet().getCenter();
+        } else if (!blocks.isEmpty()) {
+            double x = 0, y = 0, z = 0;
+            for (BlockPos block : blocks) {
+                x += block.getX() + 0.5;
+                y += block.getY() + 0.5;
+                z += block.getZ() + 0.5;
+            }
+            middle = new Vec3(x / blocks.size(), y / blocks.size(), z / blocks.size());
+            shown = null;
+        } else {
+            return;
+        }
+        float distance = (float) middle.distanceTo(eye);
+        float near = Math.clamp(1.0F - (distance - PORTAL_NEAR) / (PORTAL_REACH - PORTAL_NEAR), 0.0F, 1.0F);
+        if (near <= 0.0F) return;
+
+        // The frame: what stands beside the portal's blocks that is not more portal.
+        int crying = 0, frame = 0;
+        BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
+        for (BlockPos block : blocks) {
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                BlockState state = level.getBlockState(beside.setWithOffset(block, side));
+                if (state.is(Blocks.CRYING_OBSIDIAN)) { crying++; frame++; }
+                else if (state.is(Blocks.OBSIDIAN)) frame++;
+            }
+        }
+        float weeping = frame == 0 ? 0.0F : crying / (float) frame;
+
+        Identifier farWorld;
+        List<Holder<Biome>> farBiomes = new ArrayList<>();
+        List<BlockState> farBlocks = new ArrayList<>();
+        if (shown != null) {
+            farBiomes.add(shown.biome());
+            farBlocks.addAll(shown.blocks());
+            farWorld = shown.biome().is(BiomeTags.IS_NETHER) ? Level.NETHER.identifier()
+                : shown.biome().is(BiomeTags.IS_END) ? Level.END.identifier() : Level.OVERWORLD.identifier();
+        } else if (level.dimension() == Level.NETHER) {
+            farWorld = Level.OVERWORLD.identifier();
+        } else {
+            farWorld = Level.NETHER.identifier();
+            level.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.NETHER_WASTES).ifPresent(farBiomes::add);
+        }
+
+        Surroundings far = new Surroundings(farWorld, farBiomes, farBlocks, List.of(), null);
+        far.set("overworld", farWorld.equals(Level.OVERWORLD.identifier()) ? 1 : 0);
+        far.set("nether", farWorld.equals(Level.NETHER.identifier()) ? 1 : 0);
+        far.set("end", farWorld.equals(Level.END.identifier()) ? 1 : 0);
+        for (String shared : new String[] {"daylight", "dawn", "dusk", "full_moon"}) far.set(shared, s.get(shared));
+        far.set("night", far.is("overworld") ? 1.0F - s.get("daylight") : 0.0F);
+        nameBiomes(far);
+        nameBlocks(far, farBlocks);
+        for (Surroundings each : new Surroundings[] {s, far}) {
+            each.set("portal", near);
+            each.set("weeping", weeping);
+        }
+        s.portal = middle;
+        s.far = far;
     }
 
     /** Bells are few and small, so they are looked for among the block entities, not sampled. */

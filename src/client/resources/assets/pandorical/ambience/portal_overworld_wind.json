@@ -1,0 +1,9 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.25,
+  "pitch": 0.5,
+  "amount": "portal * overworld * 0.6",
+  "from": "portal"
+}
