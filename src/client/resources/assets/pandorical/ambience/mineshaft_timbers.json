@@ -1,0 +1,12 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:block.wood.hit",
+  "volume": 0.3,
+  "pitch": [
+    0.45,
+    0.6
+  ],
+  "amount": "(structure(\"minecraft:mineshaft\") + structure(\"minecraft:mineshaft_mesa\")) * 8",
+  "subtitle": "Timbers groan"
+}

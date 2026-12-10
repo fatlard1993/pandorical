@@ -1,0 +1,9 @@
+{
+  "family": "water",
+  "kind": "bed",
+  "sound": "minecraft:ambient.underwater.loop",
+  "volume": 0.4,
+  "pitch": 0.6,
+  "amount": "structure(\"minecraft:monument\")",
+  "subtitle": "The deep presses in"
+}

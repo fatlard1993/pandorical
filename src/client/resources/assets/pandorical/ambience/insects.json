@@ -7,7 +7,9 @@
     0.9,
     1.2
   ],
-  "amount": "((insects && rain < 0.5 ? outside * (1 - snowy) * (8 + crops * 10) : 0) * (1 - raid)) * (1 - clamp(value(\"pandorical:hush\")))",
+  "amount": "near(\"minecraft:firefly_bush\") > 0 && rain < 0.5 ? (night + dusk) * 6 * (1 - hush) : 0",
   "muffled": true,
-  "subtitle": "Insects chirr"
+  "subtitle": "Insects chirr",
+  "from": "near",
+  "at": "minecraft:firefly_bush"
 }

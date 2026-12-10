@@ -7,5 +7,5 @@
     0.8,
     1.0
   ],
-  "amount": "pale_garden * 4"
+  "amount": "(pale_garden * 4) * (1 - hush)"
 }

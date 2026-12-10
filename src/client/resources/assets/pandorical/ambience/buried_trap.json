@@ -1,0 +1,14 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.sand.fall",
+  "volume": 0.2,
+  "pitch": [
+    0.8,
+    1.0
+  ],
+  "amount": "near(\"minecraft:stone_pressure_plate\") > 0.85 && near(\"minecraft:tnt\") > 0 && desert ? 15 : 0",
+  "from": "near",
+  "at": "minecraft:stone_pressure_plate",
+  "subtitle": "Sand trickles below"
+}

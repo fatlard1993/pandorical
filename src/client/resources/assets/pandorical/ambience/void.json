@@ -1,8 +1,8 @@
 {
   "family": "strange",
   "kind": "bed",
-  "sound": "minecraft:block.portal.ambient",
+  "sound": "minecraft:item.elytra.flying",
   "volume": 0.08,
-  "pitch": 0.5,
+  "pitch": 0.35,
   "amount": "end"
 }

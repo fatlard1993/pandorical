@@ -7,5 +7,5 @@
     0.9,
     1.1
   ],
-  "amount": "eyeblossoms_open * pale_garden * 3"
+  "amount": "(eyeblossoms_open * pale_garden * 3) * (1 - hush)"
 }

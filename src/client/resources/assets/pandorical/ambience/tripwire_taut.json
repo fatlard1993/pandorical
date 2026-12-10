@@ -1,0 +1,14 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.wood.hit",
+  "volume": 0.15,
+  "pitch": [
+    1.6,
+    1.9
+  ],
+  "amount": "near(\"minecraft:tripwire_hook\") > 0.85 ? 20 : 0",
+  "from": "near",
+  "at": "minecraft:tripwire_hook",
+  "subtitle": "A taut creak"
+}

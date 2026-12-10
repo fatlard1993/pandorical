@@ -7,5 +7,7 @@
     0.8,
     1.2
   ],
-  "amount": "overworld * underground * (4 + dripstone_caves * 12 + lush_caves * 6)"
+  "amount": "near(\"minecraft:pointed_dripstone\") > 0 ? 6 + underground * 10 : 0",
+  "from": "near",
+  "at": "minecraft:pointed_dripstone"
 }

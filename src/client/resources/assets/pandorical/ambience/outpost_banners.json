@@ -1,0 +1,12 @@
+{
+  "family": "wind",
+  "kind": "call",
+  "sound": "minecraft:block.wool.step",
+  "volume": 0.3,
+  "pitch": [
+    0.7,
+    0.9
+  ],
+  "amount": "structure(\"minecraft:pillager_outpost\") * outside * (2 + gust * 10)",
+  "subtitle": "Banners snap in the wind"
+}

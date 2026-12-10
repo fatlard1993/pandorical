@@ -7,7 +7,8 @@
     0.5,
     0.6
   ],
-  "amount": "outside * night * (taiga + snowy + forest * 0.3 + peaks * 0.5) * (full_moon ? 2 : 0.4)",
-  "muffled": true,
-  "subtitle": "Wolves, far off"
+  "amount": "entity(\"minecraft:wolf\") > 0 ? 2 * night * (1 - hush) : 0",
+  "subtitle": "Wolves, far off",
+  "from": "entity",
+  "at": "minecraft:wolf"
 }

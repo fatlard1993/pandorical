@@ -1,0 +1,13 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:block.deepslate.hit",
+  "volume": 0.3,
+  "pitch": [
+    0.4,
+    0.6
+  ],
+  "amount": "structure(\"minecraft:stronghold\") * 5",
+  "muffled": true,
+  "subtitle": "Old stone settles"
+}

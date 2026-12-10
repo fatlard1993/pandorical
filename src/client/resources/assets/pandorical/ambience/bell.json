@@ -7,7 +7,7 @@
     0.95,
     1.0
   ],
-  "amount": "(bell > 0 && dawn ? 3 : 0) * (1 - clamp(value(\"pandorical:hush\")))",
+  "amount": "((bell > 0 && dawn ? 3 : 0)) * (1 - hush)",
   "from": "bell",
   "subtitle": "Village bell rings"
 }

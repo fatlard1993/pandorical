@@ -1,0 +1,15 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:block.chain.hit",
+  "volume": 0.3,
+  "pitch": [
+    0.5,
+    0.7
+  ],
+  "amount": "near(\"minecraft:spawner\") * 8",
+  "from": "near",
+  "at": "minecraft:spawner",
+  "muffled": true,
+  "subtitle": "Something rattles in the walls"
+}

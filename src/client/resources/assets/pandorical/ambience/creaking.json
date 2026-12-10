@@ -7,5 +7,7 @@
     0.8,
     1.0
   ],
-  "amount": "creaking_active * pale_garden * 3"
+  "amount": "creaking_active * near(\"minecraft:creaking_heart\") * 4",
+  "from": "near",
+  "at": "minecraft:creaking_heart"
 }
