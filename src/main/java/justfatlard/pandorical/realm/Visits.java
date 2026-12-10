@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class Visits implements VisitApi {
@@ -41,6 +42,7 @@ public final class Visits implements VisitApi {
 	public static void register() {
 		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(INSTANCE::changedLevel);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> INSTANCE.doors = 0);
+		LeaveOffers.register();
 	}
 
 	@Override
@@ -105,6 +107,47 @@ public final class Visits implements VisitApi {
 			}
 		}
 		return Result.LEFT;
+	}
+
+	/** Whether every keeper holding this player would let them go for this reason; false where none holds them. */
+	public boolean mayLeave(ServerPlayer player, Reason why) {
+		boolean held = false;
+		for (Keeper keeper : keepers) {
+			if (!asked(keeper, () -> keeper.holds(player), false)) continue;
+			held = true;
+			if (!asked(keeper, () -> keeper.mayLeave(player, why), false)) return false;
+		}
+		return held;
+	}
+
+	@Override
+	public boolean offerLeave(ServerPlayer player, @Nullable Component asker, Component destination, Consumer<ServerPlayer> afterLeaving) {
+		Objects.requireNonNull(destination, "destination");
+		Objects.requireNonNull(afterLeaving, "afterLeaving");
+		if (player.hasDisconnected() || player.isDeadOrDying() || !mayLeave(player, Reason.PLAYER)) return false;
+		LeaveOffers.offer(player, realmName(player), asker, destination, afterLeaving);
+		return true;
+	}
+
+	/**
+	 * Whether a teleport the guard refused, to {@code to}, would take this player out of a doors-only
+	 * realm they can leave by its own way, so they are asked rather than refused. Not where it ends in
+	 * another doors-only realm: out of one and refused at the next, they would have left for nothing.
+	 */
+	public boolean offersLeave(ServerPlayer player, ServerLevel to) {
+		RealmApi.Realm leaving = Realms.INSTANCE.of(player.level().dimension());
+		if (leaving == null || !leaving.has(RealmApi.Trait.DOORS_ONLY)) return false;
+		RealmApi.Realm entering = Realms.INSTANCE.of(to.dimension());
+		if (entering == leaving) return false;
+		if (entering != null && entering.has(RealmApi.Trait.DOORS_ONLY)
+				&& keepers.stream().noneMatch(keeper -> asked(keeper, () -> keeper.mayCross(player, to), false))) return false;
+		return heldBy(player) != null && mayLeave(player, Reason.PLAYER);
+	}
+
+	/** The realm this player is in, for saying what they would leave. */
+	public Component realmName(ServerPlayer player) {
+		RealmApi.Realm realm = Realms.INSTANCE.of(player.level().dimension());
+		return realm != null ? realm.name() : Component.literal("your visit");
 	}
 
 	@Override

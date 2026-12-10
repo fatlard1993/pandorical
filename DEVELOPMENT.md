@@ -1467,8 +1467,39 @@ where each keeper ends its own visit. `heldBy(player)` names the innermost keepe
 **The edge holds.** No teleport crosses into or out of a `DOORS_ONLY` realm: `/tp` fails with the
 reason, any other mod's `ServerPlayer.teleport` returns null and the player is told on the action
 bar. The reason is the first keeper's `refuseTeleport` (asked on every realm's edge, held or not),
-or else one naming the realm; any keeper's `mayCross` lets it through. Your own way in and out goes
-through the door:
+or else one naming the realm; any keeper's `mayCross` lets it through.
+
+Out of one, a player held on a visit they may leave is asked instead of refused: a vanilla dialog,
+drawn by any client, titled with the realm's name. "Leave the arena to go to the Overworld at 10,
+64, -3? Your things come back as they do when you leave by its own way." [Leave and go] [Stay]. Moved
+by someone else, it reads "Benny wants to bring you to ...", and whoever sent the `/tp` is told
+"Asked Steve to leave the arena first" where the command used to fail. Leave and go is
+`leave(player, PLAYER)`, then the same teleport made from wherever the way out set them down;
+Stay, or closing it, changes nothing. A teleport into a doors-only realm, or out of one into
+another, is refused as before.
+
+A keeper that will not let a player go (a pen held until a password, a jail) says so up front, and
+its players get the plain refusal, never a choice that would fail:
+
+```java
+public boolean mayLeave(ServerPlayer player, VisitApi.Reason why) {
+    return why == VisitApi.Reason.OPERATOR || !Gate.isWaiting(player); // as leave() answers, without leaving
+}
+```
+
+A mod blocking a move of its own offers the same:
+
+```java
+if (!PandoricalApi.visits().offerLeave(player, Component.literal("your home"), now -> goHome(now))) {
+    player.sendSystemMessage(Component.literal("You can't get there from here"), true); // held, and not let go
+}
+```
+
+`afterLeaving` gets the player as they are once out. One offer stands per player: a new one replaces
+it, and it lapses after a minute or at any change of world. Its answer is believed only for that
+offer, from that player, so a forged or stale click does nothing.
+
+Your own way in and out goes through the door:
 
 ```java
 PandoricalApi.visits().throughDoor(() -> player.teleport(trip));
