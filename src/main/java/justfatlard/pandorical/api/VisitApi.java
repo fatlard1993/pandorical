@@ -9,6 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -19,6 +20,8 @@ import java.util.function.Supplier;
  *
  * <p>Pandorical keeps the edge of every {@link RealmApi.Trait#DOORS_ONLY} realm: a teleport across it,
  * by command or by any mod, is refused with the keeper's reason unless it goes {@link #throughDoor}.
+ * One that would take a held player out, where their keeper {@link Keeper#mayLeave lets them go},
+ * asks the player instead: {@link #offerLeave}.
  *
  * <p>All of it runs on the server thread. New in 15.46.
  */
@@ -60,6 +63,15 @@ public interface VisitApi {
 		 * player about why unless the keeper wants to; that is the caller's to say.
 		 */
 		boolean leave(ServerPlayer player, Reason why);
+
+		/**
+		 * Whether {@link #leave} would let this player go for this reason, answered without doing
+		 * anything: asked before the player is offered the way out ({@link VisitApi#offerLeave}), so a
+		 * visit that will refuse (a pen held until a password, a jail) is never offered as a choice.
+		 */
+		default boolean mayLeave(ServerPlayer player, Reason why) {
+			return true;
+		}
 
 		/**
 		 * Whether this player may cross a doors-only edge to {@code to} by a teleport that is not a door,
@@ -111,6 +123,29 @@ public interface VisitApi {
 	 * refuses, so nothing is handed back from under a visit still holding them.
 	 */
 	Result leave(ServerPlayer player, Reason why);
+
+	/**
+	 * Asks the player whether to leave their visit to go to {@code destination}, on a vanilla dialog
+	 * any client draws: "Leave the arena to go to the Overworld at 10, 64, -3?", [Leave and go] [Stay].
+	 * Leave and go ends the visit by its own way ({@link #leave} for {@link Reason#PLAYER}) and, if
+	 * that let them go, calls {@code afterLeaving} with the player as they are now, to make the move.
+	 * Stay, or closing it, does nothing.
+	 *
+	 * <p>One offer per player: a new one replaces the last, and one is good for a minute and the world
+	 * it was made in; an answer to any other is ignored. This is what the crossing guard shows for a
+	 * teleport out of a doors-only realm, and a mod blocking its own move (a teleport menu, a trip
+	 * home) offers the same.
+	 *
+	 * @param asker who wants them moved, worded "Benny wants to bring you to ..."; null for a move
+	 *              the player asked for
+	 * @return false, offering nothing, where no keeper holds them or one would not let them go
+	 *         ({@link Keeper#mayLeave}): say no the way you did before
+	 */
+	boolean offerLeave(ServerPlayer player, @Nullable Component asker, Component destination, Consumer<ServerPlayer> afterLeaving);
+
+	default boolean offerLeave(ServerPlayer player, Component destination, Consumer<ServerPlayer> afterLeaving) {
+		return offerLeave(player, null, destination, afterLeaving);
+	}
 
 	/**
 	 * A keeper's own crossing: a teleport made inside {@code trip} crosses any doors-only edge. The
