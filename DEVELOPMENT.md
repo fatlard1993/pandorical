@@ -2054,6 +2054,9 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   block within twelve across, a block entity such as a spawner or suspicious sand much further);
   `entity("#tag" or "id")`, the same for a creature this client can see, out to 64; `structure("id"
   or "#tag")`, 1 inside such a structure (the server says which, so only with Pandorical there);
+  `approach("id" or "#tag")`, how near such a structure is from 96 blocks off (1 at its edge, also
+  from the server); `framed("id" or "#tag")`, how near an item frame holding that item is, out to 16;
+  `near("minecraft:blast_furnace[lit]")` asks only for a lit one;
   `standing_on("#tag" or "id")`, the block under the player's feet; `vehicle("#tag" or "id")`, the
   entity type they ride; and `value("mod:name")`, a number the server sent with
   `PandoricalApi.setAmbience(player, "mod:name", value)`, 0 until it does. A server mod can so
@@ -2082,11 +2085,23 @@ which nearly every system has; without them a sound plays unfiltered.
 
 Anything that implies life, a bird or an owl, stays faint and far back: muffled, low, rare.
 
+### Composed sounds
+
+`assets/<namespace>/composed/<name>.json` makes a sound the game has no file for, written as a strand
+is (`sound`, `volume`, `pitch`, the shaping fields, `layers`, `pattern`, `subtitle`) but with no
+`kind` or `amount`. Whenever anything asks the game for the sound `<namespace>:<name>`, a server's
+`level.playSound` with `SoundEvent.createVariableRangeEvent(id)` included, a Pandorical client plays
+it as composed, at the place, volume and pitch asked for, in the category asked for. It plays once:
+a looping sound asked for by a composed id plays its first pass. A client without Pandorical hears
+nothing, as for any sound it has no file for. A mod's creature gets a voice of its own this way,
+never one borrowed from another creature.
+
 ### Sounds that mean something
 
 Many of the game's sounds tell the player something is there: a zombie's groan, a sculk sensor's
 click, the warden's heartbeat, a nether portal's hum, a dripleaf tilting under a foot. A strand uses
-such a sound only where its source really is: `"from": "entity"` with `"at": "minecraft:fox"` calls
+such a sound only where its source really is (`"from": "framed"` sounds from the nearest item frame
+holding the item named in `at`): `"from": "entity"` with `"at": "minecraft:fox"` calls
 from the nearest fox this client can see (further off than vanilla carries it), and `"from": "near"`
 with `"at": "minecraft:pointed_dripstone"` drips from real dripstone. Anywhere else, use a texture
 that claims nothing: wind, water, wood and stone knocks, metal, sand, gravel.

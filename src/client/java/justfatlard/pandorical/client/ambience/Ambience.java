@@ -60,12 +60,13 @@ public final class Ambience {
     private static final String ACOUSTICS = "ambience_acoustics";
     private static final String MUSIC = "ambience_music";
     private static final String WIND = "ambience_wind_visible";
+    private static final String DOPPLER = "ambience_doppler";
     private static final int SURVEY_TICKS = 40;
     private static final int CALL_TICKS = 20;
     /** How long birds sing out after rain, in ticks. */
     private static final int AFTER_RAIN_TICKS = 1200;
 
-    private static Boolean on, readout, weight, thunder, acoustics, music, wind;
+    private static Boolean on, readout, weight, thunder, acoustics, music, wind, doppler;
     private static Double volume;
     private static final Map<Strand.Family, Boolean> families = new EnumMap<>(Strand.Family.class);
 
@@ -126,6 +127,10 @@ public final class Ambience {
                     Ambience::acoustics, Ambience::setAcoustics)
                 .defaultsTo(true).enabledWhen(Ambience::on);
         }
+        group.toggle(DOPPLER, "Sounds bend as they pass",
+                "A minecart, an arrow or a friend flying past rises in pitch coming and falls going, as sounds do",
+                Ambience::doppler, Ambience::setDoppler)
+            .defaultsTo(true).enabledWhen(Ambience::on);
         group.toggle(READOUT, "Show what's playing", "A list in the corner of the screen of where you are and each sound's share, for tuning",
                 Ambience::readout, Ambience::setReadout)
             .defaultsTo(false).enabledWhen(Ambience::on);
@@ -160,11 +165,13 @@ public final class Ambience {
         Player player = client.player;
         if (client.level == null || player == null || !on()) {
             silence();
+            Doppler.on = false;
             return;
         }
         if (client.isPaused()) return;
         ticks++;
         voices = Math.min(VOICES, voices + VOICES_A_TICK);
+        Doppler.on = doppler();
         if (ticks % SURVEY_TICKS == 0 || surroundings == Surroundings.NOWHERE) {
             surroundings = Surroundings.survey(client.level, player, random, surroundings);
             Acoustics.hear(surroundings);
@@ -186,7 +193,7 @@ public final class Ambience {
                 if (bed == null || bed.isStopped() || !client.getSoundManager().isActive(bed)) {
                     if (target < 0.001F) continue;
                     bed = new Bed(strand, strand.from() == Strand.From.PORTAL ? surroundings.portal() : source(strand));
-                    if ((strand.from() == Strand.From.NEAR || strand.from() == Strand.From.ENTITY) && source(strand) == null) continue;
+                    if (strand.from().anchored() && source(strand) == null) continue;
                     beds.put(strand.id(), bed);
                     client.getSoundManager().play(bed);
                 }
@@ -222,6 +229,10 @@ public final class Ambience {
         if (strand.from() == Strand.From.ENTITY) {
             var creature = surroundings.creature(strand.at());
             return creature == null ? null : creature.getEyePosition();
+        }
+        if (strand.from() == Strand.From.FRAMED) {
+            var frame = surroundings.frame(strand.at());
+            return frame == null ? null : frame.position();
         }
         return null;
     }
@@ -280,12 +291,16 @@ public final class Ambience {
             return;
         }
         Vec3 from;
-        if (strand.from() == Strand.From.NEAR || strand.from() == Strand.From.ENTITY) {
-            // From the very block or creature, so the sound is only ever where its source is.
+        if (strand.from().anchored()) {
+            // From the very block, creature or frame, so the sound is only ever where its source is.
             Vec3 at = source(strand);
             if (at == null) return;
             from = at;
-            loudness *= 0.25F + 0.75F * (strand.from() == Strand.From.NEAR ? surroundings.near(strand.at()) : surroundings.entity(strand.at()));
+            loudness *= 0.25F + 0.75F * switch (strand.from()) {
+                case NEAR -> surroundings.near(strand.at());
+                case ENTITY -> surroundings.entity(strand.at());
+                default -> surroundings.framed(strand.at());
+            };
         } else if (strand.from() == Strand.From.PORTAL) {
             Vec3 portal = surroundings.portal();
             if (portal == null) return;
@@ -328,6 +343,10 @@ public final class Ambience {
         surroundings.moving(player);
         surroundings.set("raid", raidOn(Minecraft.getInstance()) ? 1 : 0);
         surroundings.set("dreaming", sent("pandorical:dreaming"));
+        // Ice with water under it, which booms and creaks across a frozen lake.
+        BlockPos under = player.getOnPos();
+        surroundings.set("thin_ice", player.level().getBlockState(under).is(net.minecraft.world.level.block.Blocks.ICE)
+            && player.level().getFluidState(under.below()).is(net.minecraft.tags.FluidTags.WATER) ? 1 : 0);
         // Nature holds its breath near a shrieker, in an ancient city, or where a server mod hushes it.
         surroundings.set("hush", Math.clamp(Math.max(Math.max(sent("pandorical:hush"), surroundings.near("minecraft:sculk_shrieker") * 1.5F),
             sent("structure:minecraft:ancient_city")), 0.0F, 1.0F));
@@ -511,6 +530,11 @@ public final class Ambience {
      */
     private static void voice(Minecraft client, Strand strand, Identifier sound, float volume, float pitch, Vec3 at, boolean relative,
                               SoundInstance.Attenuation attenuation, int delay) {
+        voice(client, strand, sound, SoundSource.AMBIENT, volume, pitch, at, relative, attenuation, delay);
+    }
+
+    private static void voice(Minecraft client, Strand strand, Identifier sound, SoundSource category, float volume, float pitch, Vec3 at,
+                              boolean relative, SoundInstance.Attenuation attenuation, int delay) {
         for (Strand.Step step : strand.pattern()) {
             for (Strand.Layer layer : strand.layers()) {
                 if (voices <= 0) return;
@@ -523,7 +547,7 @@ public final class Ambience {
                 boolean moving = layer.mx() != 0 || layer.my() != 0 || layer.mz() != 0;
                 AmbienceSound.Shape shape = length > 0 || attack > 0 || moving
                     ? new AmbienceSound.Shape(length, attack, release, layer.mx() / 20, layer.my() / 20, layer.mz() / 20) : AmbienceSound.Shape.PLAIN;
-                var instance = new AmbienceSound.Voice(strand.subtitle(), which, SoundSource.AMBIENT,
+                var instance = new AmbienceSound.Voice(strand.subtitle(), which, category,
                     volume * step.volume() * layer.volume(), pitch * step.pitch() * layer.pitch(), 0, attenuation,
                     at.x + step.dx() + layer.dx(), at.y + step.dy() + layer.dy(), at.z + step.dz() + layer.dz(), relative, tone, shape);
                 int late = delay + step.delay() + layer.delay();
@@ -531,6 +555,44 @@ public final class Ambience {
                 else client.getSoundManager().play(instance);
             }
         }
+    }
+
+    /**
+     * Plays a strand now, wherever its sounds would come from or, without one near, a few blocks
+     * ahead: to hear it while tuning, whatever the place and hour. A bed plays for a few seconds.
+     */
+    static void audition(Strand strand) {
+        Minecraft client = Minecraft.getInstance();
+        Player player = client.player;
+        if (player == null || strand.sound() == null) return;
+        float loud = strand.volume() * (float) volume() * (float) Math.max(0.25, tune(strand));
+        float pitch = strand.lowPitch() + random.nextFloat() * (strand.highPitch() - strand.lowPitch());
+        Vec3 at = source(strand);
+        if (at == null) at = player.getEyePosition().add(player.getLookAngle().scale(6));
+        if (strand.kind() == Strand.Kind.BED) {
+            Strand.Layer first = strand.layers().get(0);
+            var tone = new AmbienceSound.Tone(first.treble(), first.bass(), 0.0F);
+            client.getSoundManager().play(new AmbienceSound.Voice(strand.subtitle(), strand.sound(), SoundSource.AMBIENT, loud, pitch, 0,
+                SoundInstance.Attenuation.NONE, 0, 0, 0, true, tone, new AmbienceSound.Shape(AUDITION_TICKS, 10, 30, 0, 0, 0)));
+            return;
+        }
+        voices = VOICES;
+        voice(client, strand, strand.sound(), loud, pitch, at, false, SoundInstance.Attenuation.NONE, 0);
+    }
+
+    private static final int AUDITION_TICKS = 80;
+
+    /**
+     * Plays a composed sound in place of the sound the game asked for by its id: at its place,
+     * volume and pitch, in its category, falling off as it would. Played whether or not the
+     * ambience is on: a composed sound is a mod's own, not a texture.
+     */
+    public static void compose(Strand composed, SoundInstance asked) {
+        Minecraft client = Minecraft.getInstance();
+        if (composed.sound() == null) return;
+        float pitch = composed.lowPitch() + random.nextFloat() * (composed.highPitch() - composed.lowPitch());
+        voice(client, composed, composed.sound(), asked.getSource(), Sounding.askedVolume(asked) * composed.volume(), Sounding.askedPitch(asked) * pitch,
+            new Vec3(asked.getX(), asked.getY(), asked.getZ()), asked.isRelative(), asked.getAttenuation(), 0);
     }
 
     private static void silence() {
@@ -722,6 +784,16 @@ public final class Ambience {
     private static void setAcoustics(boolean value) {
         acoustics = value;
         ClientPrefs.set(ACOUSTICS, value);
+    }
+
+    public static boolean doppler() {
+        if (doppler == null) doppler = ClientPrefs.getBoolean(DOPPLER, true);
+        return doppler;
+    }
+
+    private static void setDoppler(boolean value) {
+        doppler = value;
+        ClientPrefs.set(DOPPLER, value);
     }
 
     private static boolean weight() {

@@ -40,6 +40,23 @@ public final class Strands implements SimpleSynchronousResourceReloadListener {
         return null;
     }
 
+    /**
+     * Sounds made from the game's own by shaping and layering, from
+     * {@code assets/<namespace>/composed/*.json}: each is played wherever anything asks the game
+     * for a sound of its id, as a mod's server does with any sound. Written as a strand is, its
+     * sound, pitch, shaping, layers and pattern; no kind or amount, as it plays when asked.
+     */
+    private static final String COMPOSED_DIRECTORY = "composed";
+    private static volatile Map<Identifier, Strand> composed = Map.of();
+
+    public static @org.jspecify.annotations.Nullable Strand composed(Identifier id) {
+        return composed.get(id);
+    }
+
+    public static java.util.Collection<Strand> allComposed() {
+        return composed.values();
+    }
+
     public static List<Strand> all() {
         return all;
     }
@@ -74,8 +91,24 @@ public final class Strands implements SimpleSynchronousResourceReloadListener {
             }
         }
         worn = Map.copyOf(wornLoaded);
+        Map<Identifier, Strand> composedLoaded = new java.util.HashMap<>();
+        for (var entry : manager.listResources(COMPOSED_DIRECTORY, id -> id.getPath().endsWith(SUFFIX)).entrySet()) {
+            Identifier file = entry.getKey();
+            String path = file.getPath();
+            Identifier id = Identifier.fromNamespaceAndPath(file.getNamespace(),
+                path.substring(COMPOSED_DIRECTORY.length() + 1, path.length() - SUFFIX.length()));
+            try (Reader reader = entry.getValue().openAsReader()) {
+                JsonObject json = GSON.fromJson(reader, JsonObject.class);
+                json.addProperty("kind", "call");
+                json.addProperty("amount", "0");
+                composedLoaded.put(id, Strand.parse(id, json));
+            } catch (Exception e) {
+                Pandorical.LOGGER.warn("[pandorical] composed sound {} left out: {}", id, e.getMessage());
+            }
+        }
+        composed = Map.copyOf(composedLoaded);
         loaded.sort(Comparator.comparing(strand -> strand.id().toString()));
         all = List.copyOf(loaded);
-        Pandorical.LOGGER.info("[pandorical] {} ambience strands", all.size());
+        Pandorical.LOGGER.info("[pandorical] {} ambience strands, {} composed sounds", all.size(), composed.size());
     }
 }

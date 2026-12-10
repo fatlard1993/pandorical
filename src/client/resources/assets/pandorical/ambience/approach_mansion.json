@@ -1,0 +1,14 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.wood.hit",
+  "volume": 0.2,
+  "pitch": [
+    0.4,
+    0.5
+  ],
+  "treble": 0.3,
+  "amount": "approach(\"minecraft:mansion\") * (1 - structure(\"minecraft:mansion\")) * 4",
+  "muffled": true,
+  "subtitle": "Old timbers, somewhere ahead"
+}

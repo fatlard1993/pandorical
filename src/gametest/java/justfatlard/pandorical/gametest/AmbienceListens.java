@@ -33,6 +33,20 @@ public final class AmbienceListens implements FabricClientGameTest {
 			}
 			expect(Expression.parse("clamp(2 - 3) + (1 < 2 ? 0.5 : 9) * max(2, 4) / 4").at(Surroundings.NOWHERE), 0.5);
 			expect(Expression.parse("rain_on(\"#minecraft:leaves\") + rain_on(\"minecraft:water\")").at(Surroundings.NOWHERE), 0.0);
+			expect(Expression.parse("framed(\"minecraft:clock\") + approach(\"minecraft:mansion\") + near(\"minecraft:blast_furnace[lit]\")").at(Surroundings.NOWHERE), 0.0);
+			var chirp = net.minecraft.resources.Identifier.fromNamespaceAndPath("pandorical-gametest", "chirp");
+			Strand composed = context.computeOnClient(client -> Strands.composed(chirp));
+			if (composed == null) throw new AssertionError("the composed test chirp was not loaded");
+			if (composed.pattern().size() != 2) throw new AssertionError("the composed chirp lost its pattern: " + composed.pattern());
+			for (var named : composed.sounds()) {
+				if (context.computeOnClient(client -> client.getSoundManager().getSoundEvent(named)) == null) {
+					throw new AssertionError("the composed chirp names " + named + ", which the game has no sound for");
+				}
+			}
+			if (!context.computeOnClient(client -> justfatlard.pandorical.client.ambience.Sounding.composed(
+				net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(chirp)), 1.0F, 1.0F)))) {
+				throw new AssertionError("asking the game for a composed sound didn't play it as composed");
+			}
 			if (context.computeOnClient(client -> InventorySounds.on())) throw new AssertionError("inventory sounds are on by default");
 			Strand alarm = strands.stream().filter(strand -> strand.id().toString().equals("pandorical:raid_bell")).findFirst()
 				.orElseThrow(() -> new AssertionError("no raid bell strand loaded"));
@@ -58,6 +72,16 @@ public final class AmbienceListens implements FabricClientGameTest {
 			if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
 				throw new AssertionError("under an open sky no wind bed is sounding: " + context.computeOnClient(client -> Ambience.beds()));
 			}
+
+			// A cliff some way off answers a loud sound: the whole echo, worked out without the sound started.
+			session.onServer(server -> run(server, "execute as @a at @s run fill ~20 ~-1 ~-12 ~22 ~12 ~12 minecraft:stone"));
+			session.waitTicks(5);
+			if (context.computeOnClient(client -> justfatlard.pandorical.client.ambience.Sounding.composed(new net.minecraft.client.resources.sounds.SimpleSoundInstance(
+				net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.BLOCKS, 4.0F, 1.0F,
+				net.minecraft.client.resources.sounds.SoundInstance.createUnseededRandom(), client.player.blockPosition())))) {
+				throw new AssertionError("an explosion was taken for a composed sound");
+			}
+			session.onServer(server -> run(server, "execute as @a at @s run fill ~20 ~-1 ~-12 ~22 ~12 ~12 minecraft:air"));
 
 			session.onServer(server -> run(server, "item replace entity @a weapon.mainhand with minecraft:torch"));
 			session.waitTicks(5);

@@ -146,7 +146,14 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
      * Where a strand sounds from: anywhere around the player, the nearest bell, the player, or the
      * nearest portal, its amount then worked out from what lies past it.
      */
-    public enum From { AROUND, BELL, SELF, PORTAL, NEAR, ENTITY }
+    public enum From {
+        AROUND, BELL, SELF, PORTAL, NEAR, ENTITY, FRAMED;
+
+        /** Whether a strand from here sounds from a real thing it names with {@code "at"}. */
+        boolean anchored() {
+            return this == NEAR || this == ENTITY || this == FRAMED;
+        }
+    }
 
     /** Whose footsteps a step strand follows: the player's, or everyone else's nearby. */
     public enum Who { SELF, OTHERS }
@@ -203,7 +210,7 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
             low = high = pitch.getAsFloat();
         }
         From from = json.has("from") ? From.valueOf(json.get("from").getAsString().toUpperCase(Locale.ROOT)) : From.AROUND;
-        if ((from == From.NEAR || from == From.ENTITY) && !json.has("at")) {
+        if (from.anchored() && !json.has("at")) {
             throw new IllegalArgumentException("a strand from \"" + from.name().toLowerCase(Locale.ROOT) + "\" names what it sounds from with \"at\"");
         }
         boolean muffled = json.has("muffled") && json.get("muffled").getAsBoolean();

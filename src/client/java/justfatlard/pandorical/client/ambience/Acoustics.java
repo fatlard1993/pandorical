@@ -52,6 +52,16 @@ public final class Acoustics {
     private static volatile boolean dreaming = false;
     /** How much of the echo's treble the room soaks up: wool and books, or a dream's haze. */
     private static volatile float damping = 0.0F;
+    /** How much falling snow softens the world, 0 to 1: everything a little duller while it falls. */
+    private static volatile float snowfall = 0.0F;
+    /** How deep underground the listener is, 0 to 1: everything heavier and duller far down. */
+    private static volatile float depth = 0.0F;
+    /** The share of bass every sound keeps: less high on the peaks, where the air is thin. */
+    private static volatile float thin = 1.0F;
+    private static final float SNOW_SOFTENS = 0.3F;
+    private static final float DEPTH_DULLS = 0.25F;
+    private static final float HEIGHT_THINS = 0.35F;
+
     /** Bumped each time the room changes, so the sound thread knows to update the effect. */
     private static volatile int roomVersion = 0;
 
@@ -83,6 +93,10 @@ public final class Acoustics {
             newSend = 0.8F;
             newDamping = 0.5F;
         }
+        boolean on = active();
+        snowfall = on ? Math.clamp(s.get("snow") * (1.0F - s.get("underground")), 0.0F, 1.0F) : 0.0F;
+        depth = on ? Math.clamp(s.get("underground") * -s.get("altitude") / 60.0F, 0.0F, 1.0F) : 0.0F;
+        thin = on ? 1.0F - HEIGHT_THINS * Math.clamp((s.get("altitude") - 80.0F) / 100.0F, 0.0F, 1.0F) : 1.0F;
         if (Math.abs(newDecay - decay) > 0.05F || Math.abs(newSend - send) > 0.01F || newSubmerged != submerged
             || newDreaming != dreaming || Math.abs(newDamping - damping) > 0.05F) {
             decay = newDecay;
@@ -118,6 +132,7 @@ public final class Acoustics {
         float clarity = 1.0F;
         double distance = ear.distanceTo(from);
         if (distance <= OCCLUSION_REACH) clarity -= PER_BLOCK * wallsBetween(level, ear, from, distance);
+        clarity *= (1.0F - SNOW_SOFTENS * snowfall) * (1.0F - DEPTH_DULLS * depth);
         if (submerged) clarity = Math.min(clarity, UNDERWATER);
         if (dreaming) clarity = Math.min(clarity, DREAM_HAZE);
         return Math.max(clarity, MOST_MUFFLED);
@@ -167,7 +182,7 @@ public final class Acoustics {
             return;
         }
         float treble = (clarity < 0.0F ? 1.0F : clarity) * (tone != null ? tone.treble() : 1.0F);
-        float bass = tone != null ? tone.bass() : 1.0F;
+        float bass = (tone != null ? tone.bass() : 1.0F) * (clarity < 0.0F ? 1.0F : thin);
         // One filter, set again for each source: OpenAL copies it onto the source as it is attached.
         if (bass < 1.0F) {
             EXTEfx.alFilteri(filter, EXTEfx.AL_FILTER_TYPE, EXTEfx.AL_FILTER_BANDPASS);

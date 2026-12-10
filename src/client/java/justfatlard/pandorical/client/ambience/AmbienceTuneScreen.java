@@ -12,8 +12,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * Every strand's own volume, the ones playing now at the top: turn the frogs down by ear, not by
- * editing a file. {@code /ambience tune} opens it.
+ * Every strand's own volume, the ones playing now at the top, each with a button to hear it now:
+ * turn the frogs down by ear, not by editing a file. {@code /ambience tune} opens it.
  */
 final class AmbienceTuneScreen extends Screen {
     private static final int ROW = 22;
@@ -56,7 +56,13 @@ final class AmbienceTuneScreen extends Screen {
         int pages = Math.max(1, (strands.size() + perPage - 1) / perPage);
         page = Math.min(page, pages - 1);
         for (int i = 0; i < perPage && page * perPage + i < strands.size(); i++) {
-            addRenderableWidget(new Slider(strands.get(page * perPage + i), width / 2 - 150, 58 + i * ROW));
+            Strand strand = strands.get(page * perPage + i);
+            addRenderableWidget(new Slider(strand, width / 2 - 150, 58 + i * ROW));
+            Button listen = addRenderableWidget(Button.builder(Component.literal("▶"), b -> Ambience.audition(strand))
+                .bounds(width / 2 + 130, 58 + i * ROW, 20, 20).build());
+            listen.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Listen")));
+            // A step borrows the sound of whatever is underfoot, so there is nothing of its own to hear.
+            listen.active = strand.sound() != null;
         }
 
         int bottom = height - 30;
@@ -85,7 +91,7 @@ final class AmbienceTuneScreen extends Screen {
         private final Strand strand;
 
         Slider(Strand strand, int x, int y) {
-            super(x, y, 300, 20, Component.empty(), Ambience.tune(strand) / 2.0);
+            super(x, y, 276, 20, Component.empty(), Ambience.tune(strand) / 2.0);
             this.strand = strand;
             updateMessage();
         }

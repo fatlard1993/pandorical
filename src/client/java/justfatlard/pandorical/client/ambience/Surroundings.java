@@ -54,7 +54,7 @@ public final class Surroundings {
         "overworld", "nether", "end", "submerged",
         "open", "underground", "indoors", "outdoors", "outside", "cavern", "altitude",
         "daylight", "night", "dawn", "dusk", "full_moon",
-        "rain", "snow", "thunder", "storm_coming", "after_rain", "gust",
+        "rain", "snow", "thin_ice", "thunder", "storm_coming", "after_rain", "gust",
         "insects", "eyeblossoms_open", "creaking_active", "temperature",
         "forest", "jungle", "taiga", "swamp", "grassland", "savanna", "desert", "badlands", "snowy",
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
@@ -76,6 +76,10 @@ public final class Surroundings {
     private final Map<String, Float> asked = new HashMap<>();
     /** The nearest of each kind of block and block entity found, and of each kind of entity, for {@code near} and {@code entity}. */
     private final Map<Block, BlockPos> landmarks = new HashMap<>();
+    /** The nearest lit one of each kind of block that can be lit, a furnace or a campfire: what {@code near("id[lit]")} asks for. */
+    private final Map<Block, BlockPos> lit = new HashMap<>();
+    /** The nearest item frame holding each kind of item. */
+    private final Map<net.minecraft.world.item.Item, net.minecraft.world.entity.Entity> framed = new HashMap<>();
     private final Map<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.Entity> creatures = new HashMap<>();
     private BlockPos centre = BlockPos.ZERO;
     /** The nearest portal's middle, and what lies past it as far as this client can tell. */
@@ -120,12 +124,45 @@ public final class Surroundings {
 
     /** Where the nearest of these blocks stands, if one was seen. */
     public @Nullable BlockPos nearest(String name) {
-        Predicate<Holder<Block>> match = blockMatch(name);
+        boolean litOnly = name.endsWith(LIT);
+        Predicate<Holder<Block>> match = blockMatch(litOnly ? name.substring(0, name.length() - LIT.length()) : name);
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (var entry : landmarks.entrySet()) {
+        for (var entry : (litOnly ? lit : landmarks).entrySet()) {
             if (!match.test(entry.getKey().builtInRegistryHolder())) continue;
             double distance = entry.getValue().distSqr(centre);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = entry.getValue();
+            }
+        }
+        return best;
+    }
+
+    private static final String LIT = "[lit]";
+    private static final float FRAMED_REACH = 16.0F;
+
+    /** How near the nearest item frame holding this item is, by item id or {@code #tag}: 1 beside it, 0 at 16 blocks. */
+    public float framed(String name) {
+        var found = frame(name);
+        return found == null ? 0.0F : Math.max(0.0F, 1.0F - (float) Math.sqrt(found.blockPosition().distSqr(centre)) / FRAMED_REACH);
+    }
+
+    /** The nearest item frame holding this item, if one is still there. */
+    public net.minecraft.world.entity.@Nullable Entity frame(String name) {
+        Predicate<Holder<net.minecraft.world.item.Item>> match;
+        if (name.startsWith("#")) {
+            var tag = TagKey.create(Registries.ITEM, Identifier.parse(name.substring(1)));
+            match = holder -> holder.is(tag);
+        } else {
+            Identifier id = Identifier.parse(name);
+            match = holder -> holder.is(id);
+        }
+        net.minecraft.world.entity.Entity best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (var entry : framed.entrySet()) {
+            if (entry.getValue().isRemoved() || !match.test(entry.getKey().builtInRegistryHolder())) continue;
+            double distance = entry.getValue().blockPosition().distSqr(centre);
             if (distance < bestDistance) {
                 bestDistance = distance;
                 best = entry.getValue();
@@ -467,8 +504,16 @@ public final class Surroundings {
         s.centre = at;
         s.landmarks.putAll(seen);
         marked.forEach((block, pos) -> s.landmarks.merge(block, pos, (a, b) -> a.distSqr(at) <= b.distSqr(at) ? a : b));
+        for (var pos : s.landmarks.values()) {
+            BlockState state = level.getBlockState(pos);
+            if (state.getValueOrElse(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, false)) s.lit.put(state.getBlock(), pos);
+        }
         for (var entity : level.entitiesForRendering()) {
             if (entity == player || entity.distanceToSqr(player) > CREATURE_REACH * CREATURE_REACH) continue;
+            if (entity instanceof net.minecraft.world.entity.decoration.ItemFrame frame && !frame.getItem().isEmpty()
+                && entity.distanceToSqr(player) <= FRAMED_REACH * FRAMED_REACH) {
+                s.framed.merge(frame.getItem().getItem(), entity, (a, b) -> a.distanceToSqr(player) <= b.distanceToSqr(player) ? a : b);
+            }
             s.creatures.merge(entity.getType(), entity, (a, b) -> a.distanceToSqr(player) <= b.distanceToSqr(player) ? a : b);
         }
         return s;
