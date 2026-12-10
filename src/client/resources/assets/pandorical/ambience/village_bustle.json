@@ -1,0 +1,41 @@
+{
+  "family": "village",
+  "kind": "call",
+  "sound": "minecraft:entity.villager.ambient",
+  "volume": 0.16,
+  "pitch": [
+    0.62,
+    0.72
+  ],
+  "attack": 0.25,
+  "release": 0.6,
+  "treble": 0.3,
+  "layers": [
+    {
+      "sound": "minecraft:entity.villager.ambient"
+    },
+    {
+      "sound": "minecraft:entity.villager.trade",
+      "delay": 9,
+      "volume": 0.7,
+      "pitch": 0.78
+    },
+    {
+      "sound": "minecraft:entity.villager.ambient",
+      "delay": 17,
+      "volume": 0.55,
+      "pitch": 0.58
+    },
+    {
+      "sound": "minecraft:entity.villager.work_librarian",
+      "delay": 24,
+      "volume": 0.35,
+      "pitch": 0.8
+    }
+  ],
+  "amount": "count(\"minecraft:villager\") >= 5 ? clamp((count(\"minecraft:villager\") - 3) / 12) * 10 * (1 - 0.5 * night) * (1 - hush) : 0",
+  "muffled": true,
+  "from": "entity",
+  "at": "minecraft:villager",
+  "subtitle": "Villagers murmur"
+}

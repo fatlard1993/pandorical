@@ -1,0 +1,12 @@
+{
+  "label": "Silent",
+  "hush": 1.0,
+  "play": [],
+  "mute": [
+    "pandorical:birds", "pandorical:songbird_trill", "pandorical:songbird_rising", "pandorical:songbird_tsee", "pandorical:owl",
+    "pandorical:crickets", "pandorical:insects", "pandorical:frogs", "pandorical:fox", "pandorical:wolves", "pandorical:bats",
+    "pandorical:leaves", "pandorical:grass", "pandorical:brush", "pandorical:sand", "pandorical:eyeblossoms", "pandorical:moss",
+    "pandorical:wind", "pandorical:wind_howl_low", "pandorical:wind_howl_high", "pandorical:gust_passing", "pandorical:gust_sweeping",
+    "pandorical:distant_rumble"
+  ]
+}

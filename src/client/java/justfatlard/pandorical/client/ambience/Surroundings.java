@@ -85,6 +85,8 @@ public final class Surroundings {
     /** The nearest item frame holding each kind of item. */
     private final Map<net.minecraft.world.item.Item, net.minecraft.world.entity.Entity> framed = new HashMap<>();
     private final Map<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.Entity> creatures = new HashMap<>();
+    /** How many of each kind of creature are awake within {@link #COUNT_REACH}, for {@code count}. */
+    private final Map<net.minecraft.world.entity.EntityType<?>, Integer> awake = new HashMap<>();
     private BlockPos centre = BlockPos.ZERO;
     /** The nearest portal's middle, and what lies past it as far as this client can tell. */
     private @Nullable Vec3 portal;
@@ -265,16 +267,34 @@ public final class Surroundings {
         return found == null ? 0.0F : Math.max(0.0F, 1.0F - (float) Math.sqrt(found.blockPosition().distSqr(centre)) / CREATURE_REACH);
     }
 
-    /** The nearest of these creatures this client can see, if any is still there. */
-    public net.minecraft.world.entity.@Nullable Entity creature(String name) {
-        Predicate<Holder<net.minecraft.world.entity.EntityType<?>>> match;
+    /** Creatures this far off are counted; a village's bustle is the villagers within it. */
+    private static final float COUNT_REACH = 32.0F;
+
+    /**
+     * How many of these creatures, by entity type id or {@code #tag}, are awake within 32 blocks:
+     * a sleeping villager isn't counted, so a village quietens as it goes to bed.
+     */
+    public float count(String name) {
+        Predicate<Holder<net.minecraft.world.entity.EntityType<?>>> match = entityMatch(name);
+        int total = 0;
+        for (var entry : awake.entrySet()) {
+            if (match.test(entry.getKey().builtInRegistryHolder())) total += entry.getValue();
+        }
+        return total;
+    }
+
+    private static Predicate<Holder<net.minecraft.world.entity.EntityType<?>>> entityMatch(String name) {
         if (name.startsWith("#")) {
             var tag = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse(name.substring(1)));
-            match = holder -> holder.is(tag);
-        } else {
-            Identifier id = Identifier.parse(name);
-            match = holder -> holder.is(id);
+            return holder -> holder.is(tag);
         }
+        Identifier id = Identifier.parse(name);
+        return holder -> holder.is(id);
+    }
+
+    /** The nearest of these creatures this client can see, if any is still there. */
+    public net.minecraft.world.entity.@Nullable Entity creature(String name) {
+        Predicate<Holder<net.minecraft.world.entity.EntityType<?>>> match = entityMatch(name);
         net.minecraft.world.entity.Entity best = null;
         double bestDistance = Double.MAX_VALUE;
         for (var entry : creatures.entrySet()) {
@@ -606,6 +626,10 @@ public final class Surroundings {
                 s.framed.merge(frame.getItem().getItem(), entity, (a, b) -> a.distanceToSqr(player) <= b.distanceToSqr(player) ? a : b);
             }
             s.creatures.merge(entity.getType(), entity, (a, b) -> a.distanceToSqr(player) <= b.distanceToSqr(player) ? a : b);
+            if (entity.isAlive() && entity.distanceToSqr(player) <= COUNT_REACH * COUNT_REACH
+                && !(entity instanceof LivingEntity living && living.isSleeping())) {
+                s.awake.merge(entity.getType(), 1, Integer::sum);
+            }
         }
         return s;
     }

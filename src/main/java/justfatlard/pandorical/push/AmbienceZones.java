@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import justfatlard.pandorical.api.AmbienceMood;
 import justfatlard.pandorical.api.PandoricalApi;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -20,6 +21,8 @@ import net.minecraft.commands.arguments.FloatArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -35,7 +38,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * build that creaks, a market that bustles: {@code /pandorical ambience zone}.
  *
  * <p>Players inside are sent {@code zone|play:<strand>}, {@code zone|mute:<strand>} and
- * {@code zone|hush}, and {@code zone:<name>} for strands of a mod's own to read. Any mod may send
+ * {@code zone|hush} (a zone's mood adds its own), and {@code zone:<name>} for strands of a mod's own to read. Any mod may send
  * the same kinds under its own name before the bar, {@code mymod|play:<strand>}; a client takes
  * the strongest of each.
  */
@@ -45,7 +48,7 @@ public final class AmbienceZones {
     private static final int EVERY = 20;
     private static final Map<UUID, Map<String, Float>> told = new HashMap<>();
 
-    record Zone(String name, String dimension, BlockPos min, BlockPos max, float hush, List<String> play, List<String> mute) {
+    record Zone(String name, String dimension, BlockPos min, BlockPos max, float hush, List<String> play, List<String> mute, String mood) {
         static final Codec<Zone> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.STRING.fieldOf("name").forGetter(Zone::name),
             Codec.STRING.fieldOf("dimension").forGetter(Zone::dimension),
@@ -53,7 +56,8 @@ public final class AmbienceZones {
             BlockPos.CODEC.fieldOf("max").forGetter(Zone::max),
             Codec.FLOAT.optionalFieldOf("hush", 0.0F).forGetter(Zone::hush),
             Codec.STRING.listOf().optionalFieldOf("play", List.of()).forGetter(Zone::play),
-            Codec.STRING.listOf().optionalFieldOf("mute", List.of()).forGetter(Zone::mute)
+            Codec.STRING.listOf().optionalFieldOf("mute", List.of()).forGetter(Zone::mute),
+            Codec.STRING.optionalFieldOf("mood", "").forGetter(Zone::mood)
         ).apply(instance, Zone::new));
 
         boolean holds(ServerPlayer player) {
@@ -65,7 +69,11 @@ public final class AmbienceZones {
         }
 
         Zone with(float hush, List<String> play, List<String> mute) {
-            return new Zone(name, dimension, min, max, hush, List.copyOf(play), List.copyOf(mute));
+            return new Zone(name, dimension, min, max, hush, List.copyOf(play), List.copyOf(mute), mood);
+        }
+
+        Zone withMood(String mood) {
+            return new Zone(name, dimension, min, max, hush, play, mute, mood);
         }
     }
 
@@ -113,9 +121,10 @@ public final class AmbienceZones {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) tell(player, zones);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> told.remove(handler.getPlayer().getUUID()));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> told.clear());
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> commands(dispatcher));
         PandoricalApi.commandHelp().describe("/pandorical ambience zone add <name> <from> <to>",
-            "Ops: a box in this dimension with an ambience of its own; then play, mute or hush in it.");
+            "Ops: a box in this dimension with an ambience of its own; then play, mute, hush or set a mood in it.");
     }
 
     private static void tell(ServerPlayer player, List<Zone> zones) {
@@ -126,6 +135,13 @@ public final class AmbienceZones {
             if (zone.hush() > 0.0F) now.merge("zone|hush", zone.hush(), Math::max);
             for (String strand : zone.play()) now.put("zone|play:" + strand, 1.0F);
             for (String strand : zone.mute()) now.put("zone|mute:" + strand, 1.0F);
+            // The zone's mood first gives way to what the zone itself plays or mutes.
+            AmbienceMood mood = AmbienceMoods.find(zone.mood());
+            if (mood != null) mood.values("zone").forEach((name, value) -> {
+                if (name.startsWith("zone|play:") && now.containsKey("zone|mute:" + name.substring(10))) return;
+                if (name.startsWith("zone|mute:") && now.containsKey("zone|play:" + name.substring(10))) return;
+                now.merge(name, value, Math::max);
+            });
         }
         Map<String, Float> was = told.getOrDefault(player.getUUID(), Map.of());
         if (was.equals(now)) return;
@@ -168,8 +184,17 @@ public final class AmbienceZones {
                     play.remove(strand);
                     return zone.with(zone.hush(), play, mute);
                 })))))
+            .then(Commands.literal("mood").then(Commands.argument("name", StringArgument.word())
+                .then(Commands.argument("mood", IdentifierArgument.id())
+                    .suggests(SuggestionProviders.serverOnly((server, c, builder) -> SuggestionContext.suggest(
+                        AmbienceMoods.all().keySet().stream().map(Identifier::toString), builder)))
+                    .executes(context -> {
+                        AmbienceMood mood = AmbienceMoods.find(IdentifierArgument.getId(context, "mood").toString());
+                        if (mood == null) return say(context, "No mood by that name; there are " + AmbienceMoods.all().keySet() + ".");
+                        return change(context, zone -> zone.withMood(mood.id().toString()));
+                    }))))
             .then(Commands.literal("clear").then(Commands.argument("name", StringArgument.word()).executes(context ->
-                change(context, zone -> zone.with(0.0F, List.of(), List.of())))))
+                change(context, zone -> zone.with(0.0F, List.of(), List.of()).withMood("")))))
         )));
     }
 
@@ -181,8 +206,9 @@ public final class AmbienceZones {
         zones.put(new Zone(name, context.getSource().getLevel().dimension().identifier().toString(),
             new BlockPos(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ())),
             new BlockPos(Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ())),
-            was == null ? 0.0F : was.hush(), was == null ? List.of() : was.play(), was == null ? List.of() : was.mute()));
-        return say(context, "Zone " + name + " set. Now /pandorical ambience zone play, mute or hush " + name + " ...");
+            was == null ? 0.0F : was.hush(), was == null ? List.of() : was.play(), was == null ? List.of() : was.mute(),
+            was == null ? "" : was.mood()));
+        return say(context, "Zone " + name + " set. Now /pandorical ambience zone play, mute, hush or mood " + name + " ...");
     }
 
     private static int change(CommandContext<CommandSourceStack> context, java.util.function.UnaryOperator<Zone> how) {
@@ -203,6 +229,7 @@ public final class AmbienceZones {
 
     private static String describe(Zone zone) {
         return zone.name() + " in " + zone.dimension() + " from " + zone.min().toShortString() + " to " + zone.max().toShortString()
+            + (zone.mood().isEmpty() ? "" : ", sounding " + zone.mood())
             + (zone.hush() > 0 ? ", hushed " + Math.round(zone.hush() * 100) + "%" : "")
             + (zone.play().isEmpty() ? "" : ", playing " + String.join(" ", zone.play()))
             + (zone.mute().isEmpty() ? "" : ", muting " + String.join(" ", zone.mute()));

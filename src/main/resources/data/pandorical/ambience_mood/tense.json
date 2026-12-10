@@ -1,0 +1,6 @@
+{
+  "label": "Tense",
+  "hush": 0.7,
+  "play": ["pandorical:wind_howl_low"],
+  "mute": ["pandorical:birds", "pandorical:insects", "pandorical:songbird_trill", "pandorical:songbird_rising", "pandorical:songbird_tsee", "pandorical:crickets", "pandorical:owl"]
+}

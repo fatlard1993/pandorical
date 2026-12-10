@@ -2052,7 +2052,9 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   and `rain_on("#tag" or "id")`, the share of the open-topped columns around with that on top;
   `near("#tag" or "id")`, how near the nearest such block is (1 beside it, 0 at 32 blocks; any
   block within twelve across, a block entity such as a spawner or suspicious sand much further);
-  `entity("#tag" or "id")`, the same for a creature this client can see, out to 64; `structure("id"
+  `entity("#tag" or "id")`, the same for a creature this client can see, out to 64; `count("#tag" or
+  "id")`, how many such creatures are awake within 32 blocks (a sleeping villager isn't counted, so a
+  village quietens as it goes to bed); `structure("id"
   or "#tag")`, 1 inside such a structure (the server says which, so only with Pandorical there);
   `place("sea" | "stream" | "lake" | "lava")`, how near the nearest open water or lava of that kind
   is, out to 48 blocks (the surface, or lava underground); `opening`, indoors or in a cave how near
@@ -2104,14 +2106,44 @@ A server can play, mute and hush strands for a player by sending values named
 A client takes the strongest of each across sources: a played bed sounds full and a played call
 comes six times a minute, though one sounding from something still needs the something there; a
 mute silences it; the hush quiets nature as `pandorical:hush` does. Operators draw boxes that do this
-with `/pandorical ambience zone add <name> <from> <to>`, then `play`, `mute`, `hush`, `clear`,
-`remove` and `list`; players inside are also sent `zone:<name>`.
+with `/pandorical ambience zone add <name> <from> <to>`, then `play`, `mute`, `hush`, `mood`, `clear`,
+`remove` and `list`; players inside are also sent `zone:<name>`. What a zone plays or mutes itself
+wins over its mood.
+
+A **mood** names a set of those rules, so mods agree on what "tense" sounds like. Moods are data,
+`data/<namespace>/ambience_mood/<name>.json` in a mod or datapack:
+
+```json
+{ "label": "Tense", "hush": 0.7, "play": ["pandorical:wind_howl_low"], "mute": ["pandorical:birds", "pandorical:owl"] }
+```
+
+Pandorical ships `calm` (nothing changed), `tense` (nature hushed under a low howling wind),
+`stormy` (the wind howls high and gusts sweep past; the birds stop) and `silent` (nature taken
+away). The server expands a mood into the values above; clients need nothing new.
+
+- `PandoricalApi.setMood(player, "mymod", "tense")` sends it under the source `mymod`, taking back
+  that source's last mood; `null` takes it away. A bare name is Pandorical's, `"mymod:eerie"` a mod's
+  own. False for a mood no datapack defines.
+- `PandoricalApi.moods()`, every mood by id with its `label`, `hush`, `play` and `mute`
+  (`AmbienceMood`), for a screen that offers them.
+- `PandoricalApi.moodValues("mymod", "tense")`, the values it would send, for a mod that keeps its
+  own record of what each player was told.
+- `/pandorical ambience zone mood <name> <mood>` sets a zone's.
+
+Moods are kept to sounds that claim nothing untrue: stormy howls but plays no thunder, which would
+say a storm is there.
 
 ### Far-off sounds
 
 `PandoricalApi.playFar(level, at, sound, loudness, from, reach)` lets players between `from` and
 `reach` blocks of a real sound hear it, late and dull from its direction. Pandorical does this itself
 for explosions (out to 64 blocks plus 48 for each block of blast radius) and raid horns (to 256).
+
+It also warns of real danger this way, and only while the creature is there: a warden between 16 and
+96 blocks off is felt as a faint, low heartbeat through the stone every two seconds; a living wither
+within 160 blocks moans now and then; and in the End the dragon's growl carries across the island
+past the 80 blocks its own reaches. Each player is looked around for every two seconds among the
+entities already loaded, so nothing is loaded to find one.
 
 ### Structure motifs
 
@@ -2147,7 +2179,7 @@ A strand's sounds show no subtitle unless it gives one, `"subtitle": "Birdsong"`
 translation key): the borrowed sound's own would say a parrot talked. `"loudness"` scales each
 sound a call, beat or step makes by a formula from 0 to 1, so a far giant thuds quieter than a near
 one. Two server values are Pandorical's own: `pandorical:hush`, from 0 to 1, quiets the birds,
-insects, frogs and bell (a village that shuns the player goes still around them), and
+insects, frogs, bell and the murmur of villagers (a village that shuns the player goes still around them), and
 `pandorical:dreaming`, which Pandorical sends itself. Players set each strand's volume by ear with
 `/ambience tune`.
 
