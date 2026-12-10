@@ -210,6 +210,7 @@ public class PandoricalClient implements ClientModInitializer {
         justfatlard.pandorical.client.portal.Crossing.register();
         justfatlard.pandorical.client.render.DynamicLights.register();
         justfatlard.pandorical.client.render.EffectTimers.register();
+        justfatlard.pandorical.client.render.DarkLoading.register();
         justfatlard.pandorical.client.chat.ChatFaces.register();
 
         ClientTickEvents.START_CLIENT_TICK.register(client -> StructureManager.tick());
