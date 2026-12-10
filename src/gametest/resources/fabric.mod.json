@@ -10,7 +10,8 @@
 	"entrypoints": {
 		"main": [
 			"justfatlard.pandorical.gametest.GateContent",
-			"justfatlard.pandorical.gametest.ActionMenuProbe"
+			"justfatlard.pandorical.gametest.ActionMenuProbe",
+			"justfatlard.pandorical.gametest.DreamContent"
 		],
 		"modmenu": [
 			"justfatlard.pandorical.gametest.GametestModMenu"
@@ -70,7 +71,8 @@
 			"justfatlard.pandorical.gametest.SleepKeepsPace",
 			"justfatlard.pandorical.gametest.RealmsHold",
 			"justfatlard.pandorical.gametest.LeavingAsked",
-			"justfatlard.pandorical.gametest.PacksComeBack"
+			"justfatlard.pandorical.gametest.PacksComeBack",
+			"justfatlard.pandorical.gametest.DreamsCome"
 		]
 	},
 	"depends": {

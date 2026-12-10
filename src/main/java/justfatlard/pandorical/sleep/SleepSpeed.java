@@ -94,16 +94,18 @@ public final class SleepSpeed {
 		return (float) (1.0 + (fastest - 1) * bent);
 	}
 
+	/** Its dreamers among them, though they are in their dream's world. */
 	static int playersIn(ServerLevel level) {
-		int players = 0;
+		int players = justfatlard.pandorical.dream.Dreams.dreamersFrom(level);
 		for (ServerPlayer player : level.players()) {
 			if (!player.isSpectator()) players++;
 		}
 		return players;
 	}
 
+	/** A dreamer is asleep in the level they lay down in. */
 	static int asleepIn(ServerLevel level) {
-		int asleep = 0;
+		int asleep = justfatlard.pandorical.dream.Dreams.dreamersFrom(level);
 		for (ServerPlayer player : level.players()) {
 			if (!player.isSpectator() && player.isSleepingLongEnough()) asleep++;
 		}
@@ -146,6 +148,7 @@ public final class SleepSpeed {
 
 	/** Whether any player anywhere has slept long enough to count: the only way a clock is wanted faster. */
 	private static boolean anyoneAsleep(MinecraftServer server) {
+		if (justfatlard.pandorical.dream.Dreams.anyDreaming(server)) return true;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (!player.isSpectator() && player.isSleepingLongEnough()) return true;
 		}

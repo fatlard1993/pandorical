@@ -359,6 +359,9 @@ public final class PandoricalApi {
     /** Players held on a visit to a mod's world, the way out of it, and the edge no teleport crosses. New in 15.46. */
     public static VisitApi visits() { return justfatlard.pandorical.realm.Visits.INSTANCE; }
 
+    /** Dreams mods add, the nightly roll for them, and waking. New in 15.46. */
+    public static DreamApi dreams() { return justfatlard.pandorical.dream.Dreams.INSTANCE; }
+
     // --- Internal methods (used by Pandorical core, not for consuming mods) ---
 
     /** @hidden */
