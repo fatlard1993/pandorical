@@ -140,11 +140,12 @@ public final class Ambience {
                 // The game stops every sound on its own now and then, leaving a bed that thinks it plays.
                 if (bed == null || bed.isStopped() || !client.getSoundManager().isActive(bed)) {
                     if (target < 0.001F) continue;
-                    bed = new Bed(strand);
+                    bed = new Bed(strand, strand.from() == Strand.From.PORTAL ? surroundings.portal() : null);
                     beds.put(strand.id(), bed);
                     client.getSoundManager().play(bed);
                 }
                 bed.target = target;
+                if (strand.from() == Strand.From.PORTAL && surroundings.portal() != null) bed.at(surroundings.portal());
             } else if (strand.kind() == Strand.Kind.CALL) {
                 if (calling && random.nextDouble() < amount / 60.0 * (CALL_TICKS / 20.0)) call(client, player, strand, master);
             } else if (strand.kind() == Strand.Kind.BEAT) {
@@ -165,7 +166,12 @@ public final class Ambience {
 
     private static double amountOf(Strand strand) {
         if (!enabled(strand.family())) return 0.0;
-        double amount = strand.amount().at(surroundings);
+        Surroundings asked = surroundings;
+        if (strand.from() == Strand.From.PORTAL) {
+            asked = surroundings.far();
+            if (asked == null) return 0.0;
+        }
+        double amount = strand.amount().at(asked);
         return Double.isFinite(amount) ? Math.max(0.0, amount) : 0.0;
     }
 
@@ -204,7 +210,11 @@ public final class Ambience {
             return;
         }
         Vec3 from;
-        if (strand.from() == Strand.From.BELL) {
+        if (strand.from() == Strand.From.PORTAL) {
+            Vec3 portal = surroundings.portal();
+            if (portal == null) return;
+            from = portal.add(random.nextDouble() - 0.5, random.nextDouble() * 2 - 1, random.nextDouble() - 0.5);
+        } else if (strand.from() == Strand.From.BELL) {
             BlockPos bell = surroundings.bell();
             if (bell == null) return;
             Vec3 toward = Vec3.atCenterOf(bell).subtract(eye);
@@ -437,6 +447,11 @@ public final class Ambience {
             s.get("rain"), s.get("snow"), s.get("thunder"), s.get("gust"),
             s.get("storm_coming") > 0.05F ? String.format(Locale.ROOT, "  storm coming %.2f", s.get("storm_coming")) : "",
             s.get("after_rain") > 0.0F ? String.format(Locale.ROOT, "  after rain %.2f", s.get("after_rain")) : ""));
+        if (s.far() != null) {
+            Surroundings far = s.far();
+            lines.add(String.format(Locale.ROOT, "portal %.2f  weeping %.2f  past it: %s", far.get("portal"), far.get("weeping"),
+                far.is("nether") ? "the nether" : far.is("end") ? "the end" : "the overworld"));
+        }
         boolean any = false;
         for (Strand strand : Strands.all()) {
             double amount = amountOf(strand);
@@ -524,13 +539,21 @@ public final class Ambience {
     private static final class Bed extends AbstractTickableSoundInstance {
         float target;
 
-        Bed(Strand strand) {
+        /** A bed with somewhere to stand stays there, as a portal's does; one without follows the listener. */
+        Bed(Strand strand, @Nullable Vec3 at) {
             super(SoundEvent.createVariableRangeEvent(strand.sound()), SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
             this.looping = true;
-            this.relative = true;
+            this.relative = at == null;
             this.attenuation = Attenuation.NONE;
             this.pitch = strand.lowPitch();
             this.volume = 0.0F;
+            if (at != null) at(at);
+        }
+
+        void at(Vec3 where) {
+            this.x = where.x;
+            this.y = where.y;
+            this.z = where.z;
         }
 
         @Override

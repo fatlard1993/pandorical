@@ -273,6 +273,15 @@ public final class PortalViews {
         LevelRenderEvents.COLLECT_SUBMITS.register(PortalViews::submitSheet);
     }
 
+    /** The far side of the portal nearest the player as far as this client knows it: where the near sheet stands, the far biome and blocks. */
+    public record FarSide(AABB sheet, Holder<Biome> biome, java.util.Collection<BlockState> blocks) {}
+
+    /** What lies past the portal nearest the player, for the ambience to hear; null with no view. */
+    public static @org.jspecify.annotations.Nullable FarSide farSide() {
+        View now = current();
+        return now == null ? null : new FarSide(now.sheetBounds, now.biome, List.copyOf(now.states.values()));
+    }
+
     /** How many far blocks are being drawn, for tests; zero with no view. */
     public static int showing() {
         View now = current();

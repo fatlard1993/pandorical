@@ -1,0 +1,9 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:ambient.soul_sand_valley.loop",
+  "volume": 0.5,
+  "pitch": 1.0,
+  "amount": "portal * biome(\"minecraft:soul_sand_valley\") * (0.4 + weeping * 1.2)",
+  "from": "portal"
+}

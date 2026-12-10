@@ -2040,7 +2040,12 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   the player has; anything else falls under "Added by mods and packs".
 - `pitch`: one number, or a range picked from each time. `muffled`: a call heard from indoors
   comes in quieter. `"from": "bell"`: a call rings from the nearest bell; `"from": "self"`: at the
-  player's hand, turning with them.
+  player's hand, turning with them; `"from": "portal"`: from the nearest nether portal, a bed
+  there too, its amount asked of what lies past it. Past it is the far side the server shows when
+  it has immersive portals, its world, biome and blocks; otherwise vanilla's guess, the nether past
+  an overworld portal and the overworld past a nether one. `portal` (how near, 1 within two blocks
+  and 0 at sixteen) and `weeping` (the share of the frame that is crying obsidian) are the near
+  portal's, so a festering portal can be heard to weep.
 - `amount` is arithmetic over the surroundings: `+ - * /`, comparisons, `&& || !` (true is 1),
   `a ? b : c`, `clamp(x)`, `clamp(x, lo, hi)`, `min`, `max`, `abs`, and `biome("#tag" or "id")`,
   `block("#tag" or "id")`, `dimension("id")`, `holding("#tag" or "id")`, `wearing("#tag" or "id")`
@@ -2049,7 +2054,7 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   full_moon rain snow thunder storm_coming after_rain gust insects eyeblossoms_open creaking_active
   temperature forest jungle taiga swamp grassland savanna desert badlands snowy beach ocean river
   peaks pale_garden mushroom deep_dark lush_caves dripstone_caves leaves water lava ice flowers
-  crops bell health dripping self sprinting sneaking armor brushing rained_on fall waterfall air`. A strand naming anything else is left out when it loads, and the log says why.
+  crops bell health dripping self sprinting sneaking armor brushing rained_on fall waterfall air portal weeping`. A strand naming anything else is left out when it loads, and the log says why.
 - `/ambience` prints what the player is in and each strand's share; "Show what's playing" in the
   setting keeps that on screen while tuning.
 

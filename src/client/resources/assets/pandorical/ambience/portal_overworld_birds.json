@@ -1,0 +1,12 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:entity.parrot.ambient",
+  "volume": 0.2,
+  "pitch": [
+    1.4,
+    1.9
+  ],
+  "amount": "portal * overworld * daylight * (1 + forest + jungle + leaves) * 4",
+  "from": "portal"
+}
