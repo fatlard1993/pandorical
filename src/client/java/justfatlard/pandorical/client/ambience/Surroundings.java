@@ -57,7 +57,7 @@ public final class Surroundings {
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
         "deep_dark", "lush_caves", "dripstone_caves",
         "leaves", "water", "lava", "ice", "flowers", "crops", "bell",
-        "health", "dripping", "self", "sprinting", "sneaking", "armor");
+        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall");
 
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
@@ -135,11 +135,27 @@ public final class Surroundings {
     void about(LivingEntity who, boolean self) {
         subject = who;
         set("self", self ? 1 : 0);
+        set("brushing", brushed(who) != null ? 1 : 0);
+        set("rained_on", who.level().isRainingAt(who.blockPosition()) || who.level().isRainingAt(who.blockPosition().above()) ? 1 : 0);
         set("sprinting", who.isSprinting() ? 1 : 0);
         set("sneaking", who.isCrouching() ? 1 : 0);
         int worn = 0;
         for (EquipmentSlot slot : ARMOR) if (!who.getItemBySlot(slot).isEmpty()) worn++;
         set("armor", worn / (float) ARMOR.length);
+    }
+
+    /**
+     * The plant the walker's legs are passing through: anything at the feet or knees with no
+     * collision that is not air or bare water, so grass, flowers, crops and bushes, a mod's too.
+     */
+    static @Nullable BlockState brushed(LivingEntity who) {
+        BlockPos feet = who.blockPosition();
+        for (BlockPos at : new BlockPos[] {feet, feet.above()}) {
+            BlockState state = who.level().getBlockState(at);
+            if (state.isAir() || state.getFluidState().isSource() && state.getFluidState().is(FluidTags.WATER)) continue;
+            if (state.getCollisionShape(who.level(), at).isEmpty() && state.getFluidState().isEmpty()) return state;
+        }
+        return null;
     }
 
     /** 1 when the one spoken of holds this item, or one in this tag, in either hand. */

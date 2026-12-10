@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * <pre>{@code
  * {
  *   "family": "day",                       // wind, water, day, night, underground, strange; anything else is "added"
- *   "kind": "call",                        // "bed" loops; "call" plays now and then; "step" on footsteps; "beat" steadily
+ *   "kind": "call",                        // "bed" loops; "call" now and then; "beat" steadily; "step", "jump", "land"
  *   "sound": "minecraft:entity.parrot.ambient",
  *   "volume": 0.18,
  *   "pitch": [1.4, 1.9],                   // one number, or a range picked from each time
@@ -27,18 +27,33 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>For a bed, {@code amount} is its share of {@code volume}, faded toward; for a call, how many
  * times a minute, at random; for a beat, how many times a minute, evenly; for a step, the chance
- * each footstep has of sounding it, with {@code self}, {@code sprinting}, {@code sneaking},
- * {@code armor}, {@code holding} and {@code wearing} the walker's. A step strand's sound may be
- * {@code "worn"}: one of the walker's armor pieces' own equip sound, quieter the fewer they wear,
- * so a mod's armor sounds as its maker meant. A pack replaces a strand by the same path, and silences one with {@code "amount": "0"}.
+ * each footstep has of sounding it, and for a jump or a landing the chance that does, with
+ * {@code self}, {@code sprinting}, {@code sneaking}, {@code armor}, {@code brushing},
+ * {@code rained_on}, {@code fall}, {@code holding} and {@code wearing} the walker's. These may
+ * borrow their sound: {@code "worn"}, one of the walker's armor pieces' own equip sound, quieter
+ * the fewer they wear; {@code "brushed"}, the plant their legs pass through; {@code "ground"},
+ * the block underfoot. So a mod's armor and plants sound as their makers meant. A pack replaces a strand by the same path, and silences one with {@code "amount": "0"}.
  */
-public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifier sound,
+public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifier sound, @Nullable Borrowed borrowed,
         float volume, float lowPitch, float highPitch, Expression amount, From from, boolean muffled, Who who) {
 
-    /** The sound name that means each worn piece's own equip sound, for a step strand. */
-    public static final String WORN = "worn";
+    /** Sounds that are not one sound, for strands that follow a walker. */
+    public enum Borrowed {
+        /** One of the walker's armor pieces' own equip sound. */
+        WORN,
+        /** The plant the walker's legs pass through, by its own hit sound. */
+        BRUSHED,
+        /** The block underfoot: its step sound, or on landing its fall sound. */
+        GROUND
+    }
 
-    public enum Kind { BED, CALL, STEP, BEAT }
+    public enum Kind {
+        BED, CALL, BEAT, STEP, JUMP, LAND;
+
+        boolean walking() {
+            return this == STEP || this == JUMP || this == LAND;
+        }
+    }
 
     /** Where a call or beat sounds from: anywhere around the player, the nearest bell, or the player. */
     public enum From { AROUND, BELL, SELF }
@@ -46,9 +61,9 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
     /** Whose footsteps a step strand follows: the player's, or everyone else's nearby. */
     public enum Who { SELF, OTHERS }
 
-    /** Plays each worn piece's own equip sound rather than one sound. */
-    public boolean worn() {
-        return sound == null;
+    /** Plays a sound borrowed from the walker or the ground rather than one sound. */
+    public boolean borrows() {
+        return borrowed != null;
     }
 
     /** What the player can turn off on its own, each a setting. */
@@ -82,8 +97,10 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
         Kind kind = Kind.valueOf(json.get("kind").getAsString().toUpperCase(Locale.ROOT));
         Family family = json.has("family") ? Family.named(json.get("family").getAsString()) : Family.ADDED;
         String named = json.get("sound").getAsString();
-        if (named.equals(WORN) && kind != Kind.STEP) throw new IllegalArgumentException("only a step strand plays the worn pieces' sounds");
-        Identifier sound = named.equals(WORN) ? null : Identifier.parse(named);
+        Borrowed borrowed = null;
+        for (Borrowed each : Borrowed.values()) if (each.name().toLowerCase(Locale.ROOT).equals(named)) borrowed = each;
+        if (borrowed != null && !kind.walking()) throw new IllegalArgumentException("only a step, jump or land strand borrows its sound");
+        Identifier sound = borrowed != null ? null : Identifier.parse(named);
         float volume = json.has("volume") ? json.get("volume").getAsFloat() : 1.0F;
         float low = 1.0F, high = 1.0F;
         JsonElement pitch = json.get("pitch");
@@ -96,6 +113,6 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
         From from = json.has("from") ? From.valueOf(json.get("from").getAsString().toUpperCase(Locale.ROOT)) : From.AROUND;
         boolean muffled = json.has("muffled") && json.get("muffled").getAsBoolean();
         Who who = json.has("who") ? Who.valueOf(json.get("who").getAsString().toUpperCase(Locale.ROOT)) : Who.SELF;
-        return new Strand(id, family, kind, sound, volume, low, high, Expression.parse(json.get("amount").getAsString()), from, muffled, who);
+        return new Strand(id, family, kind, sound, borrowed, volume, low, high, Expression.parse(json.get("amount").getAsString()), from, muffled, who);
     }
 }
