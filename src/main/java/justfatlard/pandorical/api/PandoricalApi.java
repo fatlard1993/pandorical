@@ -229,6 +229,29 @@ public final class PandoricalApi {
     }
 
     /**
+     * Plays a shaped sound at a spot to every player in the level within {@code range} blocks (up to
+     * 256): the whole shape on a Pandorical client, its pitch from 0.1 to 6 and its treble, bass,
+     * start, length, swell, fade, motion and layers as {@link ShapedSound} gives them, fading to
+     * nothing at {@code range}. Any other client is sent the sound and its layers plainly, its pitch
+     * held to vanilla's half to double, carried as far by volume as vanilla carries a jukebox's song.
+     * In the records category on both, so the Jukebox/Note Blocks slider governs it: for music a
+     * player made, not for a sound that claims something is there.
+     *
+     * <pre>{@code
+     * PandoricalApi.playShaped(level, Vec3.atCenterOf(jukebox), ShapedSound.of(id).pitch(3.0F).length(0.2F), 64);
+     * }</pre>
+     */
+    public static void playShaped(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 at,
+                                  ShapedSound sound, double range) {
+        justfatlard.pandorical.push.ShapedSounds.play(level, at, sound, range);
+    }
+
+    /** {@link #playShaped}, to one player only: to audition a sound, or preview music being made. */
+    public static void playShapedTo(ServerPlayer player, net.minecraft.world.phys.Vec3 at, ShapedSound sound, double range) {
+        justfatlard.pandorical.push.ShapedSounds.playTo(player, at, sound, range);
+    }
+
+    /**
      * Told when a player's client reports a word it could not act on: see {@link NotUnderstood}.
      * Pandorical logs every report anyway; this is for a mod that wants to do something about it.
      */

@@ -40,6 +40,11 @@ public final class PixelCanvas {
     public static final String ACTION_ANCHORS = "anchors";
     /** Sent alone, instead of a stroke: the palette index under a right-click. */
     public static final String ACTION_PICK = "pick";
+    /**
+     * Sent with {@link #ACTION_PICK}: the cell right-clicked, as {@code x,y} from the top left. A
+     * client from 15.46.0 or before sends the pick without it.
+     */
+    public static final String ACTION_AT = "at";
 
     /** The cells as base64. */
     public static String encode(byte[] cells) {

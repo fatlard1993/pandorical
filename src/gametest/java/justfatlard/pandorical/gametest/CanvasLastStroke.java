@@ -29,8 +29,10 @@ public final class CanvasLastStroke implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		if (!Smoke.full()) return;
 		List<Map<String, String>> strokes = new CopyOnWriteArrayList<>();
+		List<Map<String, String>> picks = new CopyOnWriteArrayList<>();
 		PandoricalApi.screens().onAction(TYPE, "canvas", (player, data) -> {
 			if (data.containsKey(PixelCanvas.ACTION_ANCHORS)) strokes.add(Map.copyOf(data));
+			if (data.containsKey(PixelCanvas.ACTION_PICK)) picks.add(Map.copyOf(data));
 		});
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerConnection connection = world.getConnection();
@@ -51,6 +53,18 @@ public final class CanvasLastStroke implements FabricClientGameTest {
 			});
 			context.waitTicks(10);
 			if (strokes.size() != 2) throw new AssertionError("a stroke painted just before the screen was replaced did not reach the server: " + strokes.size() + " strokes in all");
+
+			// A right-click says which cell it was on as well as its colour, for a grid whose cells are things
+			open(context, world, connection);
+			context.runOnClient(client -> {
+				var canvas = canvas(client);
+				double x = canvas.getX() + canvas.getWidth() / 2.0 + 1, y = canvas.getY() + canvas.getHeight() / 2.0 + 1;
+				client.gui.screen().mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT, 0)), false);
+				client.gui.setScreen(null);
+			});
+			context.waitTicks(10);
+			if (picks.size() != 1) throw new AssertionError("a right-click on the canvas reached the server " + picks.size() + " times, not once");
+			if (!"4,4".equals(picks.get(0).get(PixelCanvas.ACTION_AT))) throw new AssertionError("a right-click on the middle cell of eight said it was at " + picks.get(0));
 		}
 		context.waitTicks(10);
 	}
