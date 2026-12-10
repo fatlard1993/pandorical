@@ -126,7 +126,7 @@ public final class InventorySounds {
             high *= 1.5F;
         }
         if (sound == null) sound = vanilla("item.bundle.insert");
-        client.getSoundManager().play(new AmbienceSound.Once(null, sound, SoundSource.PLAYERS, loud,
+        client.getSoundManager().play(AmbienceSound.Voice.plain(null, sound, SoundSource.PLAYERS, loud,
             high * (0.95F + client.player.getRandom().nextFloat() * 0.1F), 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true));
     }
 

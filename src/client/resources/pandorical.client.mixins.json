@@ -40,6 +40,8 @@
     "AmbienceSubtitlesMixin",
     "BossHealthOverlayAccessor",
     "AmbienceMusicMixin",
+    "AmbiencePitchMixin",
+    "AmbienceStartMixin",
     "GameRendererAccessor",
     "SectionOcclusionGraphAccessor",
     "ChestRenderStateMixin",

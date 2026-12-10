@@ -18,6 +18,7 @@ public abstract class AcousticsMixin {
 		target = "Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;execute(Ljava/util/function/Consumer;)V"))
 	private void pandorical$inTheRoom(ChannelAccess.ChannelHandle handle, Consumer<Channel> setup, Operation<Void> original, SoundInstance instance) {
 		float clarity = Acoustics.clarity(instance);
-		original.call(handle, setup.andThen(channel -> Acoustics.apply(channel, clarity)));
+		var tone = instance instanceof justfatlard.pandorical.client.ambience.AmbienceSound ambience ? ambience.tone() : null;
+		original.call(handle, setup.andThen(channel -> Acoustics.apply(channel, clarity, tone)));
 	}
 }

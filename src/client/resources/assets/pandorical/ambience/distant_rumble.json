@@ -1,0 +1,31 @@
+{
+  "family": "wind",
+  "kind": "call",
+  "sound": "minecraft:entity.lightning_bolt.thunder",
+  "volume": 0.35,
+  "pitch": [
+    0.5,
+    0.6
+  ],
+  "start": [
+    0.5,
+    2.0
+  ],
+  "length": 3.0,
+  "attack": 0.6,
+  "release": 1.5,
+  "treble": 0.15,
+  "layers": [
+    {
+      "sound": "minecraft:entity.lightning_bolt.thunder"
+    },
+    {
+      "sound": "minecraft:entity.lightning_bolt.thunder",
+      "delay": 12,
+      "volume": 0.5,
+      "pitch": 0.9
+    }
+  ],
+  "amount": "thunder * 2",
+  "subtitle": "Thunder rolls, far off"
+}

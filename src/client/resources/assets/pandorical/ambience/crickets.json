@@ -1,0 +1,35 @@
+{
+  "family": "night",
+  "kind": "call",
+  "sound": "minecraft:block.chain.step",
+  "volume": 0.12,
+  "pitch": [
+    3.6,
+    4.4
+  ],
+  "length": 0.03,
+  "treble": 0.9,
+  "bass": 0.3,
+  "pattern": [
+    {
+      "delay": 0
+    },
+    {
+      "delay": 1
+    },
+    {
+      "delay": 2
+    },
+    {
+      "delay": 3
+    },
+    {
+      "delay": 4
+    },
+    {
+      "delay": 5
+    }
+  ],
+  "amount": "outside * (night + dusk) * (grassland + savanna + forest + crops + flowers) * (1 - snowy) * (1 - rain) * clamp(temperature * 1.5) * 14 * (1 - hush)",
+  "subtitle": "Crickets"
+}

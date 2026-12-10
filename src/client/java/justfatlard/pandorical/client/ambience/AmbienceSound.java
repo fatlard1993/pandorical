@@ -1,32 +1,102 @@
 package justfatlard.pandorical.client.ambience;
 
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A sound the ambience or the inventory sounds played: vanilla's sound, but not vanilla's event.
  * Its subtitle is its own strand's, or none; never the borrowed sound's, which would say a parrot
- * talked when it was birdsong, or a warden's heart beat when it was the player's own.
+ * talked when it was birdsong. Its pitch is its own too, past vanilla's half-to-double, and it may
+ * be shaped: treble or bass taken away, started partway in, cut short, swelled and faded, moved.
  */
 public interface AmbienceSound {
     @Nullable Component subtitle();
 
-    /** One sound, played once. */
-    final class Once extends SimpleSoundInstance implements AmbienceSound {
-        private final @Nullable Component subtitle;
+    /** How the sound is shaped where vanilla cannot: null for vanilla's own. */
+    default @Nullable Tone tone() {
+        return null;
+    }
 
-        Once(@Nullable Component subtitle, Identifier sound, SoundSource source, float volume, float pitch, int delay,
-             Attenuation attenuation, double x, double y, double z, boolean relative) {
-            super(sound, source, volume, pitch, net.minecraft.client.resources.sounds.SoundInstance.createUnseededRandom(), false, delay, attenuation, x, y, z, relative);
+    /**
+     * @param treble the share of its treble kept, 1 all of it
+     * @param bass   the share of its bass kept
+     * @param start  seconds into the sound it starts at
+     */
+    record Tone(float treble, float bass, float start) {
+        static final Tone PLAIN = new Tone(1.0F, 1.0F, 0.0F);
+
+        boolean filtered() {
+            return treble < 1.0F || bass < 1.0F;
+        }
+    }
+
+    /** The shape of one voice over its life, in ticks and blocks a tick. */
+    record Shape(int length, int attack, int release, double dx, double dy, double dz) {
+        static final Shape PLAIN = new Shape(0, 0, 0, 0, 0, 0);
+    }
+
+    /** One sound, played once, shaped over its life. */
+    final class Voice extends AbstractTickableSoundInstance implements AmbienceSound {
+        private final @Nullable Component subtitle;
+        private final Tone tone;
+        private final Shape shape;
+        private final float peak;
+        private int age;
+
+        Voice(@Nullable Component subtitle, Identifier sound, SoundSource source, float volume, float pitch, int delay,
+              Attenuation attenuation, double x, double y, double z, boolean relative, Tone tone, Shape shape) {
+            super(SoundEvent.createVariableRangeEvent(sound), source, SoundInstance.createUnseededRandom());
             this.subtitle = subtitle;
+            this.tone = tone;
+            this.shape = shape;
+            this.peak = volume;
+            this.volume = shape.attack() > 0 ? 0.0F : volume;
+            this.pitch = pitch;
+            this.delay = delay;
+            this.attenuation = attenuation;
+            this.relative = relative;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        /** A plain one: vanilla's sound at vanilla's shape, with its own subtitle. */
+        static Voice plain(@Nullable Component subtitle, Identifier sound, SoundSource source, float volume, float pitch, int delay,
+                           Attenuation attenuation, double x, double y, double z, boolean relative) {
+            return new Voice(subtitle, sound, source, volume, pitch, delay, attenuation, x, y, z, relative, Tone.PLAIN, Shape.PLAIN);
         }
 
         @Override
         public @Nullable Component subtitle() {
             return subtitle;
+        }
+
+        @Override
+        public @Nullable Tone tone() {
+            return tone == Tone.PLAIN ? null : tone;
+        }
+
+        @Override
+        public boolean canStartSilent() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            age++;
+            x += shape.dx();
+            y += shape.dy();
+            z += shape.dz();
+            float swell = shape.attack() > 0 ? Math.min(1.0F, age / (float) shape.attack()) : 1.0F;
+            float fade = 1.0F;
+            if (shape.length() > 0 && shape.release() > 0) fade = Math.clamp((shape.length() - age) / (float) shape.release(), 0.0F, 1.0F);
+            volume = peak * swell * fade;
+            if (shape.length() > 0 && age >= shape.length()) stop();
         }
     }
 }

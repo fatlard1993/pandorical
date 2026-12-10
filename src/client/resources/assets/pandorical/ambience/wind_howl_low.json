@@ -1,0 +1,10 @@
+{
+  "family": "wind",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.35,
+  "pitch": 0.55,
+  "treble": 0.3,
+  "amount": "outside * clamp((altitude - 50) / 80 + peaks * 0.5 + storm_coming + thunder * 0.6) * (0.2 + gust * gust)",
+  "subtitle": "The wind howls"
+}

@@ -39,7 +39,7 @@ final class Discoveries {
         for (String structure : arrived) {
             if (!found().add(world + "|" + structure)) continue;
             ClientPrefs.set(FOUND, String.join(",", found()));
-            client.getSoundManager().play(new AmbienceSound.Once(null, Identifier.withDefaultNamespace("block.amethyst_block.resonate"),
+            client.getSoundManager().play(AmbienceSound.Voice.plain(null, Identifier.withDefaultNamespace("block.amethyst_block.resonate"),
                 SoundSource.AMBIENT, 0.5F, 0.8F, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true));
             client.gui.hud.setOverlayMessage(Component.literal(name(structure)), false);
             return;
