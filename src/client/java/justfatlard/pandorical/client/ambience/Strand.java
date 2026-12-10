@@ -21,7 +21,9 @@ import org.jspecify.annotations.Nullable;
  *   "amount": "outdoors * daylight * forest * (dawn ? 14 : 5)",
  *   "from": "bell",                        // optional: from the nearest bell, "self" the player, or "portal"
  *   "muffled": true,                       // optional: a call heard from indoors comes in quieter
- *   "who": "others"                        // optional, steps: other players' and mobs' footsteps, not the player's
+ *   "who": "others",                       // optional, steps: other players' and mobs' footsteps, not the player's
+ *   "subtitle": "Birdsong",                // optional: its subtitle, words or a translation key; none without
+ *   "loudness": "value(\"mod:near\")"       // optional, not beds: each sound's volume times this, from 0 to 1
  * }
  * }</pre>
  *
@@ -39,7 +41,8 @@ import org.jspecify.annotations.Nullable;
  * the block underfoot. So a mod's armor and plants sound as their makers meant. A pack replaces a strand by the same path, and silences one with {@code "amount": "0"}.
  */
 public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifier sound, @Nullable Borrowed borrowed,
-        float volume, float lowPitch, float highPitch, Expression amount, From from, boolean muffled, Who who) {
+        float volume, float lowPitch, float highPitch, Expression amount, From from, boolean muffled, Who who,
+        net.minecraft.network.chat.@org.jspecify.annotations.Nullable Component subtitle, @org.jspecify.annotations.Nullable Expression loudness) {
 
     /** Sounds that are not one sound, for strands that follow a walker. */
     public enum Borrowed {
@@ -120,6 +123,10 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
         From from = json.has("from") ? From.valueOf(json.get("from").getAsString().toUpperCase(Locale.ROOT)) : From.AROUND;
         boolean muffled = json.has("muffled") && json.get("muffled").getAsBoolean();
         Who who = json.has("who") ? Who.valueOf(json.get("who").getAsString().toUpperCase(Locale.ROOT)) : Who.SELF;
-        return new Strand(id, family, kind, sound, borrowed, volume, low, high, Expression.parse(json.get("amount").getAsString()), from, muffled, who);
+        // A translation key or the words themselves: an untranslated key falls back to its own text.
+        var subtitle = json.has("subtitle") ? net.minecraft.network.chat.Component.translatableWithFallback(
+            json.get("subtitle").getAsString(), json.get("subtitle").getAsString()) : null;
+        return new Strand(id, family, kind, sound, borrowed, volume, low, high, Expression.parse(json.get("amount").getAsString()), from, muffled, who, subtitle,
+            json.has("loudness") ? Expression.parse(json.get("loudness").getAsString()) : null);
     }
 }

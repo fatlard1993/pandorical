@@ -4,7 +4,6 @@ import justfatlard.pandorical.client.settings.ClientPrefs;
 import justfatlard.pandorical.client.settings.ClientSettings;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -127,9 +126,8 @@ public final class InventorySounds {
             high *= 1.5F;
         }
         if (sound == null) sound = vanilla("item.bundle.insert");
-        client.getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.PLAYERS, loud,
-            high * (0.95F + client.player.getRandom().nextFloat() * 0.1F),
-            SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true));
+        client.getSoundManager().play(new AmbienceSound.Once(null, sound, SoundSource.PLAYERS, loud,
+            high * (0.95F + client.player.getRandom().nextFloat() * 0.1F), 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true));
     }
 
     private static Identifier vanilla(String path) {

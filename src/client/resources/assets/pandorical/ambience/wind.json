@@ -4,5 +4,6 @@
   "sound": "minecraft:item.elytra.flying",
   "volume": 0.35,
   "pitch": 0.5,
-  "amount": "outside * clamp(0.15 + clamp((altitude - 30) / 90) * 0.6 + peaks * 0.3 + thunder * 0.4 + rain * 0.15 + storm_coming * 0.3) * (0.55 + gust * 0.6) * (1 - snow * 0.4)"
+  "amount": "outside * clamp(0.15 + clamp((altitude - 30) / 90) * 0.6 + peaks * 0.3 + thunder * 0.4 + rain * 0.15 + storm_coming * 0.3) * (0.55 + gust * 0.6) * (1 - snow * 0.4)",
+  "subtitle": "Wind"
 }

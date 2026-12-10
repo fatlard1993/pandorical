@@ -7,6 +7,7 @@
     1.4,
     1.9
   ],
-  "amount": "outside * daylight * (1 - rain) * (1 - storm_coming) * (1 - snow * 0.7) * (forest + jungle * 1.5 + grassland * 0.3 + swamp * 0.4 + leaves + flowers * 2) * (dawn ? 14 : 5) * (1 + after_rain * 3)",
-  "muffled": true
+  "amount": "((outside * daylight * (1 - rain) * (1 - storm_coming) * (1 - snow * 0.7) * (forest + jungle * 1.5 + grassland * 0.3 + swamp * 0.4 + leaves + flowers * 2) * (dawn ? 14 : 5) * (1 + after_rain * 3)) * (1 - raid)) * (1 - clamp(value(\"pandorical:hush\")))",
+  "muffled": true,
+  "subtitle": "Birdsong"
 }

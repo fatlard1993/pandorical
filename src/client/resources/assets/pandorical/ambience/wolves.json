@@ -8,5 +8,6 @@
     0.6
   ],
   "amount": "outside * night * (taiga + snowy + forest * 0.3 + peaks * 0.5) * (full_moon ? 2 : 0.4)",
-  "muffled": true
+  "muffled": true,
+  "subtitle": "Wolves, far off"
 }

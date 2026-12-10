@@ -5,5 +5,6 @@
   "volume": 0.3,
   "pitch": 1.0,
   "amount": "submerged && air < 0.4 ? 60 + (0.4 - air) * 150 : 0",
-  "from": "self"
+  "from": "self",
+  "subtitle": "Your heart pounds"
 }

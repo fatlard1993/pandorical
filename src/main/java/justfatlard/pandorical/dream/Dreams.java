@@ -158,6 +158,9 @@ public final class Dreams implements DreamApi {
 			Visit visit = player.getAttached(VISIT);
 			if (visit != null && inDreamWorld(player, visit)) remind(player, byId(visit.dream()), true);
 		});
+		// A dreamer's ambience hears the dream: every sound far off and ringing, as dreams sound.
+		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, from, to) -> tellAmbience(player));
+		PandoricalApi.onPlayerReady(this::tellAmbience);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			willDream.remove(handler.getPlayer().getUUID());
 			laidBack.remove(handler.getPlayer().getUUID());
@@ -315,6 +318,11 @@ public final class Dreams implements DreamApi {
 	public @Nullable Dream dreamOf(ServerPlayer player) {
 		Visit visit = player.getAttached(VISIT);
 		return visit == null ? null : byId(visit.dream());
+	}
+
+	private void tellAmbience(ServerPlayer player) {
+		Visit visit = player.getAttached(VISIT);
+		PandoricalApi.setAmbience(player, "pandorical:dreaming", visit != null && inDreamWorld(player, visit) ? 1.0F : 0.0F);
 	}
 
 	private boolean inDreamWorld(ServerPlayer player, Visit visit) {

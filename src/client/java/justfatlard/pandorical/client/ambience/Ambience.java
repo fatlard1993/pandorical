@@ -58,12 +58,14 @@ public final class Ambience {
     private static final String WEIGHT = "ambience_weight";
     private static final String THUNDER = "ambience_thunder";
     private static final String ACOUSTICS = "ambience_acoustics";
+    private static final String MUSIC = "ambience_music";
+    private static final String WIND = "ambience_wind_visible";
     private static final int SURVEY_TICKS = 40;
     private static final int CALL_TICKS = 20;
     /** How long birds sing out after rain, in ticks. */
     private static final int AFTER_RAIN_TICKS = 1200;
 
-    private static Boolean on, readout, weight, thunder, acoustics;
+    private static Boolean on, readout, weight, thunder, acoustics, music, wind;
     private static Double volume;
     private static final Map<Strand.Family, Boolean> families = new EnumMap<>(Strand.Family.class);
 
@@ -106,6 +108,14 @@ public final class Ambience {
                 "Thunder arrives late by the strike's distance, quieter and lower the further off it was; this changes a vanilla sound",
                 Ambience::distantThunder, Ambience::setDistantThunder)
             .defaultsTo(true).enabledWhen(Ambience::on);
+        group.toggle(MUSIC, "Music steps aside",
+                "Vanilla's music fades back for a storm, the deep dark, a raid or a weeping portal, and comes back after",
+                Ambience::musicAside, Ambience::setMusicAside)
+            .defaultsTo(true).enabledWhen(Ambience::on);
+        group.toggle(WIND, "Wind you can see",
+                "Leaves blow off the trees in the gusts you hear",
+                Ambience::windVisible, Ambience::setWindVisible)
+            .defaultsTo(true).enabledWhen(Ambience::on);
         if (!Acoustics.SOUND_PHYSICS) {
             group.toggle(ACOUSTICS, "Echo and muffling",
                     "Every sound in the world rings in the room you hear it from, caves long and halls short, and comes through walls and water muffled",
@@ -129,7 +139,17 @@ public final class Ambience {
             dispatcher.register(ClientCommands.literal("ambience").executes(command -> {
                 for (String line : report()) command.getSource().sendFeedback(Component.literal(line));
                 return 1;
-            })));
+            }).then(ClientCommands.literal("tune").executes(command -> {
+                // The chat screen closes after the command; the tuning screen opens after it.
+                tuneNext = true;
+                return 1;
+            }))));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (tuneNext && client.gui.screen() == null) {
+                tuneNext = false;
+                client.gui.setScreen(new AmbienceTuneScreen());
+            }
+        });
     }
 
     private static void tick(Minecraft client) {
@@ -153,8 +173,9 @@ public final class Ambience {
         for (Strand strand : Strands.all()) {
             present.add(strand.id());
             double amount = amountOf(strand);
+            float own = master * (float) tune(strand);
             if (strand.kind() == Strand.Kind.BED) {
-                float target = (float) Math.min(1.0, amount) * strand.volume() * master;
+                float target = (float) Math.min(1.0, amount) * strand.volume() * own;
                 Bed bed = beds.get(strand.id());
                 // The game stops every sound on its own now and then, leaving a bed that thinks it plays.
                 if (bed == null || bed.isStopped() || !client.getSoundManager().isActive(bed)) {
@@ -166,25 +187,33 @@ public final class Ambience {
                 bed.target = target;
                 if (strand.from() == Strand.From.PORTAL && surroundings.portal() != null) bed.at(surroundings.portal());
             } else if (strand.kind() == Strand.Kind.CALL) {
-                if (calling && random.nextDouble() < amount / 60.0 * (CALL_TICKS / 20.0)) call(client, player, strand, master);
+                if (calling && random.nextDouble() < amount / 60.0 * (CALL_TICKS / 20.0)) call(client, player, strand, own);
             } else if (strand.kind() == Strand.Kind.BEAT) {
                 float phase = amount <= 0.0 ? 0.0F : beats.getOrDefault(strand.id(), 0.0F) + (float) (amount / 1200.0);
                 if (phase >= 1.0F) {
                     phase -= 1.0F;
-                    call(client, player, strand, master);
+                    call(client, player, strand, own);
                 }
                 beats.put(strand.id(), phase);
             }
         }
         walk(client, player, master);
+        if (windVisible()) WindYouSee.blow(client, surroundings, ticks);
         // A strand a reload took away fades out rather than stopping dead.
         beds.forEach((id, bed) -> {
             if (!present.contains(id)) bed.target = 0.0F;
         });
     }
 
+    /** A strand's own loudness formula, from 0 to 1; 1 without one. */
+    private static float loudness(Strand strand) {
+        if (strand.loudness() == null) return 1.0F;
+        double value = strand.loudness().at(surroundings);
+        return Double.isFinite(value) ? (float) Math.clamp(value, 0.0, 1.0) : 0.0F;
+    }
+
     private static double amountOf(Strand strand) {
-        if (!enabled(strand.family())) return 0.0;
+        if (!enabled(strand.family()) || tune(strand) <= 0.0) return 0.0;
         Surroundings asked = surroundings;
         if (strand.from() == Strand.From.PORTAL) {
             asked = surroundings.far();
@@ -220,12 +249,13 @@ public final class Ambience {
     /** From somewhere around the player, or from its bell; in a big cave, with an echo off the far wall. */
     private static void call(Minecraft client, Player player, Strand strand, float master) {
         Vec3 eye = player.getEyePosition();
-        float loudness = strand.volume() * master * (0.7F + random.nextFloat() * 0.3F);
+        float loudness = strand.volume() * master * loudness(strand) * (0.7F + random.nextFloat() * 0.3F);
+        if (loudness <= 0.0F) return;
         if (strand.muffled()) loudness *= 1.0F - 0.65F * surroundings.get("indoors");
         float pitch = strand.lowPitch() + random.nextFloat() * (strand.highPitch() - strand.lowPitch());
         if (strand.from() == Strand.From.SELF) {
             // At the player's own hand, so it turns with them.
-            playNear(client, strand.sound(), loudness, pitch, 0.35, -0.4, -0.2);
+            playNear(client, strand, strand.sound(), loudness, pitch, 0.35, -0.4, -0.2);
             return;
         }
         Vec3 from;
@@ -246,12 +276,12 @@ public final class Ambience {
             double rise = surroundings.get("underground") > 0.5F ? random.nextDouble() * 6 - 3 : random.nextDouble() * 8 - 1;
             from = eye.add(Math.cos(angle) * distance, rise, Math.sin(angle) * distance);
         }
-        play(client, strand.sound(), loudness, pitch, from, 0);
+        play(client, strand, loudness, pitch, from, 0);
 
         float cavern = surroundings.get("cavern");
         if (cavern > 0.25F && !Acoustics.active()) {
             Vec3 opposite = eye.subtract(from.subtract(eye));
-            play(client, strand.sound(), loudness * 0.35F * cavern, pitch, opposite, 3 + Math.round(cavern * 6));
+            play(client, strand, loudness * 0.35F * cavern, pitch, opposite, 3 + Math.round(cavern * 6));
         }
     }
 
@@ -269,6 +299,8 @@ public final class Ambience {
         wet = nowWet;
         surroundings.set("dripping", dripping);
         surroundings.moving(player);
+        surroundings.set("raid", raidOn(Minecraft.getInstance()) ? 1 : 0);
+        surroundings.set("dreaming", sent("pandorical:dreaming"));
         surroundings.set("air", player.getMaxAirSupply() > 0 ? Math.max(0, player.getAirSupply()) / (float) player.getMaxAirSupply() : 1.0F);
     }
 
@@ -347,7 +379,7 @@ public final class Ambience {
             if (strand.kind() != kind || (strand.who() == Strand.Who.SELF) != self) continue;
             double chance = amountOf(strand);
             if (chance <= 0.0 || random.nextDouble() >= chance) continue;
-            float loudness = strand.volume() * master * (0.7F + random.nextFloat() * 0.3F);
+            float loudness = strand.volume() * master * (float) tune(strand) * loudness(strand) * (0.7F + random.nextFloat() * 0.3F);
             Identifier sound = strand.sound();
             if (strand.borrows()) {
                 sound = switch (strand.borrowed()) {
@@ -361,11 +393,10 @@ public final class Ambience {
             float pitch = strand.lowPitch() + random.nextFloat() * (strand.highPitch() - strand.lowPitch());
             if (self) {
                 // A step falls a little to one side, then the other, as two feet do.
-                playNear(client, sound, loudness, pitch, kind == Strand.Kind.STEP ? (gait.left ? -0.2 : 0.2) : 0.0, -1.2, 0.0);
+                playNear(client, strand, sound, loudness, pitch, kind == Strand.Kind.STEP ? (gait.left ? -0.2 : 0.2) : 0.0, -1.2, 0.0);
             } else {
-                client.getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.AMBIENT, loudness, pitch,
-                    SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.LINEAR,
-                    walker.getX(), walker.getY() + 0.3, walker.getZ(), false));
+                client.getSoundManager().play(new AmbienceSound.Once(strand.subtitle(), sound, SoundSource.AMBIENT, loudness, pitch, 0,
+                    SoundInstance.Attenuation.LINEAR, walker.getX(), walker.getY() + 0.3, walker.getZ(), false));
             }
         }
         surroundings.set("fall", 0.0F);
@@ -430,14 +461,14 @@ public final class Ambience {
     }
 
     /** At the listener, offset in their own frame: x to the right, y up, z ahead is negative. */
-    private static void playNear(Minecraft client, Identifier sound, float volume, float pitch, double x, double y, double z) {
-        client.getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.AMBIENT, volume, pitch,
-            SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, x, y, z, true));
+    private static void playNear(Minecraft client, Strand strand, Identifier sound, float volume, float pitch, double x, double y, double z) {
+        client.getSoundManager().play(new AmbienceSound.Once(strand.subtitle(), sound, SoundSource.AMBIENT, volume, pitch, 0,
+            SoundInstance.Attenuation.NONE, x, y, z, true));
     }
 
-    private static void play(Minecraft client, Identifier sound, float volume, float pitch, Vec3 at, int delay) {
-        client.getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.AMBIENT, volume, pitch,
-            SoundInstance.createUnseededRandom(), false, delay, SoundInstance.Attenuation.NONE, at.x, at.y, at.z, false));
+    private static void play(Minecraft client, Strand strand, float volume, float pitch, Vec3 at, int delay) {
+        client.getSoundManager().play(new AmbienceSound.Once(strand.subtitle(), strand.sound(), SoundSource.AMBIENT, volume, pitch, delay,
+            SoundInstance.Attenuation.NONE, at.x, at.y, at.z, false));
     }
 
     private static void silence() {
@@ -474,6 +505,8 @@ public final class Ambience {
             s.get("rain"), s.get("snow"), s.get("thunder"), s.get("gust"),
             s.get("storm_coming") > 0.05F ? String.format(Locale.ROOT, "  storm coming %.2f", s.get("storm_coming")) : "",
             s.get("after_rain") > 0.0F ? String.format(Locale.ROOT, "  after rain %.2f", s.get("after_rain")) : ""));
+        lines.add(String.format(Locale.ROOT, "soft %.2f  speed %.1f%s%s%s  music %.0f%%  /ambience tune to set each sound", s.get("soft"), s.get("speed"),
+            s.get("riding") > 0 ? "  riding" : "", s.get("raid") > 0 ? "  raid" : "", s.get("dreaming") > 0 ? "  dreaming" : "", musicShare() * 100));
         if (s.far() != null) {
             Surroundings far = s.far();
             lines.add(String.format(Locale.ROOT, "portal %.2f  weeping %.2f  past it: %s", far.get("portal"), far.get("weeping"),
@@ -527,6 +560,53 @@ public final class Ambience {
         ClientPrefs.set(READOUT, value);
     }
 
+    private static boolean tuneNext;
+
+    /** Whether a raid's bar is showing: the raid is on, or just won or lost. */
+    private static boolean raidOn(Minecraft client) {
+        var overlay = (justfatlard.pandorical.client.mixin.BossHealthOverlayAccessor) client.gui.hud.getBossOverlay();
+        for (var event : overlay.pandorical$events().values()) {
+            if (event.getName().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents translatable
+                && translatable.getKey().startsWith("event.minecraft.raid")) return true;
+        }
+        return false;
+    }
+
+    /** A strand's own volume, as the tuning screen set it: 1 as the strand has it, 0 silent, up to 2. */
+    public static double tune(Strand strand) {
+        return tunes.computeIfAbsent(strand.id(), id -> {
+            try {
+                return Double.parseDouble(ClientPrefs.get(tuneKey(id), "1.0"));
+            } catch (NumberFormatException e) {
+                return 1.0;
+            }
+        });
+    }
+
+    public static void setTune(Strand strand, double value) {
+        double clamped = Math.clamp(value, 0.0, 2.0);
+        tunes.put(strand.id(), clamped);
+        ClientPrefs.set(tuneKey(strand.id()), Double.toString(clamped));
+    }
+
+    private static final Map<Identifier, Double> tunes = new HashMap<>();
+
+    private static String tuneKey(Identifier id) {
+        return "ambience_tune_" + id.getNamespace() + "_" + id.getPath().replace('/', '_');
+    }
+
+    /**
+     * How much of its own volume vanilla's music keeps: less in a storm, in the deep dark, through
+     * a raid or beside a weeping portal; vanilla's fade carries it there and back.
+     */
+    public static float musicShare() {
+        if (!on() || !musicAside() || surroundings == Surroundings.NOWHERE) return 1.0F;
+        Surroundings s = surroundings;
+        float aside = Math.max(Math.max(s.get("thunder") * 0.5F, s.get("deep_dark") * 0.7F),
+            Math.max(s.get("raid") * 0.6F, s.get("portal") * s.get("weeping") * 0.6F));
+        return 1.0F - aside;
+    }
+
     /** Numbers the server has sent for strands to read with {@code value("mod:name")}, until it leaves. */
     private static final java.util.Map<String, Float> sent = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -544,6 +624,26 @@ public final class Ambience {
     private static void setDistantThunder(boolean value) {
         thunder = value;
         ClientPrefs.set(THUNDER, value);
+    }
+
+    private static boolean musicAside() {
+        if (music == null) music = ClientPrefs.getBoolean(MUSIC, true);
+        return music;
+    }
+
+    private static void setMusicAside(boolean value) {
+        music = value;
+        ClientPrefs.set(MUSIC, value);
+    }
+
+    private static boolean windVisible() {
+        if (wind == null) wind = ClientPrefs.getBoolean(WIND, true);
+        return wind;
+    }
+
+    private static void setWindVisible(boolean value) {
+        wind = value;
+        ClientPrefs.set(WIND, value);
     }
 
     /** The echo and muffling setting itself; {@link Acoustics#active} says whether they are in use. */
@@ -593,8 +693,14 @@ public final class Ambience {
     }
 
     /** A loop that follows the listener and eases toward the volume it is given, stopping once silent. */
-    private static final class Bed extends AbstractTickableSoundInstance {
+    private static final class Bed extends AbstractTickableSoundInstance implements AmbienceSound {
         float target;
+        private final @Nullable Component subtitle;
+
+        @Override
+        public @Nullable Component subtitle() {
+            return subtitle;
+        }
 
         /** A bed with somewhere to stand stays there, as a portal's does; one without follows the listener. */
         Bed(Strand strand, @Nullable Vec3 at) {
@@ -604,6 +710,7 @@ public final class Ambience {
             this.attenuation = Attenuation.NONE;
             this.pitch = strand.lowPitch();
             this.volume = 0.0F;
+            this.subtitle = strand.subtitle();
             if (at != null) at(at);
         }
 
