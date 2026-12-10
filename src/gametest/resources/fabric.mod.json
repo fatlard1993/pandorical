@@ -20,6 +20,7 @@
 			"justfatlard.pandorical.gametest.AwakeClient",
 			"justfatlard.pandorical.gametest.LaunchGate",
 			"justfatlard.pandorical.gametest.PackedContent",
+			"justfatlard.pandorical.gametest.PlayPhaseChunks",
 			"justfatlard.pandorical.gametest.NoticesAnswer",
 			"justfatlard.pandorical.gametest.DialogsAnswer",
 			"justfatlard.pandorical.gametest.DropsFixes",

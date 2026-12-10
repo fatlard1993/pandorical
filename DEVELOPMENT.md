@@ -507,6 +507,13 @@ set of dyed copies, say) names that one rather than sending it again. A state co
 however many there are; what costs is distinct shapes. A client older than the packed layout
 (`sync_content_config_v2`) is sent every state's boxes in full, as before.
 
+A client that reaches play without the configuration-phase sync (it never registered that
+channel) is sent the same content in play: packed too, and cut into chunks that each stay well
+under the 1 MiB payload limit (`sync_content_v2`), so no amount of content leaves it with none.
+Only a client older than that channel still gets the single per-state `sync_content` payload,
+which past the limit reaches it as nothing. The server logs both sizes once at startup
+("Content sync: ...").
+
 Register during `onInitialize`. Content syncs to clients in the configuration phase,
 before Fabric's registry sync.
 

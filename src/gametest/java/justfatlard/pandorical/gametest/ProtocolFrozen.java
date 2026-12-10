@@ -258,6 +258,11 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 				new justfatlard.pandorical.protocol.SyncContentConfigS2C(CONTENT_BLOCKS, List.of(CONTENT_ITEM), 0, 1, 2,
 					List.of("mymod:shark"), List.of("mymod:crate"), List.of("mymod:weaver"), List.of("mymod:loom"),
 					List.of("mymod:press"), List.of("mymod:pressing"), true))));
+		out.put("sync_content_v2", encode(justfatlard.pandorical.protocol.SyncContentV2S2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.SyncContentV2S2C(
+				new justfatlard.pandorical.protocol.SyncContentConfigS2C(CONTENT_BLOCKS, List.of(CONTENT_ITEM), 0, 1, 2,
+					List.of("mymod:shark"), List.of("mymod:crate"), List.of("mymod:weaver"), List.of("mymod:loom"),
+					List.of("mymod:press"), List.of("mymod:pressing"), true))));
 		out.put("client_settings_2", encode(justfatlard.pandorical.protocol.ClientSettings2C2S.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.ClientSettings2C2S(List.of(new justfatlard.pandorical.protocol.ClientSettingsC2S.Mod(
 				"mymod", "My Mod", "1.0", "me", "A mod", List.of(), List.of(new justfatlard.pandorical.protocol.ClientSettingsC2S.Setting(
