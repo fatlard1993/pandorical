@@ -36,6 +36,7 @@
     "AcousticsMixin",
     "ChannelAccessor",
     "DistantThunderMixin",
+    "InventorySoundsMixin",
     "GameRendererAccessor",
     "SectionOcclusionGraphAccessor",
     "ChestRenderStateMixin",

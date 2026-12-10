@@ -2,6 +2,7 @@ package justfatlard.pandorical.gametest;
 
 import justfatlard.pandorical.client.ambience.Ambience;
 import justfatlard.pandorical.client.ambience.Expression;
+import justfatlard.pandorical.client.ambience.InventorySounds;
 import justfatlard.pandorical.client.ambience.Strand;
 import justfatlard.pandorical.client.ambience.Strands;
 import justfatlard.pandorical.client.ambience.Surroundings;
@@ -30,6 +31,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 			}
 			expect(Expression.parse("clamp(2 - 3) + (1 < 2 ? 0.5 : 9) * max(2, 4) / 4").at(Surroundings.NOWHERE), 0.5);
 			expect(Expression.parse("rain_on(\"#minecraft:leaves\") + rain_on(\"minecraft:water\")").at(Surroundings.NOWHERE), 0.0);
+			if (context.computeOnClient(client -> InventorySounds.on())) throw new AssertionError("inventory sounds are on by default");
 			try {
 				Expression.parse("forest * nowhere");
 				throw new AssertionError("an amount naming nothing the surroundings have was taken");
