@@ -1,0 +1,11 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.ice.ambient",
+  "volume": 0.3,
+  "pitch": [
+    0.8,
+    1.0
+  ],
+  "amount": "outdoors * (snowy * 0.5 + ice) * 2"
+}

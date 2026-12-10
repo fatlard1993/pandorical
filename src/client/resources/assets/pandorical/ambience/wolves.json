@@ -1,0 +1,12 @@
+{
+  "family": "night",
+  "kind": "call",
+  "sound": "minecraft:entity.wolf.whine",
+  "volume": 0.22,
+  "pitch": [
+    0.5,
+    0.6
+  ],
+  "amount": "outside * night * (taiga + snowy + forest * 0.3 + peaks * 0.5) * (full_moon ? 2 : 0.4)",
+  "muffled": true
+}

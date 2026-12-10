@@ -1,0 +1,11 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:block.pointed_dripstone.drip_water",
+  "volume": 0.5,
+  "pitch": [
+    0.8,
+    1.2
+  ],
+  "amount": "overworld * underground * (4 + dripstone_caves * 12 + lush_caves * 6)"
+}

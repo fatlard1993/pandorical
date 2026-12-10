@@ -1,0 +1,8 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:block.portal.ambient",
+  "volume": 0.08,
+  "pitch": 0.5,
+  "amount": "end"
+}

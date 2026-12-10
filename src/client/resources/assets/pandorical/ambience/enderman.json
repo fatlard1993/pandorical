@@ -1,0 +1,11 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:entity.enderman.ambient",
+  "volume": 0.2,
+  "pitch": [
+    0.5,
+    0.7
+  ],
+  "amount": "end * 1.5"
+}

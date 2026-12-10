@@ -1,0 +1,8 @@
+{
+  "family": "underground",
+  "kind": "bed",
+  "sound": "minecraft:ambient.nether_wastes.loop",
+  "volume": 0.3,
+  "pitch": 0.5,
+  "amount": "overworld * underground * (0.5 + deep_dark * 0.5)"
+}

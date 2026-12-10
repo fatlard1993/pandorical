@@ -1,0 +1,11 @@
+{
+  "family": "underground",
+  "kind": "call",
+  "sound": "minecraft:block.big_dripleaf.tilt_down",
+  "volume": 0.3,
+  "pitch": [
+    0.8,
+    1.0
+  ],
+  "amount": "lush_caves * 2"
+}

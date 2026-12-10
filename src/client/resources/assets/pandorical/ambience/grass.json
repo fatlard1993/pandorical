@@ -1,0 +1,11 @@
+{
+  "family": "wind",
+  "kind": "call",
+  "sound": "minecraft:block.dry_grass.ambient",
+  "volume": 0.35,
+  "pitch": [
+    0.8,
+    1.1
+  ],
+  "amount": "outdoors * (grassland + savanna + desert + badlands) * (1 + gust * 6 + thunder * 4) * (1 - snow * 0.6)"
+}

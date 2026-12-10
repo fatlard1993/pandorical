@@ -1,0 +1,11 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.eyeblossom.idle",
+  "volume": 0.3,
+  "pitch": [
+    0.9,
+    1.1
+  ],
+  "amount": "eyeblossoms_open * pale_garden * 3"
+}

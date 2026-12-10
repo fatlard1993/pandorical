@@ -1,0 +1,11 @@
+{
+  "family": "water",
+  "kind": "call",
+  "sound": "minecraft:weather.rain.above",
+  "volume": 0.25,
+  "pitch": [
+    0.8,
+    1.0
+  ],
+  "amount": "indoors * rain * 10"
+}

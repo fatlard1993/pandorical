@@ -1,0 +1,8 @@
+{
+  "family": "water",
+  "kind": "bed",
+  "sound": "minecraft:block.lava.ambient",
+  "volume": 0.4,
+  "pitch": 0.6,
+  "amount": "clamp(lava * 2)"
+}
