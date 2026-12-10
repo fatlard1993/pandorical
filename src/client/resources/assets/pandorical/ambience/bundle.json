@@ -1,0 +1,11 @@
+{
+  "family": "gear",
+  "kind": "step",
+  "sound": "minecraft:item.bundle.insert",
+  "volume": 0.1,
+  "pitch": [
+    0.9,
+    1.1
+  ],
+  "amount": "holding(\"#minecraft:bundles\") * (sprinting ? 0.5 : 0)"
+}

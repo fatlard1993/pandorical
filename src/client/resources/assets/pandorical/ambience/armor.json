@@ -1,0 +1,11 @@
+{
+  "family": "gear",
+  "kind": "step",
+  "sound": "worn",
+  "volume": 0.12,
+  "pitch": [
+    1.1,
+    1.4
+  ],
+  "amount": "sneaking ? 0.1 : sprinting ? 0.9 : 0.5"
+}

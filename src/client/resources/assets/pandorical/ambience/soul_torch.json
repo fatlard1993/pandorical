@@ -1,0 +1,12 @@
+{
+  "family": "gear",
+  "kind": "call",
+  "sound": "minecraft:block.fire.ambient",
+  "volume": 0.12,
+  "pitch": [
+    0.6,
+    0.75
+  ],
+  "amount": "(holding(\"minecraft:soul_torch\") + holding(\"minecraft:soul_campfire\") * 1.5) * (submerged ? 0 : 40)",
+  "from": "self"
+}

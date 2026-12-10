@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBiomeTags;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -18,7 +19,10 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.MoonPhase;
@@ -35,8 +39,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * Where the player is, as an ear would take it in, by the names a strand's amount is written in.
  * Most run 0 to 1; {@code altitude} is blocks above sea level and {@code temperature} the biome's.
- * A look around is taken every couple of seconds; {@code gust}, {@code storm_coming} and
- * {@code after_rain} move between looks and are kept by the ambience itself.
+ * A look around is taken every couple of seconds; {@code gust}, {@code storm_coming},
+ * {@code after_rain}, {@code health} and {@code dripping} move between looks and are kept by the
+ * ambience itself. A step strand hears them as the walker's: see {@link #about}.
  *
  * <p>Biomes are read by the convention tags, so a mod's forest sounds like a forest.
  */
@@ -51,7 +56,10 @@ public final class Surroundings {
         "forest", "jungle", "taiga", "swamp", "grassland", "savanna", "desert", "badlands", "snowy",
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
         "deep_dark", "lush_caves", "dripstone_caves",
-        "leaves", "water", "lava", "ice", "flowers", "crops", "bell");
+        "leaves", "water", "lava", "ice", "flowers", "crops", "bell",
+        "health", "dripping", "self", "sprinting", "sneaking", "armor");
+
+    private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     public static final Surroundings NOWHERE = new Surroundings(null, List.of(), List.of(), null);
 
@@ -61,6 +69,8 @@ public final class Surroundings {
     private final List<BlockState> blocks;
     private final @Nullable BlockPos bell;
     private final Map<String, Float> asked = new HashMap<>();
+    /** Whose hands and armor {@code holding} and {@code wearing} look at: the player, or a walker. */
+    private @Nullable LivingEntity subject;
 
     private Surroundings(@Nullable Identifier dimension, List<Holder<Biome>> biomes, List<BlockState> blocks, @Nullable BlockPos bell) {
         this.dimension = dimension;
@@ -118,6 +128,45 @@ public final class Surroundings {
         });
     }
 
+    /**
+     * Speaking of someone: their hands and armor answer {@code holding} and {@code wearing}, and
+     * {@code self}, {@code sprinting}, {@code sneaking} and {@code armor} are theirs.
+     */
+    void about(LivingEntity who, boolean self) {
+        subject = who;
+        set("self", self ? 1 : 0);
+        set("sprinting", who.isSprinting() ? 1 : 0);
+        set("sneaking", who.isCrouching() ? 1 : 0);
+        int worn = 0;
+        for (EquipmentSlot slot : ARMOR) if (!who.getItemBySlot(slot).isEmpty()) worn++;
+        set("armor", worn / (float) ARMOR.length);
+    }
+
+    /** 1 when the one spoken of holds this item, or one in this tag, in either hand. */
+    public float holding(String name) {
+        if (subject == null) return 0.0F;
+        Predicate<Holder<Item>> match = item(name);
+        return subject.getMainHandItem().is(match) || subject.getOffhandItem().is(match) ? 1.0F : 0.0F;
+    }
+
+    /** The share of armor slots the one spoken of fills with this item, or ones in this tag. */
+    public float wearing(String name) {
+        if (subject == null) return 0.0F;
+        Predicate<Holder<Item>> match = item(name);
+        int n = 0;
+        for (EquipmentSlot slot : ARMOR) if (subject.getItemBySlot(slot).is(match)) n++;
+        return n / (float) ARMOR.length;
+    }
+
+    private static Predicate<Holder<Item>> item(String name) {
+        if (name.startsWith("#")) {
+            TagKey<Item> tag = TagKey.create(Registries.ITEM, Identifier.parse(name.substring(1)));
+            return holder -> holder.is(tag);
+        }
+        Identifier id = Identifier.parse(name);
+        return holder -> holder.is(id);
+    }
+
     public float dimension(String name) {
         return dimension != null && dimension.equals(Identifier.parse(name)) ? 1.0F : 0.0F;
     }
@@ -167,6 +216,7 @@ public final class Surroundings {
         BlockPos bell = nearestBell(level, at);
 
         Surroundings s = new Surroundings(level.dimension().identifier(), biomes, blocks, bell);
+        s.about(player, true);
         s.set("overworld", overworldLike ? 1 : 0);
         s.set("nether", level.dimension() == Level.NETHER ? 1 : 0);
         s.set("end", level.dimension() == Level.END ? 1 : 0);
