@@ -94,13 +94,22 @@ public final class Acoustics {
         }
     }
 
+    /** What a sound's pitch is multiplied by: lowered in a dream, as every time the engine sets it, a ticking sound's too. */
+    public static float pitchShare(SoundInstance instance) {
+        return dreaming && heard(instance) ? DREAM_PITCH : 1.0F;
+    }
+
+    /** Whether a sound is in the world with the listener: not music, the interface, or a sound at the ear. */
+    private static boolean heard(SoundInstance instance) {
+        return active() && !instance.isRelative() && instance.getSource() != SoundSource.MUSIC && instance.getSource() != SoundSource.UI;
+    }
+
     /**
      * What a sound about to play should get, worked out on the game thread: the share of its treble
      * left after walls and water, or a negative number to leave it alone.
      */
     public static float clarity(SoundInstance instance) {
-        if (!active() || instance.isRelative() || instance.getSource() == SoundSource.MUSIC
-            || instance.getSource() == SoundSource.UI) return -1.0F;
+        if (!heard(instance)) return -1.0F;
         Minecraft client = Minecraft.getInstance();
         ClientLevel level = client.level;
         if (level == null) return -1.0F;
@@ -177,7 +186,6 @@ public final class Acoustics {
             return;
         }
         AL10.alSourcef(source, EXTEfx.AL_AIR_ABSORPTION_FACTOR, AIR);
-        if (dreaming) AL10.alSourcef(source, AL10.AL_PITCH, AL10.alGetSourcef(source, AL10.AL_PITCH) * DREAM_PITCH);
         org.lwjgl.openal.AL11.alSource3i(source, EXTEfx.AL_AUXILIARY_SEND_FILTER, slot, 0, EXTEfx.AL_FILTER_NULL);
     }
 
