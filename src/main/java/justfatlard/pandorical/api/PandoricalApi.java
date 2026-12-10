@@ -170,6 +170,41 @@ public final class PandoricalApi {
     }
 
     /**
+     * Puts one of the richer ambience's shared moods on a player: a named set of the server rules
+     * {@code <source>|hush}, {@code <source>|play:<strand>} and {@code <source>|mute:<strand>}, sent
+     * under your source name and taking back whatever mood that source set before. Pandorical ships
+     * {@code calm}, {@code tense}, {@code stormy} and {@code silent} (a bare name is Pandorical's);
+     * a mod or datapack adds its own as {@code data/<namespace>/ambience_mood/<name>.json}.
+     * {@code null} takes the source's mood away. False for a mood no datapack defines, which sets
+     * nothing and takes the source's last mood away.
+     *
+     * <pre>{@code
+     * PandoricalApi.setMood(player, "pvp-dimensions", "tense");
+     * }</pre>
+     */
+    public static boolean setMood(ServerPlayer player, String source, @org.jspecify.annotations.Nullable String mood) {
+        if (player == null || source == null) return false;
+        return justfatlard.pandorical.push.AmbienceMoods.set(player, source, mood);
+    }
+
+    /**
+     * Every mood the server's datapacks define, by id, with its label, hush and strands: for a
+     * screen that offers them. {@link #moodValues} is what one would send.
+     */
+    public static Map<net.minecraft.resources.Identifier, AmbienceMood> moods() {
+        return justfatlard.pandorical.push.AmbienceMoods.all();
+    }
+
+    /**
+     * The values a mood sends under a source, {@code source|hush} and the rest, for a mod that keeps
+     * its own record of what it told each player; empty for no such mood.
+     */
+    public static Map<String, Float> moodValues(String source, String mood) {
+        var found = justfatlard.pandorical.push.AmbienceMoods.find(mood);
+        return found == null ? Map.of() : found.values(source);
+    }
+
+    /**
      * Lets players too far off for the game to send a real sound hear it anyway, late and dull from
      * its direction, as a far-off sound is: those between {@code from} and {@code reach} blocks of
      * it, in its level, with Pandorical and its ambience on. For something that really happened

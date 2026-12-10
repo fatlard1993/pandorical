@@ -1,0 +1,6 @@
+{
+  "label": "Stormy",
+  "hush": 0.4,
+  "play": ["pandorical:wind_howl_high", "pandorical:gust_sweeping"],
+  "mute": ["pandorical:birds", "pandorical:songbird_trill", "pandorical:songbird_rising", "pandorical:songbird_tsee", "pandorical:owl"]
+}

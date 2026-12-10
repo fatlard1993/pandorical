@@ -108,6 +108,10 @@ public final class AmbienceListens implements FabricClientGameTest {
 				throw new AssertionError("the zone gone, the wind doesn't come back");
 			}
 
+			moods(context, session);
+			bustle(context, session);
+			farWarnings(context, session);
+
 			session.onServer(server -> run(server, "item replace entity @a weapon.mainhand with minecraft:torch"));
 			session.waitTicks(5);
 			if (context.computeOnClient(client -> Ambience.surroundings().holding("minecraft:torch")) != 1.0F) {
@@ -146,6 +150,106 @@ public final class AmbienceListens implements FabricClientGameTest {
 			}
 			System.out.println("[pandorical-test] ambience passed");
 		});
+	}
+
+	/** A shared mood sends the rules it names, under the source asked; another takes its place, and none takes it away. */
+	private static void moods(ClientGameTestContext context, Smoke.Session session) {
+		var ok = new java.util.concurrent.atomic.AtomicBoolean();
+		session.onServer(server -> ok.set(justfatlard.pandorical.api.PandoricalApi.setMood(session.player(), "gametest", "tense")));
+		if (!ok.get()) throw new AssertionError("Pandorical's tense mood is not loaded: " + justfatlard.pandorical.api.PandoricalApi.moods().keySet());
+		session.waitTicks(5);
+		expectSent(context, "gametest|hush", 0.7F);
+		expectSent(context, "gametest|play:pandorical:wind_howl_low", 1.0F);
+		expectSent(context, "gametest|mute:pandorical:birds", 1.0F);
+		expectSent(context, "gametest|mute:pandorical:wind", 0.0F);
+		session.onServer(server -> justfatlard.pandorical.api.PandoricalApi.setMood(session.player(), "gametest", "pandorical:silent"));
+		session.waitTicks(5);
+		expectSent(context, "gametest|hush", 1.0F);
+		expectSent(context, "gametest|play:pandorical:wind_howl_low", 0.0F);
+		expectSent(context, "gametest|mute:pandorical:wind", 1.0F);
+		session.onServer(server -> justfatlard.pandorical.api.PandoricalApi.setMood(session.player(), "gametest", null));
+		session.waitTicks(5);
+		expectSent(context, "gametest|hush", 0.0F);
+		expectSent(context, "gametest|mute:pandorical:wind", 0.0F);
+		expectSent(context, "gametest|mute:pandorical:birds", 0.0F);
+
+		// A zone set to the silent mood mutes the wind, as the mood says.
+		session.onServer(server -> {
+			run(server, "execute as @a at @s run pandorical ambience zone add hushed ~-8 ~-8 ~-8 ~8 ~8 ~8");
+			run(server, "pandorical ambience zone mood hushed silent");
+		});
+		session.waitTicks(160);
+		expectSent(context, "zone|mute:pandorical:wind", 1.0F);
+		if (context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
+			throw new AssertionError("in a zone of the silent mood, the wind bed still sounds");
+		}
+		session.onServer(server -> run(server, "pandorical ambience zone remove hushed"));
+		session.waitTicks(40);
+		expectSent(context, "zone|mute:pandorical:wind", 0.0F);
+	}
+
+	/** Villagers around the player, awake, are heard as a village's murmur; none, and it's still. */
+	private static void bustle(ClientGameTestContext context, Smoke.Session session) {
+		if (context.computeOnClient(client -> Ambience.amount("pandorical:village_bustle")) != 0.0) {
+			throw new AssertionError("with no villagers about, a village bustles: " + context.computeOnClient(client -> Ambience.amount("pandorical:village_bustle")));
+		}
+		session.onServer(server -> {
+			for (int i = 0; i < 9; i++) {
+				run(server, "execute at @a run summon minecraft:villager ~" + (4 + i % 3 * 2) + " ~ ~" + (-3 + i / 3 * 3) + " {NoAI:1b,Silent:1b}");
+			}
+		});
+		session.waitTicks(80);
+		float counted = context.computeOnClient(client -> Ambience.surroundings().count("minecraft:villager"));
+		if (counted < 9) throw new AssertionError("nine villagers beside the player are counted " + counted);
+		double busy = context.computeOnClient(client -> Ambience.amount("pandorical:village_bustle"));
+		if (!(busy > 1.0)) throw new AssertionError("nine villagers about bustle only " + busy + " a minute");
+		session.onServer(server -> run(server, "kill @e[type=minecraft:villager]"));
+		session.waitTicks(60);
+		if (context.computeOnClient(client -> Ambience.amount("pandorical:village_bustle")) != 0.0) {
+			throw new AssertionError("the villagers gone, the bustle goes on");
+		}
+	}
+
+	/** A warden 60 blocks off is felt as a far heartbeat while it lives, and not after; one close by is left to the game. */
+	private static void farWarnings(ClientGameTestContext context, Smoke.Session session) {
+		var heartbeat = net.minecraft.resources.Identifier.withDefaultNamespace("entity.warden.heartbeat");
+		var difficulty = new java.util.concurrent.atomic.AtomicReference<String>();
+		session.onServer(server -> {
+			difficulty.set(server.getWorldData().getDifficulty().getSerializedName());
+			run(server, "difficulty normal");
+			run(server, "execute at @a run forceload add ~60 ~");
+		});
+		session.waitTicks(20);
+		session.onServer(server -> run(server, "execute at @a run summon minecraft:warden ~60 ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b}"));
+		session.waitTicks(2);
+		var wardens = new java.util.concurrent.atomic.AtomicInteger();
+		session.onServer(server -> wardens.set(session.player().level().getEntities(net.minecraft.world.entity.EntityTypes.WARDEN,
+			session.player().getBoundingBox().inflate(100), e -> true).size()));
+		if (wardens.get() != 1) throw new AssertionError("the test warden 60 blocks off was not summoned: " + wardens.get());
+		int before = context.computeOnClient(client -> Ambience.farHeard(heartbeat));
+		session.waitTicks(120);
+		int during = context.computeOnClient(client -> Ambience.farHeard(heartbeat));
+		if (during < before + 2) throw new AssertionError("a warden 60 blocks off sent " + (during - before) + " far heartbeats in six seconds");
+		session.onServer(server -> run(server, "kill @e[type=minecraft:warden]"));
+		session.waitTicks(20);
+		int gone = context.computeOnClient(client -> Ambience.farHeard(heartbeat));
+		session.waitTicks(120);
+		if (context.computeOnClient(client -> Ambience.farHeard(heartbeat)) != gone) throw new AssertionError("the warden dead, its heartbeat still comes");
+
+		session.onServer(server -> run(server, "execute at @a run summon minecraft:warden ~8 ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b}"));
+		session.waitTicks(100);
+		if (context.computeOnClient(client -> Ambience.farHeard(heartbeat)) != gone) throw new AssertionError("a warden within earshot is sent as a far heartbeat too");
+		session.onServer(server -> {
+			run(server, "kill @e[type=minecraft:warden]");
+			run(server, "execute at @a run forceload remove ~60 ~");
+			run(server, "difficulty " + difficulty.get());
+		});
+		session.waitTicks(5);
+	}
+
+	private static void expectSent(ClientGameTestContext context, String name, float wanted) {
+		float got = context.computeOnClient(client -> Ambience.sent(name));
+		if (Math.abs(got - wanted) > 1e-4) throw new AssertionError("the server value " + name + " is " + got + ", not " + wanted);
 	}
 
 	private static void expect(double got, double wanted) {

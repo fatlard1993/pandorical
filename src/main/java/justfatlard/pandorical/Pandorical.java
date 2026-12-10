@@ -258,6 +258,8 @@ public class Pandorical implements ModInitializer {
         justfatlard.pandorical.dream.Dreams.register();
         justfatlard.pandorical.push.StructurePresence.register();
         justfatlard.pandorical.push.AmbienceZones.register();
+        justfatlard.pandorical.push.AmbienceMoods.register();
+        justfatlard.pandorical.push.FarWarnings.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeGetItTogetherSettings);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeDropStackerSettings);
         FarSides.register();

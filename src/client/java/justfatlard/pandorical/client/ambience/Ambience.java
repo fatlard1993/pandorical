@@ -676,6 +676,17 @@ public final class Ambience {
         Acoustics.hear(surroundings);
     }
 
+    /** How much of a strand, by id, sounds now: a bed's share, or a call's times a minute. For tests. */
+    public static double amount(String strand) {
+        for (Strand each : Strands.all()) if (each.id().toString().equals(strand)) return amountOf(each);
+        return 0.0;
+    }
+
+    /** How many far-off sounds of this id the server has had this client hear; for tests. */
+    public static int farHeard(Identifier sound) {
+        return FarSounds.heard(sound);
+    }
+
     /** What the last look around found; for tests and the readout. */
     public static Surroundings surroundings() {
         return surroundings;

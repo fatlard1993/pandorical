@@ -20,9 +20,17 @@ final class FarSounds {
     private static final double STANDS_AT = 24.0;
     private static final double FADES_OVER = 256.0;
 
+    /** How many of each far sound were played, for the tests. */
+    private static final java.util.Map<net.minecraft.resources.Identifier, Integer> counted = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static int heard(net.minecraft.resources.Identifier sound) {
+        return counted.getOrDefault(sound, 0);
+    }
+
     static void heard(FarSoundS2C far) {
         Minecraft client = Minecraft.getInstance();
         if (!Ambience.on() || client.player == null) return;
+        counted.merge(far.sound(), 1, Integer::sum);
         Vec3 ear = client.gameRenderer.mainCamera().position();
         Vec3 toward = new Vec3(far.x(), far.y(), far.z()).subtract(ear);
         double distance = toward.length();
