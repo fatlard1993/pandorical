@@ -4,6 +4,12 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.46.0": [
+      "Sleeping can take you into a dream another mod adds: your things wait at your bed, only the dream's keepsakes come back, U or /wake wakes you, and a fall or a blow that would kill wakes you instead. Ops turn dreams on, set the odds and weigh each dream under Dreams on Pandorical's page, and a dreamer counts as asleep, so the night passes.",
+      "Mods' own worlds now share one way of putting your things aside at the door and handing them all back: what was on your pointer, in your crafting grid and in a mod's extra slots, and your effects and health too.",
+      "A teleport out of a world you entered by its own door asks whether to leave it and go, instead of failing; whoever sent you is told you were asked, and a world that must keep you, like a jail, still says no.",
+      "A game that falls back to receiving the server's blocks and items after joining gets them however many mods the server runs: they used to arrive as one packet too big to reach anyone."
+    ],
     "15.45.7": [
       "A skin the server dresses a player in shows on their face in the tab list, the Other Players and friends screens and the spectator menu, not only on them.",
       "The narrator reads the pack's slots by column and row again with a mod's extra inventory slots installed, and reads those slots as a group named for the mod."
