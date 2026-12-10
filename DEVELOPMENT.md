@@ -2054,6 +2054,9 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   block within twelve across, a block entity such as a spawner or suspicious sand much further);
   `entity("#tag" or "id")`, the same for a creature this client can see, out to 64; `structure("id"
   or "#tag")`, 1 inside such a structure (the server says which, so only with Pandorical there);
+  `place("sea" | "stream" | "lake" | "lava")`, how near the nearest open water or lava of that kind
+  is, out to 48 blocks (the surface, or lava underground); `opening`, indoors or in a cave how near
+  the nearest way out to the sky is, 0 outdoors;
   `approach("id" or "#tag")`, how near such a structure is from 96 blocks off (1 at its edge, also
   from the server); `framed("id" or "#tag")`, how near an item frame holding that item is, out to 16;
   `near("minecraft:blast_furnace[lit]")` asks only for a lit one;
@@ -2084,6 +2087,38 @@ capped, so a pattern can't take every channel the game has. Treble and bass need
 which nearly every system has; without them a sound plays unfiltered.
 
 Anything that implies life, a bird or an owl, stays faint and far back: muffled, low, rare.
+
+### Where a strand sounds from
+
+`"from"` is `"around"` (the default: a spot six to sixteen blocks off), `"self"` (at the player's
+hand), `"bell"`, `"portal"` (from the far side's sounds), or one that needs `"at"`: `"near"` a block,
+`"entity"` a creature, `"framed"` an item in a frame, `"place"` a kind of open water or lava, each
+sounding from the very thing and silent without one. `"outside"` is around the player outdoors, and
+indoors or in a cave from the nearest way out: the wind at the window, crickets through the door.
+
+### Zones and server rules
+
+A server can play, mute and hush strands for a player by sending values named
+`<source>|play:<strand id>`, `<source>|mute:<strand id>` and `<source>|hush` with
+`PandoricalApi.setAmbience`, the source being the mod's own name (`pvp-dimensions|mute:pandorical:birds`).
+A client takes the strongest of each across sources: a played bed sounds full and a played call
+comes six times a minute, though one sounding from something still needs the something there; a
+mute silences it; the hush quiets nature as `pandorical:hush` does. Operators draw boxes that do this
+with `/pandorical ambience zone add <name> <from> <to>`, then `play`, `mute`, `hush`, `clear`,
+`remove` and `list`; players inside are also sent `zone:<name>`.
+
+### Far-off sounds
+
+`PandoricalApi.playFar(level, at, sound, loudness, from, reach)` lets players between `from` and
+`reach` blocks of a real sound hear it, late and dull from its direction. Pandorical does this itself
+for explosions (out to 64 blocks plus 48 for each block of blast radius) and raid horns (to 256).
+
+### Structure motifs
+
+The first time a player enters a kind of structure in a world, it plays
+`composed/motif/<structure path>.json` in the structure's namespace, or a family's: `village_plains`
+falls back to `motif/village`, `ocean_ruin_cold` to `motif/ocean_ruin`. A mod gives its own
+structures a few notes of their own this way; without one it is a plain chime.
 
 ### Composed sounds
 

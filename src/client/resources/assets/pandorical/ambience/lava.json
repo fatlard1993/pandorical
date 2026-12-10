@@ -4,5 +4,8 @@
   "sound": "minecraft:block.lava.ambient",
   "volume": 0.4,
   "pitch": 0.6,
-  "amount": "clamp(lava * 2)"
+  "amount": "clamp(place(\"lava\") * 1.6)",
+  "from": "place",
+  "at": "lava",
+  "subtitle": "Lava bubbles"
 }

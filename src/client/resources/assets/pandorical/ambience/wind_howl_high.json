@@ -6,5 +6,6 @@
   "pitch": 0.83,
   "treble": 0.5,
   "bass": 0.25,
-  "amount": "outside * clamp((altitude - 50) / 80 + peaks * 0.5 + storm_coming + thunder * 0.6) * clamp(gust * 1.6 - 0.6)"
+  "amount": "max(outdoors, opening * 0.5) * (1 - submerged) * clamp((altitude - 50) / 80 + peaks * 0.5 + storm_coming + thunder * 0.6) * clamp(gust * 1.6 - 0.6)",
+  "from": "outside"
 }

@@ -1,0 +1,22 @@
+{
+  "family": "water",
+  "kind": "call",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.3,
+  "pitch": [
+    0.4,
+    0.5
+  ],
+  "start": [
+    0.0,
+    1.5
+  ],
+  "length": 3.0,
+  "attack": 1.2,
+  "release": 1.4,
+  "treble": 0.4,
+  "from": "place",
+  "at": "sea",
+  "amount": "submerged ? 0 : place(\"sea\") * 8 * (1 - indoors * 0.6) * (0.6 + gust)",
+  "subtitle": "A wave breaks"
+}

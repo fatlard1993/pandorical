@@ -1,0 +1,12 @@
+{
+  "family": "water",
+  "kind": "bed",
+  "sound": "minecraft:weather.rain",
+  "volume": 0.3,
+  "pitch": 0.5,
+  "treble": 0.5,
+  "from": "place",
+  "at": "sea",
+  "amount": "submerged ? 0 : clamp(place(\"sea\") * 1.4) * (1 - indoors * 0.6)",
+  "subtitle": "Surf"
+}

@@ -30,6 +30,7 @@
       "delay": 5
     }
   ],
-  "amount": "outside * (night + dusk) * (grassland + savanna + forest + crops + flowers) * (1 - snowy) * (1 - rain) * clamp(temperature * 1.5) * 14 * (1 - hush)",
-  "subtitle": "Crickets"
+  "amount": "max(outdoors, opening * 0.5) * (1 - submerged) * (night + dusk) * (grassland + savanna + forest + crops + flowers) * (1 - snowy) * (1 - rain) * clamp(temperature * 1.5) * 14 * (1 - hush)",
+  "subtitle": "Crickets",
+  "from": "outside"
 }

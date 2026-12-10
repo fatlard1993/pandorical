@@ -27,7 +27,8 @@
       "volume": 1.2
     }
   ],
-  "amount": "outside * (dawn + daylight * 0.4) * (forest + grassland + leaves) * (1 - rain) * 2.5 * (1 - hush)",
+  "amount": "max(outdoors, opening * 0.5) * (1 - submerged) * (dawn + daylight * 0.4) * (forest + grassland + leaves) * (1 - rain) * 2.5 * (1 - hush)",
   "muffled": true,
-  "subtitle": "Birds, far off"
+  "subtitle": "Birds, far off",
+  "from": "outside"
 }

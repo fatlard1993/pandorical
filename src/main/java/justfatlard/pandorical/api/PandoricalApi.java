@@ -170,6 +170,30 @@ public final class PandoricalApi {
     }
 
     /**
+     * Lets players too far off for the game to send a real sound hear it anyway, late and dull from
+     * its direction, as a far-off sound is: those between {@code from} and {@code reach} blocks of
+     * it, in its level, with Pandorical and its ambience on. For something that really happened
+     * there: an explosion, a horn, a mod's own great noise. Pandorical sends explosions and raid
+     * horns itself.
+     *
+     * <pre>{@code
+     * PandoricalApi.playFar(level, pos, Identifier.withDefaultNamespace("entity.generic.explode"), 1.0F, 64, 256);
+     * }</pre>
+     */
+    public static void playFar(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 at,
+                               net.minecraft.resources.Identifier sound, float loudness, double from, double reach) {
+        if (level == null || at == null || sound == null) return;
+        var payload = new justfatlard.pandorical.protocol.FarSoundS2C(sound, at.x, at.y, at.z, loudness);
+        for (ServerPlayer player : level.players()) {
+            double distance = player.position().distanceTo(at);
+            if (distance < from || distance > reach) continue;
+            if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, justfatlard.pandorical.protocol.FarSoundS2C.TYPE)) {
+                net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, payload);
+            }
+        }
+    }
+
+    /**
      * Told when a player's client reports a word it could not act on: see {@link NotUnderstood}.
      * Pandorical logs every report anyway; this is for a mod that wants to do something about it.
      */

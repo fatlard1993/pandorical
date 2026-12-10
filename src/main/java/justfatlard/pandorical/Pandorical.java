@@ -257,6 +257,7 @@ public class Pandorical implements ModInitializer {
         justfatlard.pandorical.realm.Visits.register();
         justfatlard.pandorical.dream.Dreams.register();
         justfatlard.pandorical.push.StructurePresence.register();
+        justfatlard.pandorical.push.AmbienceZones.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeGetItTogetherSettings);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeDropStackerSettings);
         FarSides.register();
@@ -384,6 +385,7 @@ public class Pandorical implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(SyncAssetsS2C.TYPE, SyncAssetsS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CameraHintS2C.TYPE, CameraHintS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(justfatlard.pandorical.protocol.AmbienceValueS2C.TYPE, justfatlard.pandorical.protocol.AmbienceValueS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(justfatlard.pandorical.protocol.FarSoundS2C.TYPE, justfatlard.pandorical.protocol.FarSoundS2C.STREAM_CODEC);
         // Otherwise the playing table only grows, and all of it is re-sent to every joiner.
         ServerEntityEvents.ENTITY_UNLOAD.register(
             (entity, level) -> {

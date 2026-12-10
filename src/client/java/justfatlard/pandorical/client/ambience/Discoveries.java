@@ -39,11 +39,28 @@ final class Discoveries {
         for (String structure : arrived) {
             if (!found().add(world + "|" + structure)) continue;
             ClientPrefs.set(FOUND, String.join(",", found()));
-            client.getSoundManager().play(AmbienceSound.Voice.plain(null, Identifier.withDefaultNamespace("block.amethyst_block.resonate"),
+            Strand motif = motif(structure);
+            if (motif != null) Ambience.playComposed(motif);
+            else client.getSoundManager().play(AmbienceSound.Voice.plain(null, Identifier.withDefaultNamespace("block.amethyst_block.resonate"),
                 SoundSource.AMBIENT, 0.5F, 0.8F, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true));
             client.gui.hud.setOverlayMessage(Component.literal(name(structure)), false);
             return;
         }
+    }
+
+    /**
+     * The structure's own few notes, {@code composed/motif/<path>.json} in its namespace, or a
+     * family's: {@code village_plains} has {@code motif/village}'s, {@code ocean_ruin_cold}
+     * {@code motif/ocean_ruin}'s. Null for the plain chime.
+     */
+    private static @org.jspecify.annotations.Nullable Strand motif(String structure) {
+        Identifier id = Identifier.tryParse(structure);
+        if (id == null) return null;
+        for (String path = id.getPath(); !path.isEmpty(); path = path.contains("_") ? path.substring(0, path.lastIndexOf('_')) : "") {
+            Strand motif = Strands.composed(Identifier.fromNamespaceAndPath(id.getNamespace(), "motif/" + path));
+            if (motif != null) return motif;
+        }
+        return null;
     }
 
     /** "minecraft:woodland_mansion" as "Woodland mansion"; a mod's lang file can name it with {@code structure.<namespace>.<path>}. */
