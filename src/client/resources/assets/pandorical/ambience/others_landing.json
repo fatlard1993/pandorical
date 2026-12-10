@@ -1,0 +1,12 @@
+{
+  "family": "others",
+  "kind": "land",
+  "sound": "ground",
+  "volume": 0.4,
+  "pitch": [
+    0.85,
+    0.95
+  ],
+  "amount": "fall >= 0.8 && fall < 3 ? 1 : 0",
+  "who": "others"
+}

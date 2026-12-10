@@ -1,0 +1,11 @@
+{
+  "family": "gear",
+  "kind": "step",
+  "sound": "minecraft:block.mud.step",
+  "volume": 0.1,
+  "pitch": [
+    0.9,
+    1.1
+  ],
+  "amount": "rained_on * outdoors * 0.8"
+}

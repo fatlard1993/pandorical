@@ -1,0 +1,12 @@
+{
+  "family": "others",
+  "kind": "step",
+  "sound": "brushed",
+  "volume": 0.4,
+  "pitch": [
+    0.9,
+    1.2
+  ],
+  "amount": "brushing * 0.8",
+  "who": "others"
+}

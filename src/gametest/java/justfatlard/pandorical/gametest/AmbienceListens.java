@@ -23,7 +23,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 			var strands = context.computeOnClient(client -> Strands.all());
 			if (strands.size() < 20) throw new AssertionError("only " + strands.size() + " ambience strands loaded: " + strands);
 			for (Strand strand : strands) {
-				if (strand.worn()) continue;
+				if (strand.borrows()) continue;
 				if (context.computeOnClient(client -> client.getSoundManager().getSoundEvent(strand.sound())) == null) {
 					throw new AssertionError("ambience strand " + strand.id() + " names " + strand.sound() + ", which the game has no sound for");
 				}

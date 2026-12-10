@@ -1,0 +1,11 @@
+{
+  "family": "gear",
+  "kind": "step",
+  "sound": "brushed",
+  "volume": 0.35,
+  "pitch": [
+    0.9,
+    1.2
+  ],
+  "amount": "brushing * (sprinting ? 1 : 0.8)"
+}

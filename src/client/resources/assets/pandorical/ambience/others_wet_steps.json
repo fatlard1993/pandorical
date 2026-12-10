@@ -1,0 +1,12 @@
+{
+  "family": "others",
+  "kind": "step",
+  "sound": "minecraft:block.mud.step",
+  "volume": 0.15,
+  "pitch": [
+    0.9,
+    1.1
+  ],
+  "amount": "rained_on * 0.6",
+  "who": "others"
+}

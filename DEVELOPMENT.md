@@ -2026,12 +2026,15 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
 
 - `kind`: a `bed` loops beneath everything, and `amount` is its share of `volume`, faded toward;
   a `call` plays now and then from around the player, and `amount` is how many times a minute; a
-  `beat` plays that many times a minute evenly, like a heartbeat; a `step` sounds on footsteps, and
-  `amount` is the chance each step has. A step strand follows the player's own steps, or with
-  `"who": "others"` those of players and mobs nearby, and while it is asked `self`, `sprinting`,
-  `sneaking`, `armor` (the share of armor slots filled), `holding` and `wearing` are the walker's.
-  Its `sound` may be `"worn"`: one of the walker's armor pieces' own equip sound, so a mod's armor
-  sounds as its maker meant.
+  `beat` plays that many times a minute evenly, like a heartbeat; a `step` sounds on footsteps, a
+  `jump` on leaving the ground and a `land` on coming back to it, and `amount` is the chance each
+  has. These follow the player, on vanilla's own footfalls, or with `"who": "others"` the players
+  and mobs nearby, and while they are asked `self`, `sprinting`, `sneaking`, `armor` (the share of
+  armor slots filled), `brushing` (legs passing through a plant), `rained_on`, `fall` (blocks
+  dropped, for a landing), `holding` and `wearing` are the walker's. Their `sound` may be borrowed:
+  `"worn"`, one of the walker's armor pieces' own equip sound; `"brushed"`, the plant they pass
+  through, by its hit sound; `"ground"`, the block underfoot, by its step sound or its fall sound
+  for a landing. So a mod's armor, plants and blocks sound as their makers meant.
 - `family`: `wind`, `water`, `day`, `night`, `underground`, `strange`, `village`, `gear` or `others`, each a toggle
   the player has; anything else falls under "Added by mods and packs".
 - `pitch`: one number, or a range picked from each time. `muffled`: a call heard from indoors
@@ -2044,7 +2047,7 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   full_moon rain snow thunder storm_coming after_rain gust insects eyeblossoms_open creaking_active
   temperature forest jungle taiga swamp grassland savanna desert badlands snowy beach ocean river
   peaks pale_garden mushroom deep_dark lush_caves dripstone_caves leaves water lava ice flowers
-  crops bell health dripping self sprinting sneaking armor`. A strand naming anything else is left out when it loads, and the log says why.
+  crops bell health dripping self sprinting sneaking armor brushing rained_on fall`. A strand naming anything else is left out when it loads, and the log says why.
 - `/ambience` prints what the player is in and each strand's share; "Show what's playing" in the
   setting keeps that on screen while tuning.
 

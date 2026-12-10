@@ -32,7 +32,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -52,12 +55,13 @@ public final class Ambience {
     private static final String KEY = "ambience";
     private static final String VOLUME = "ambience_volume";
     private static final String READOUT = "ambience_readout";
+    private static final String WEIGHT = "ambience_weight";
     private static final int SURVEY_TICKS = 40;
     private static final int CALL_TICKS = 20;
     /** How long birds sing out after rain, in ticks. */
     private static final int AFTER_RAIN_TICKS = 1200;
 
-    private static Boolean on, readout;
+    private static Boolean on, readout, weight;
     private static Double volume;
     private static final Map<Strand.Family, Boolean> families = new EnumMap<>(Strand.Family.class);
 
@@ -73,7 +77,7 @@ public final class Ambience {
     /** How long the player drips after coming out of water or rain, in ticks. */
     private static final int DRIPPING_TICKS = 200;
     private static final Map<Identifier, Float> beats = new HashMap<>();
-    private static final Map<Entity, float[]> strides = new WeakHashMap<>();
+    private static final Map<Entity, Gait> gaits = new WeakHashMap<>();
     private static float dripping;
     private static boolean wet;
     private static final float[] gustPhase = {random.nextFloat() * 6.3F, random.nextFloat() * 6.3F, random.nextFloat() * 6.3F};
@@ -92,6 +96,10 @@ public final class Ambience {
                     () -> enabled(family), value -> setEnabled(family, value))
                 .defaultsTo(true).enabledWhen(Ambience::on);
         }
+        group.toggle(WEIGHT, "Weight in your steps",
+                "Your own footsteps land heavier sprinting and lower in tough armor; the one setting here that changes a vanilla sound",
+                Ambience::weight, Ambience::setWeight)
+            .defaultsTo(true).enabledWhen(Ambience::on);
         group.toggle(READOUT, "Show what's playing", "A list in the corner of the screen of where you are and each sound's share, for tuning",
                 Ambience::readout, Ambience::setReadout)
             .defaultsTo(false).enabledWhen(Ambience::on);
@@ -234,57 +242,135 @@ public final class Ambience {
     }
 
     /**
-     * Footsteps, the player's and those of everyone wearing armor nearby: distance walked on the
-     * ground, a step each stride, and each step strand asked whether it sounds.
+     * The player's own footfalls come from vanilla's, exactly ({@link #stepped}); everyone else's
+     * by the distance they walk on the ground, a step each stride. Jumps and landings are anyone
+     * leaving the ground or coming back to it.
      */
     private static void walk(Minecraft client, Player player, float master) {
         boolean anyOthers = false;
         for (Strand strand : Strands.all()) {
-            if (strand.kind() == Strand.Kind.STEP && strand.who() == Strand.Who.OTHERS && enabled(strand.family())) anyOthers = true;
+            if (strand.kind().walking() && strand.who() == Strand.Who.OTHERS && enabled(strand.family())) anyOthers = true;
         }
-        if (stepped(player)) step(client, player, true, master);
+        airborne(client, player, true, master);
         if (anyOthers) {
             for (Entity entity : client.level.entitiesForRendering()) {
                 if (entity == player || !(entity instanceof LivingEntity walker) || !walker.isAlive()) continue;
                 if (walker.distanceToSqr(player) > OTHERS_REACH * OTHERS_REACH) continue;
-                if (stepped(walker)) step(client, walker, false, master);
+                if (stridden(walker)) walked(client, walker, false, Strand.Kind.STEP, 0.0F, master);
+                airborne(client, walker, false, master);
             }
             surroundings.about(player, true);
         }
     }
 
-    private static boolean stepped(LivingEntity walker) {
-        if (!walker.onGround() || walker.isPassenger()) return false;
-        float[] walked = strides.computeIfAbsent(walker, w -> new float[1]);
-        walked[0] += (float) Math.hypot(walker.getX() - walker.xo, walker.getZ() - walker.zo);
-        if (walked[0] < STRIDE) return false;
-        walked[0] -= STRIDE;
-        if (walked[0] > STRIDE) walked[0] = 0.0F;
+    /** Vanilla played a footstep for the player: lay the step strands over it. */
+    public static void stepped(Player player) {
+        Minecraft client = Minecraft.getInstance();
+        if (player != client.player || !on() || surroundings == Surroundings.NOWHERE) return;
+        walked(client, player, true, Strand.Kind.STEP, 0.0F, (float) volume());
+        surroundings.about(player, true);
+    }
+
+    private static boolean stridden(LivingEntity walker) {
+        if (!walker.onGround() || walker.isPassenger() || walker.isCrouching()) return false;
+        Gait gait = gaits.computeIfAbsent(walker, w -> new Gait());
+        gait.walked += (float) Math.hypot(walker.getX() - walker.xo, walker.getZ() - walker.zo);
+        if (gait.walked < STRIDE) return false;
+        gait.walked -= STRIDE;
+        if (gait.walked > STRIDE) gait.walked = 0.0F;
         return true;
     }
 
-    private static void step(Minecraft client, LivingEntity walker, boolean self, float master) {
+    /** Leaving the ground is a jump when they rise; coming back after a few ticks is a landing, by the drop. */
+    private static void airborne(Minecraft client, LivingEntity walker, boolean self, float master) {
+        Gait gait = gaits.computeIfAbsent(walker, w -> new Gait());
+        boolean grounded = walker.onGround() && !walker.isPassenger();
+        if (gait.grounded && !grounded && walker.getDeltaMovement().y > 0.1 && !walker.isInWater()) {
+            walked(client, walker, self, Strand.Kind.JUMP, 0.0F, master);
+        }
+        if (!grounded) {
+            gait.airTicks++;
+            gait.peak = gait.grounded ? (float) walker.getY() : Math.max(gait.peak, (float) walker.getY());
+        } else if (!gait.grounded && gait.airTicks >= 4 && !walker.isInWater()) {
+            walked(client, walker, self, Strand.Kind.LAND, Math.max(0.0F, gait.peak - (float) walker.getY()), master);
+        }
+        if (grounded) gait.airTicks = 0;
+        gait.grounded = grounded;
+    }
+
+    private static void walked(Minecraft client, LivingEntity walker, boolean self, Strand.Kind kind, float fall, float master) {
         surroundings.about(walker, self);
+        surroundings.set("fall", fall);
+        Gait gait = gaits.computeIfAbsent(walker, w -> new Gait());
+        if (kind == Strand.Kind.STEP) gait.left = !gait.left;
         for (Strand strand : Strands.all()) {
-            if (strand.kind() != Strand.Kind.STEP || (strand.who() == Strand.Who.SELF) != self) continue;
+            if (strand.kind() != kind || (strand.who() == Strand.Who.SELF) != self) continue;
             double chance = amountOf(strand);
             if (chance <= 0.0 || random.nextDouble() >= chance) continue;
-            Identifier sound = strand.sound();
             float loudness = strand.volume() * master * (0.7F + random.nextFloat() * 0.3F);
-            if (strand.worn()) {
-                sound = wornSound(walker);
+            Identifier sound = strand.sound();
+            if (strand.borrows()) {
+                sound = switch (strand.borrowed()) {
+                    case WORN -> wornSound(walker);
+                    case BRUSHED -> brushedSound(walker);
+                    case GROUND -> groundSound(walker, kind == Strand.Kind.LAND);
+                };
                 if (sound == null) continue;
-                loudness *= 0.4F + 0.6F * surroundings.get("armor");
+                if (strand.borrowed() == Strand.Borrowed.WORN) loudness *= 0.4F + 0.6F * surroundings.get("armor");
             }
             float pitch = strand.lowPitch() + random.nextFloat() * (strand.highPitch() - strand.lowPitch());
             if (self) {
-                playNear(client, sound, loudness, pitch, 0.0, -1.2, 0.0);
+                // A step falls a little to one side, then the other, as two feet do.
+                playNear(client, sound, loudness, pitch, kind == Strand.Kind.STEP ? (gait.left ? -0.2 : 0.2) : 0.0, -1.2, 0.0);
             } else {
                 client.getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.AMBIENT, loudness, pitch,
                     SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.LINEAR,
-                    walker.getX(), walker.getY() + 0.5, walker.getZ(), false));
+                    walker.getX(), walker.getY() + 0.3, walker.getZ(), false));
             }
         }
+        surroundings.set("fall", 0.0F);
+    }
+
+    private static @Nullable Identifier brushedSound(LivingEntity walker) {
+        BlockState plant = Surroundings.brushed(walker);
+        if (plant == null) return null;
+        return plant.getSounds(walker.level()).hitSound().map(sound -> sound.value().location()).orElse(null);
+    }
+
+    private static @Nullable Identifier groundSound(LivingEntity walker, boolean landing) {
+        BlockState ground = walker.level().getBlockState(walker.getOnPos());
+        if (ground.isAir()) return null;
+        BlockSoundSet sounds = ground.getSounds(walker.level());
+        return (landing ? sounds.fallSound() : sounds.stepSound()).map(sound -> sound.value().location()).orElse(null);
+    }
+
+    /**
+     * How much heavier the player's own footsteps fall: louder sprinting, lower and louder in
+     * tough armor, by its toughness, so netherite is heaviest and a mod's armor weighs what it
+     * says. Vanilla's step sound is played through this when the setting is on.
+     */
+    public static float stepVolume(Player player) {
+        if (!weighted(player)) return 1.0F;
+        return (player.isSprinting() ? 1.2F : 1.0F) * (1.0F + 0.3F * heaviness(player));
+    }
+
+    public static float stepPitch(Player player) {
+        return weighted(player) ? 1.0F - 0.1F * heaviness(player) : 1.0F;
+    }
+
+    private static boolean weighted(Player player) {
+        return player == Minecraft.getInstance().player && on() && weight();
+    }
+
+    private static float heaviness(Player player) {
+        return Math.clamp((float) player.getAttributeValue(Attributes.ARMOR_TOUGHNESS) / 12.0F, 0.0F, 1.0F);
+    }
+
+    /** Distance walked toward the next stride, and whether the walker was on the ground and since when. */
+    private static final class Gait {
+        float walked, peak;
+        int airTicks;
+        boolean grounded = true, left;
     }
 
     /** One of the walker's armor pieces, at random, by its own equip sound. */
@@ -350,6 +436,8 @@ public final class Ambience {
             lines.add(switch (strand.kind()) {
                 case BED -> String.format(Locale.ROOT, "  %s  %.0f%%", name, Math.min(1.0, amount) * 100);
                 case STEP -> String.format(Locale.ROOT, "  %s  %.0f%% of steps", name, Math.min(1.0, amount) * 100);
+                case JUMP, LAND -> String.format(Locale.ROOT, "  %s  %.0f%% of %ss", name, Math.min(1.0, amount) * 100,
+                    strand.kind().name().toLowerCase(Locale.ROOT));
                 default -> String.format(Locale.ROOT, "  %s  %.1f a minute", name, amount);
             });
         }
@@ -385,6 +473,16 @@ public final class Ambience {
     private static void setReadout(boolean value) {
         readout = value;
         ClientPrefs.set(READOUT, value);
+    }
+
+    private static boolean weight() {
+        if (weight == null) weight = ClientPrefs.getBoolean(WEIGHT, true);
+        return weight;
+    }
+
+    private static void setWeight(boolean value) {
+        weight = value;
+        ClientPrefs.set(WEIGHT, value);
     }
 
     private static double volume() {
