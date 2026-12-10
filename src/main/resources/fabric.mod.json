@@ -45,6 +45,7 @@
 		"moredoor-justfatlard": "<=1.0.17",
 		"chat_heads": "*",
 		"clumps": "*",
+		"dark-loading-screen": "*",
 		"drop-stacker": "*",
 		"getittogetherdrops": "*",
 		"minimal-effect-hud": "*",
