@@ -116,6 +116,7 @@ public class ContentManager {
         configPhaseSynced = false;
         configReloadDone = false;
         registeredBlocks.clear();
+        StandInSounds.forget();
         climbable.clear();
         interactive.clear();
         pendingConfigContent = null;
@@ -1030,6 +1031,8 @@ public class ContentManager {
                 Block existing = BuiltInRegistries.BLOCK.getValue(id);
                 registeredBlocks.put(id, existing);
                 DynamicBlock.applyShapeData(existing, entry.shapes());
+                // A stand-in from an earlier connection wears what this server says it sounds of
+                StandInSounds.wear(entry.id(), existing);
                 if (entry.climbable()) climbable.add(existing);
                 if (entry.interactive()) interactive.add(existing);
                 if (configPhase) {
@@ -1090,6 +1093,10 @@ public class ContentManager {
             if (entry.interactive()) interactive.add(block);
 
             DynamicBlock.applyShapeData(block, entry.shapes());
+            // It copied its base's sounds; where the server said the block sounds otherwise, it
+            // wears the server's, for its own player's steps, hits and breaks.
+            StandInSounds.builtStandIn(block);
+            StandInSounds.wear(entry.id(), block);
 
             if (stateIds == StateIds.AT_JOIN) {
                 Pandorical.LOGGER.debug("Config phase: registered block {} (base: {}, class: {}, states: {})",

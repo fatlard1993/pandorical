@@ -514,6 +514,17 @@ Only a client older than that channel still gets the single per-state `sync_cont
 which past the limit reaches it as nothing. The server logs both sizes once at startup
 ("Content sync: ...").
 
+A synced block sounds of itself too. The client builds a block it lacks from the settings of the
+`baseBlock` named at registration, its sound set among them, and plays its own player's steps, hits,
+breaks, falls and placements from that stand-in, while everyone else hears the real block from the
+server. So the server sends each block's real sound sets wherever they differ from its base's, state
+by state (a block whose sound follows its state, as a mixed slab's follows its top half, keeps doing
+so), on a configuration channel of its own, `block_sounds`, and the stand-in plays those. Pick a
+base for its shape and behaviour (a rail, a door, a slab); its sound no longer matters. Nothing to
+declare. A client older than the channel keeps its base's sounds. To check your blocks in a
+gametest, compare each state's `getSounds()` with `PandoricalApi.contentRegistry().standInSounds(id)`,
+what a Pandorical client that lacks the block plays, state by state. New after 15.46.0.
+
 Register during `onInitialize`. Content syncs to clients in the configuration phase,
 before Fabric's registry sync.
 

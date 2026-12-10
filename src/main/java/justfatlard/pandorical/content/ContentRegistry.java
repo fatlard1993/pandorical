@@ -41,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.GZIPOutputStream;
 
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 public class ContentRegistry implements ContentApi {
     private final Map<String, RegisteredBlock> blocks = new LinkedHashMap<>();
@@ -76,6 +77,7 @@ public class ContentRegistry implements ContentApi {
     public void registerBlock(String id, BlockRegistration registration) {
         blocks.put(id, new RegisteredBlock(id, registration));
         cachedBlockEntries = null;
+        cachedBlockSounds = null;
         trackNamespace(id);
         Pandorical.LOGGER.info("Registered custom block: {}", id);
     }
@@ -550,6 +552,7 @@ public class ContentRegistry implements ContentApi {
     /** Block tags decide which entries climb, so a data pack reload has them built again. */
     public void forgetBlockEntries() {
         cachedBlockEntries = null;
+        cachedBlockSounds = null;
     }
 
     public List<SyncContentS2C.BlockEntry> buildBlockEntries() {
@@ -845,35 +848,216 @@ public class ContentRegistry implements ContentApi {
         return inferBaseBlockFromSound(sound);
     }
 
-    private static String inferBaseBlockFromSound(ResourceKey<BlockSoundSet> sound) {
-        if (sound == BlockSoundSets.GRASS)   return "minecraft:grass_block";
-        if (sound == BlockSoundSets.GRAVEL)  return "minecraft:gravel";
-        if (sound == BlockSoundSets.WOOD)    return "minecraft:oak_planks";
-        if (sound == BlockSoundSets.STONE)   return "minecraft:stone";
-        if (sound == BlockSoundSets.METAL)   return "minecraft:iron_block";
-        if (sound == BlockSoundSets.GLASS)   return "minecraft:glass";
-        if (sound == BlockSoundSets.SAND)    return "minecraft:sand";
-        if (sound == BlockSoundSets.WOOL)    return "minecraft:white_wool";
-        if (sound == BlockSoundSets.SNOW)    return "minecraft:snow_block";
-        if (sound == BlockSoundSets.COPPER)  return "minecraft:copper_block";
-        if (sound == BlockSoundSets.CORAL_BLOCK)     return "minecraft:brain_coral_block";
-        if (sound == BlockSoundSets.NETHER_BRICKS)   return "minecraft:nether_bricks";
-        if (sound == BlockSoundSets.NYLIUM)          return "minecraft:crimson_nylium";
-        if (sound == BlockSoundSets.NETHERRACK)      return "minecraft:netherrack";
-        if (sound == BlockSoundSets.SOUL_SAND)       return "minecraft:soul_sand";
-        if (sound == BlockSoundSets.SOUL_SOIL)       return "minecraft:soul_soil";
-        if (sound == BlockSoundSets.BASALT)          return "minecraft:basalt";
-        if (sound == BlockSoundSets.MOSS)            return "minecraft:moss_block";
-        if (sound == BlockSoundSets.MUD)             return "minecraft:mud";
-        if (sound == BlockSoundSets.MUDDY_MANGROVE_ROOTS) return "minecraft:muddy_mangrove_roots";
-        if (sound == BlockSoundSets.ROOTED_DIRT)     return "minecraft:rooted_dirt";
-        if (sound == BlockSoundSets.PACKED_MUD)      return "minecraft:packed_mud";
-        if (sound == BlockSoundSets.DEEPSLATE)       return "minecraft:deepslate";
-        if (sound == BlockSoundSets.CALCITE)         return "minecraft:calcite";
-        if (sound == BlockSoundSets.TUFF)            return "minecraft:tuff";
-        if (sound == BlockSoundSets.DRIPSTONE_BLOCK) return "minecraft:dripstone_block";
-        if (sound == BlockSoundSets.AMETHYST_BLOCK)        return "minecraft:amethyst_block";
-        return "minecraft:stone";
+    /**
+     * A vanilla block that sounds of each set, picked for being plain: a full block where there is
+     * one, so the stand-in built from it has no behaviour the real block lacks. Every entry is checked
+     * against the block's own set by a gametest, so a set vanilla moves to another block shows up
+     * there rather than as a block that sounds of the wrong thing.
+     */
+    private static final Map<ResourceKey<BlockSoundSet>, String> BASE_BY_SOUND = Map.ofEntries(
+        Map.entry(BlockSoundSets.GRASS, "minecraft:grass_block"),
+        Map.entry(BlockSoundSets.GRAVEL, "minecraft:gravel"),
+        Map.entry(BlockSoundSets.WOOD, "minecraft:oak_planks"),
+        Map.entry(BlockSoundSets.CHERRY_WOOD, "minecraft:cherry_planks"),
+        Map.entry(BlockSoundSets.BAMBOO_WOOD, "minecraft:bamboo_planks"),
+        Map.entry(BlockSoundSets.NETHER_WOOD, "minecraft:crimson_planks"),
+        Map.entry(BlockSoundSets.STEM, "minecraft:crimson_stem"),
+        Map.entry(BlockSoundSets.STONE, "minecraft:stone"),
+        // Iron blocks sound IRON since 26.x; METAL is gold's and the like.
+        Map.entry(BlockSoundSets.METAL, "minecraft:gold_block"),
+        Map.entry(BlockSoundSets.IRON, "minecraft:iron_block"),
+        Map.entry(BlockSoundSets.GLASS, "minecraft:glass"),
+        Map.entry(BlockSoundSets.SAND, "minecraft:sand"),
+        Map.entry(BlockSoundSets.WOOL, "minecraft:white_wool"),
+        Map.entry(BlockSoundSets.SNOW, "minecraft:snow_block"),
+        Map.entry(BlockSoundSets.COPPER, "minecraft:copper_block"),
+        Map.entry(BlockSoundSets.CORAL_BLOCK, "minecraft:brain_coral_block"),
+        Map.entry(BlockSoundSets.NETHER_BRICKS, "minecraft:nether_bricks"),
+        Map.entry(BlockSoundSets.NYLIUM, "minecraft:crimson_nylium"),
+        Map.entry(BlockSoundSets.NETHERRACK, "minecraft:netherrack"),
+        Map.entry(BlockSoundSets.SOUL_SAND, "minecraft:soul_sand"),
+        Map.entry(BlockSoundSets.SOUL_SOIL, "minecraft:soul_soil"),
+        Map.entry(BlockSoundSets.BASALT, "minecraft:basalt"),
+        Map.entry(BlockSoundSets.WART_BLOCK, "minecraft:nether_wart_block"),
+        Map.entry(BlockSoundSets.BONE_BLOCK, "minecraft:bone_block"),
+        Map.entry(BlockSoundSets.NETHERITE_BLOCK, "minecraft:netherite_block"),
+        Map.entry(BlockSoundSets.ANCIENT_DEBRIS, "minecraft:ancient_debris"),
+        Map.entry(BlockSoundSets.LODESTONE, "minecraft:lodestone"),
+        Map.entry(BlockSoundSets.GILDED_BLACKSTONE, "minecraft:gilded_blackstone"),
+        Map.entry(BlockSoundSets.SHROOMLIGHT, "minecraft:shroomlight"),
+        Map.entry(BlockSoundSets.MOSS, "minecraft:moss_block"),
+        Map.entry(BlockSoundSets.MUD, "minecraft:mud"),
+        Map.entry(BlockSoundSets.MUD_BRICKS, "minecraft:mud_bricks"),
+        Map.entry(BlockSoundSets.MUDDY_MANGROVE_ROOTS, "minecraft:muddy_mangrove_roots"),
+        Map.entry(BlockSoundSets.ROOTED_DIRT, "minecraft:rooted_dirt"),
+        Map.entry(BlockSoundSets.PACKED_MUD, "minecraft:packed_mud"),
+        Map.entry(BlockSoundSets.DEEPSLATE, "minecraft:deepslate"),
+        Map.entry(BlockSoundSets.DEEPSLATE_BRICKS, "minecraft:deepslate_bricks"),
+        Map.entry(BlockSoundSets.DEEPSLATE_TILES, "minecraft:deepslate_tiles"),
+        Map.entry(BlockSoundSets.POLISHED_DEEPSLATE, "minecraft:polished_deepslate"),
+        Map.entry(BlockSoundSets.CALCITE, "minecraft:calcite"),
+        Map.entry(BlockSoundSets.TUFF, "minecraft:tuff"),
+        Map.entry(BlockSoundSets.TUFF_BRICKS, "minecraft:tuff_bricks"),
+        Map.entry(BlockSoundSets.POLISHED_TUFF, "minecraft:polished_tuff"),
+        Map.entry(BlockSoundSets.DRIPSTONE_BLOCK, "minecraft:dripstone_block"),
+        Map.entry(BlockSoundSets.AMETHYST_BLOCK, "minecraft:amethyst_block"),
+        Map.entry(BlockSoundSets.RESIN, "minecraft:resin_block"),
+        Map.entry(BlockSoundSets.RESIN_BRICKS, "minecraft:resin_bricks"),
+        Map.entry(BlockSoundSets.SLIME_BLOCK, "minecraft:slime_block"),
+        Map.entry(BlockSoundSets.HONEY_BLOCK, "minecraft:honey_block"),
+        Map.entry(BlockSoundSets.SPONGE, "minecraft:sponge"),
+        Map.entry(BlockSoundSets.WET_SPONGE, "minecraft:wet_sponge"),
+        Map.entry(BlockSoundSets.FROGLIGHT, "minecraft:ochre_froglight"),
+        Map.entry(BlockSoundSets.SCULK, "minecraft:sculk"),
+        Map.entry(BlockSoundSets.COPPER_BULB, "minecraft:copper_bulb"),
+        Map.entry(BlockSoundSets.COPPER_GRATE, "minecraft:copper_grate"),
+        Map.entry(BlockSoundSets.CROP, "minecraft:wheat"),
+        Map.entry(BlockSoundSets.SWEET_BERRY_BUSH, "minecraft:sweet_berry_bush"),
+        Map.entry(BlockSoundSets.VINE, "minecraft:vine"),
+        Map.entry(BlockSoundSets.WEEPING_VINES, "minecraft:weeping_vines"),
+        Map.entry(BlockSoundSets.CAVE_VINES, "minecraft:cave_vines"),
+        Map.entry(BlockSoundSets.BAMBOO, "minecraft:bamboo"),
+        Map.entry(BlockSoundSets.BAMBOO_SAPLING, "minecraft:bamboo_sapling"),
+        Map.entry(BlockSoundSets.LADDER, "minecraft:ladder"),
+        Map.entry(BlockSoundSets.SCAFFOLDING, "minecraft:scaffolding"),
+        Map.entry(BlockSoundSets.LANTERN, "minecraft:lantern"),
+        Map.entry(BlockSoundSets.CANDLE, "minecraft:candle"),
+        Map.entry(BlockSoundSets.ANVIL, "minecraft:anvil"),
+        Map.entry(BlockSoundSets.COBWEB, "minecraft:cobweb"),
+        Map.entry(BlockSoundSets.POWDER_SNOW, "minecraft:powder_snow"),
+        Map.entry(BlockSoundSets.AZALEA_LEAVES, "minecraft:azalea_leaves"),
+        Map.entry(BlockSoundSets.CHERRY_LEAVES, "minecraft:cherry_leaves"),
+        Map.entry(BlockSoundSets.MOSS_CARPET, "minecraft:moss_carpet"),
+        Map.entry(BlockSoundSets.MANGROVE_ROOTS, "minecraft:mangrove_roots"),
+        Map.entry(BlockSoundSets.HEAVY_CORE, "minecraft:heavy_core"));
+
+    /** Sets with no entry above, filled lazily from the first plain vanilla block found to sound of each. */
+    private static volatile Map<ResourceKey<BlockSoundSet>, String> foundBySound = null;
+
+    /** The vanilla blocks named by {@link #BASE_BY_SOUND}, for a gametest to check against their sets. */
+    public static Map<ResourceKey<BlockSoundSet>, String> namedBasesBySound() {
+        return BASE_BY_SOUND;
+    }
+
+    public static String inferBaseBlockFromSound(ResourceKey<BlockSoundSet> sound) {
+        if (sound == null) return "minecraft:stone";
+        String named = BASE_BY_SOUND.get(sound);
+        if (named != null) return named;
+        Map<ResourceKey<BlockSoundSet>, String> found = foundBySound;
+        if (found == null) foundBySound = found = findBasesBySound();
+        return found.getOrDefault(sound, "minecraft:stone");
+    }
+
+    /** A plain full block of each set where vanilla has one, else the first vanilla block of it. */
+    private static Map<ResourceKey<BlockSoundSet>, String> findBasesBySound() {
+        Map<ResourceKey<BlockSoundSet>, String> plain = new HashMap<>();
+        Map<ResourceKey<BlockSoundSet>, String> any = new HashMap<>();
+        for (var entry : BuiltInRegistries.BLOCK.entrySet()) {
+            var id = entry.getKey().identifier();
+            if (!"minecraft".equals(id.getNamespace())) continue;
+            var block = entry.getValue();
+            var sound = block.defaultBlockState().getSounds().orElse(null);
+            if (sound == null) continue;
+            any.putIfAbsent(sound, id.toString());
+            if (block.getClass() == Block.class) plain.putIfAbsent(sound, id.toString());
+        }
+        any.putAll(plain);
+        return Map.copyOf(any);
+    }
+
+    /** The id the wire names a set by: "" for a block that makes no sound. */
+    private static String soundId(Optional<ResourceKey<BlockSoundSet>> sound) {
+        return sound.map(key -> key.identifier().toString()).orElse("");
+    }
+
+    private volatile List<justfatlard.pandorical.protocol.BlockSoundsConfigS2C.Entry> cachedBlockSounds = null;
+
+    /**
+     * The real sound sets of every synced block whose stand-in would sound otherwise, as a client is
+     * sent them. A stand-in copies its base block's set, which differs from the real block's wherever
+     * the base was picked for its shape or behaviour, and the client plays its own player's steps,
+     * hits and breaks from the stand-in.
+     */
+    public List<justfatlard.pandorical.protocol.BlockSoundsConfigS2C.Entry> buildBlockSounds() {
+        var cached = cachedBlockSounds;
+        if (cached != null) return cached;
+        List<justfatlard.pandorical.protocol.BlockSoundsConfigS2C.Entry> out = new ArrayList<>();
+        for (SyncContentS2C.BlockEntry entry : buildBlockEntries()) {
+            var built = blockSoundsOf(entry.id(), entry.baseBlockId());
+            if (built != null) out.add(built);
+        }
+        cached = List.copyOf(out);
+        cachedBlockSounds = cached;
+        return cached;
+    }
+
+    private static justfatlard.pandorical.protocol.BlockSoundsConfigS2C.Entry blockSoundsOf(String id, String baseBlockId) {
+        Identifier blockId = Identifier.tryParse(id);
+        if (blockId == null) return null;
+        Block block = BuiltInRegistries.BLOCK.getOptional(blockId).orElse(null);
+        if (block == null) return null;
+        String base = baseSoundId(baseBlockId);
+
+        List<String> sets = new ArrayList<>();
+        List<Integer> perState = new ArrayList<>();
+        boolean differs = false;
+        for (var state : block.getStateDefinition().getPossibleStates()) {
+            String sound = soundId(state.getSounds());
+            if (!sound.equals(base)) differs = true;
+            int at = sets.indexOf(sound);
+            if (at < 0) {
+                at = sets.size();
+                sets.add(sound);
+            }
+            perState.add(at);
+        }
+        if (!differs) return null;
+        if (sets.size() == 1) perState = List.of();
+        return new justfatlard.pandorical.protocol.BlockSoundsConfigS2C.Entry(id, List.copyOf(sets), List.copyOf(perState));
+    }
+
+    /** What a stand-in built from this base sounds of, before anything is sent: its base's own set. */
+    private static String baseSoundId(String baseBlockId) {
+        Identifier baseId = Identifier.tryParse(baseBlockId);
+        Block base = baseId == null ? null : BuiltInRegistries.BLOCK.getOptional(baseId).orElse(null);
+        // A base the client cannot find leaves it with default settings, which make stone's sound.
+        if (base == null) return soundId(Optional.of(BlockSoundSets.STONE));
+        return soundId(base.defaultBlockState().getSounds());
+    }
+
+    /**
+     * What a Pandorical client that lacks this block plays for its own player on each of its states,
+     * in the block's state order: the real block's set where it is sent one, else the base block's.
+     * Empty for a block that is not synced. For a mod's gametest to check its blocks sound the same
+     * to the player on them as to everyone else.
+     */
+    public List<Optional<ResourceKey<BlockSoundSet>>> standInSounds(String id) {
+        SyncContentS2C.BlockEntry synced = null;
+        for (var entry : buildBlockEntries()) {
+            if (entry.id().equals(id)) {
+                synced = entry;
+                break;
+            }
+        }
+        if (synced == null) return List.of();
+        Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
+        int states = block.getStateDefinition().getPossibleStates().size();
+        String base = baseSoundId(synced.baseBlockId());
+        justfatlard.pandorical.protocol.BlockSoundsConfigS2C.Entry sent = null;
+        for (var entry : buildBlockSounds()) {
+            if (entry.block().equals(id)) {
+                sent = entry;
+                break;
+            }
+        }
+        List<Optional<ResourceKey<BlockSoundSet>>> out = new ArrayList<>(states);
+        for (int i = 0; i < states; i++) {
+            String sound = sent != null ? sent.setOf(i) : base;
+            if (sound == null) sound = base;
+            out.add(sound.isEmpty() ? Optional.empty()
+                : Optional.of(ResourceKey.create(net.minecraft.core.registries.Registries.BLOCK_SOUND_SET, Identifier.parse(sound))));
+        }
+        return out;
     }
 
     public Map<String, RegisteredBlock> getBlocks() { return blocks; }

@@ -11,6 +11,7 @@
     "BlockMaterialFallMixin",
     "BlockMaterialBreakingMixin",
     "BlockMaterialDestroyMixin",
+    "StandInSoundMixin",
     "PandoricalItemModelsMixin",
     "EntityKindAttributesMixin",
     "EntityTypeAccessor",

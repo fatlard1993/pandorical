@@ -319,6 +319,9 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.TYPE,
             justfatlard.pandorical.protocol.CreativePlacementsConfigS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundConfiguration().register(
+            justfatlard.pandorical.protocol.BlockSoundsConfigS2C.TYPE,
+            justfatlard.pandorical.protocol.BlockSoundsConfigS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundConfiguration().register(
             justfatlard.pandorical.protocol.EntityBodiesConfigS2C.TYPE,
             justfatlard.pandorical.protocol.EntityBodiesConfigS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundConfiguration().register(SyncAssetsConfigS2C.TYPE, SyncAssetsConfigS2C.STREAM_CODEC);
@@ -644,6 +647,16 @@ public class Pandorical implements ModInitializer {
                             for (var item : items) synced.add(item.id());
                             placements = new justfatlard.pandorical.protocol.CreativePlacementsConfigS2C(
                                 justfatlard.pandorical.content.CreativePlacements.fromServer(server, synced));
+                        }
+                        // What each block really sounds like where its stand-in would not, ahead of
+                        // the content its stand-ins are built from; a client that cannot read it keeps
+                        // its bases' sounds
+                        if (ServerConfigurationNetworking.canSend(handler, justfatlard.pandorical.protocol.BlockSoundsConfigS2C.TYPE)) {
+                            var sounds = contentRegistry.buildBlockSounds();
+                            if (!sounds.isEmpty()) {
+                                ServerConfigurationNetworking.send(handler,
+                                    new justfatlard.pandorical.protocol.BlockSoundsConfigS2C(sounds));
+                            }
                         }
                         var task = new PandoricalSyncTask(handler, packed, blocks, items, assets,
                             entityTypes, blockEntityTypes, villagerProfessions,
