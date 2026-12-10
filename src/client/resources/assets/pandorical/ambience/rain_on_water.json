@@ -1,0 +1,11 @@
+{
+  "family": "water",
+  "kind": "call",
+  "sound": "minecraft:block.pointed_dripstone.drip_water_into_cauldron",
+  "volume": 0.15,
+  "pitch": [
+    0.9,
+    1.4
+  ],
+  "amount": "rain * outside * rain_on(\"minecraft:water\") * 60"
+}

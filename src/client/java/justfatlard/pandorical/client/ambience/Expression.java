@@ -12,7 +12,8 @@ import java.util.Set;
  * true as 1 and false as 0; {@code a ? b : c}; {@code clamp(x)} to 0..1, {@code clamp(x, lo, hi)},
  * {@code min}, {@code max}, {@code abs}; and {@code biome("#c:is_forest")}, {@code block("#minecraft:leaves")},
  * {@code dimension("minecraft:the_end")}, {@code holding("minecraft:torch")} and
- * {@code wearing("#minecraft:head_armor")} for anything the names do not cover. A name the
+ * {@code wearing("#minecraft:head_armor")} and {@code rain_on("#minecraft:leaves")} (the share of
+ * the open-topped columns around with that on top) for anything the names do not cover. A name the
  * surroundings do not have is refused when the strand loads, not when it would play.
  */
 public final class Expression {
@@ -167,13 +168,14 @@ public final class Expression {
         }
 
         Node call(String name) {
-            if (Set.of("biome", "block", "dimension", "holding", "wearing").contains(name)) {
+            if (Set.of("biome", "block", "dimension", "holding", "wearing", "rain_on").contains(name)) {
                 String argument = string();
                 expect(")");
                 return switch (name) {
                     case "biome" -> s -> s.biome(argument);
                     case "block" -> s -> s.block(argument);
                     case "holding" -> s -> s.holding(argument);
+                    case "rain_on" -> s -> s.rainOn(argument);
                     case "wearing" -> s -> s.wearing(argument);
                     default -> s -> s.dimension(argument);
                 };

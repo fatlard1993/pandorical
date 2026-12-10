@@ -32,6 +32,7 @@
     "DarkLevelLoadingScreenMixin",
     "AmbienceStepMixin",
     "AmbienceStepWeightMixin",
+    "AmbienceSwingMixin",
     "GameRendererAccessor",
     "SectionOcclusionGraphAccessor",
     "ChestRenderStateMixin",

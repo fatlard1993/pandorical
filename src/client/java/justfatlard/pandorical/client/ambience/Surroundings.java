@@ -57,25 +57,28 @@ public final class Surroundings {
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
         "deep_dark", "lush_caves", "dripstone_caves",
         "leaves", "water", "lava", "ice", "flowers", "crops", "bell",
-        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall");
+        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air");
 
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    public static final Surroundings NOWHERE = new Surroundings(null, List.of(), List.of(), null);
+    public static final Surroundings NOWHERE = new Surroundings(null, List.of(), List.of(), List.of(), null);
 
     private final Map<String, Float> values = new HashMap<>();
     private final @Nullable Identifier dimension;
     private final List<Holder<Biome>> biomes;
     private final List<BlockState> blocks;
+    /** The block on top of each column around, what rain falls on. */
+    private final List<BlockState> tops;
     private final @Nullable BlockPos bell;
     private final Map<String, Float> asked = new HashMap<>();
     /** Whose hands and armor {@code holding} and {@code wearing} look at: the player, or a walker. */
     private @Nullable LivingEntity subject;
 
-    private Surroundings(@Nullable Identifier dimension, List<Holder<Biome>> biomes, List<BlockState> blocks, @Nullable BlockPos bell) {
+    private Surroundings(@Nullable Identifier dimension, List<Holder<Biome>> biomes, List<BlockState> blocks, List<BlockState> tops, @Nullable BlockPos bell) {
         this.dimension = dimension;
         this.biomes = biomes;
         this.blocks = blocks;
+        this.tops = tops;
         this.bell = bell;
     }
 
@@ -183,6 +186,27 @@ public final class Surroundings {
         return holder -> holder.is(id);
     }
 
+    /** The share of the open-topped columns around whose top is this block, or in this tag: what rain is falling on. */
+    public float rainOn(String name) {
+        return asked.computeIfAbsent("rain on " + name, key -> {
+            if (tops.isEmpty()) return 0.0F;
+            int n = 0;
+            if (name.startsWith("#")) {
+                TagKey<Block> tag = TagKey.create(Registries.BLOCK, Identifier.parse(name.substring(1)));
+                for (BlockState state : tops) if (state.is(tag)) n++;
+            } else {
+                Identifier id = Identifier.parse(name);
+                for (BlockState state : tops) if (state.typeHolder().is(id) || fluidIs(state, id)) n++;
+            }
+            return n / (float) tops.size();
+        });
+    }
+
+    /** Water and lava are fluids in their own registry; {@code "minecraft:water"} means the water in a block too. */
+    private static boolean fluidIs(BlockState state, Identifier id) {
+        return !state.getFluidState().isEmpty() && state.getFluidState().typeHolder().is(id);
+    }
+
     public float dimension(String name) {
         return dimension != null && dimension.equals(Identifier.parse(name)) ? 1.0F : 0.0F;
     }
@@ -200,6 +224,9 @@ public final class Surroundings {
     /** Blocks sampled at random within this many blocks. */
     private static final int BLOCK_REACH = 14;
     private static final int BLOCK_SAMPLES = 320;
+    /** Every column out to this far is looked at, for rain and waterfalls, and this far up and down. */
+    private static final int SCAN_REACH = 12;
+    private static final int SCAN_TALL = 8;
     /** A bell this far off is still heard, faintly. */
     private static final int BELL_REACH = 96;
 
@@ -231,7 +258,22 @@ public final class Surroundings {
         }
         BlockPos bell = nearestBell(level, at);
 
-        Surroundings s = new Surroundings(level.dimension().identifier(), biomes, blocks, bell);
+        // Every column near: the block rain lands on, and any water falling past.
+        List<BlockState> tops = new ArrayList<>();
+        int fallingWater = 0;
+        for (int dx = -SCAN_REACH; dx <= SCAN_REACH; dx++) {
+            for (int dz = -SCAN_REACH; dz <= SCAN_REACH; dz++) {
+                int x = at.getX() + dx, z = at.getZ() + dz;
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+                if (top > level.getMinY()) tops.add(level.getBlockState(probe.set(x, top, z)));
+                for (int dy = -SCAN_TALL; dy <= SCAN_TALL; dy++) {
+                    var fluid = level.getFluidState(probe.set(x, at.getY() + dy, z));
+                    if (fluid.isFalling() && fluid.is(FluidTags.WATER)) fallingWater++;
+                }
+            }
+        }
+
+        Surroundings s = new Surroundings(level.dimension().identifier(), biomes, blocks, tops, bell);
         s.about(player, true);
         s.set("overworld", overworldLike ? 1 : 0);
         s.set("nether", level.dimension() == Level.NETHER ? 1 : 0);
@@ -316,6 +358,8 @@ public final class Surroundings {
         s.set("ice", share(ice, blocks.size()));
         s.set("flowers", share(flowers, blocks.size()));
         s.set("crops", share(crops, blocks.size()));
+        // Forty blocks of falling water is a proper waterfall.
+        s.set("waterfall", Math.min(1.0F, fallingWater / 40.0F));
         s.set("bell", bell == null ? 0 : 1.0F - (float) Math.sqrt(bell.distSqr(at)) / BELL_REACH);
         return s;
     }

@@ -27,7 +27,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>For a bed, {@code amount} is its share of {@code volume}, faded toward; for a call, how many
  * times a minute, at random; for a beat, how many times a minute, evenly; for a step, the chance
- * each footstep has of sounding it, and for a jump or a landing the chance that does, with
+ * each footstep has of sounding it, and for a jump, a landing or a swing (the player's attack,
+ * at nothing or at a creature) the chance that does, with
  * {@code self}, {@code sprinting}, {@code sneaking}, {@code armor}, {@code brushing},
  * {@code rained_on}, {@code fall}, {@code holding} and {@code wearing} the walker's. These may
  * borrow their sound: {@code "worn"}, one of the walker's armor pieces' own equip sound, quieter
@@ -48,10 +49,10 @@ public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifi
     }
 
     public enum Kind {
-        BED, CALL, BEAT, STEP, JUMP, LAND;
+        BED, CALL, BEAT, STEP, JUMP, LAND, SWING;
 
         boolean walking() {
-            return this == STEP || this == JUMP || this == LAND;
+            return this == STEP || this == JUMP || this == LAND || this == SWING;
         }
     }
 

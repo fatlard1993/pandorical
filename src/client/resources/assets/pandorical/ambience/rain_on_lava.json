@@ -1,0 +1,11 @@
+{
+  "family": "water",
+  "kind": "call",
+  "sound": "minecraft:block.lava.extinguish",
+  "volume": 0.12,
+  "pitch": [
+    0.9,
+    1.2
+  ],
+  "amount": "rain * (rain_on(\"minecraft:lava\") + rain_on(\"minecraft:magma_block\")) * 80"
+}

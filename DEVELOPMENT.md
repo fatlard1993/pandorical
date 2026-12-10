@@ -2027,7 +2027,8 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
 - `kind`: a `bed` loops beneath everything, and `amount` is its share of `volume`, faded toward;
   a `call` plays now and then from around the player, and `amount` is how many times a minute; a
   `beat` plays that many times a minute evenly, like a heartbeat; a `step` sounds on footsteps, a
-  `jump` on leaving the ground and a `land` on coming back to it, and `amount` is the chance each
+  `jump` on leaving the ground, a `land` on coming back to it and a `swing` on the player's attack
+  at the air or a creature, and `amount` is the chance each
   has. These follow the player, on vanilla's own footfalls, or with `"who": "others"` the players
   and mobs nearby, and while they are asked `self`, `sprinting`, `sneaking`, `armor` (the share of
   armor slots filled), `brushing` (legs passing through a plant), `rained_on`, `fall` (blocks
@@ -2042,12 +2043,13 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
   player's hand, turning with them.
 - `amount` is arithmetic over the surroundings: `+ - * /`, comparisons, `&& || !` (true is 1),
   `a ? b : c`, `clamp(x)`, `clamp(x, lo, hi)`, `min`, `max`, `abs`, and `biome("#tag" or "id")`,
-  `block("#tag" or "id")`, `dimension("id")`, `holding("#tag" or "id")` and `wearing("#tag" or "id")`. The names, most of them 0 to 1: `overworld nether
+  `block("#tag" or "id")`, `dimension("id")`, `holding("#tag" or "id")`, `wearing("#tag" or "id")`
+  and `rain_on("#tag" or "id")`, the share of the open-topped columns around with that on top. The names, most of them 0 to 1: `overworld nether
   end submerged open underground indoors outdoors outside cavern altitude daylight night dawn dusk
   full_moon rain snow thunder storm_coming after_rain gust insects eyeblossoms_open creaking_active
   temperature forest jungle taiga swamp grassland savanna desert badlands snowy beach ocean river
   peaks pale_garden mushroom deep_dark lush_caves dripstone_caves leaves water lava ice flowers
-  crops bell health dripping self sprinting sneaking armor brushing rained_on fall`. A strand naming anything else is left out when it loads, and the log says why.
+  crops bell health dripping self sprinting sneaking armor brushing rained_on fall waterfall air`. A strand naming anything else is left out when it loads, and the log says why.
 - `/ambience` prints what the player is in and each strand's share; "Show what's playing" in the
   setting keeps that on screen while tuning.
 

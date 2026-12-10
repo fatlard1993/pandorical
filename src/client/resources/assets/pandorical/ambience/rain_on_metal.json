@@ -1,0 +1,11 @@
+{
+  "family": "water",
+  "kind": "call",
+  "sound": "minecraft:block.chain.step",
+  "volume": 0.1,
+  "pitch": [
+    1.6,
+    2.0
+  ],
+  "amount": "rain * outside * (rain_on(\"#minecraft:cauldrons\") + rain_on(\"#minecraft:copper\") + rain_on(\"minecraft:iron_block\") + rain_on(\"#minecraft:bars\") + rain_on(\"#minecraft:chains\") + rain_on(\"#minecraft:lanterns\") + rain_on(\"#minecraft:anvil\") + rain_on(\"#minecraft:lightning_rods\") + rain_on(\"minecraft:hopper\")) * 150"
+}
