@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 /**
  * Richer ambience is off until turned on; its strands load from the resource packs and name only
  * sounds the game has, and their amounts work out and refuse unknown names. On, it looks around,
- * knows noon from midnight and lays a wind bed under an open sky.
+ * knows noon from midnight, lays a wind bed under an open sky, and knows what the player holds.
  */
 public final class AmbienceListens implements FabricClientGameTest {
 
@@ -23,6 +23,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 			var strands = context.computeOnClient(client -> Strands.all());
 			if (strands.size() < 20) throw new AssertionError("only " + strands.size() + " ambience strands loaded: " + strands);
 			for (Strand strand : strands) {
+				if (strand.worn()) continue;
 				if (context.computeOnClient(client -> client.getSoundManager().getSoundEvent(strand.sound())) == null) {
 					throw new AssertionError("ambience strand " + strand.id() + " names " + strand.sound() + ", which the game has no sound for");
 				}
@@ -46,6 +47,15 @@ public final class AmbienceListens implements FabricClientGameTest {
 			if (!(noon.get("open") > 0.5F)) throw new AssertionError("standing in the open, the ambience reads the sky " + noon.get("open") + " open");
 			if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
 				throw new AssertionError("under an open sky no wind bed is sounding: " + context.computeOnClient(client -> Ambience.beds()));
+			}
+
+			session.onServer(server -> run(server, "item replace entity @a weapon.mainhand with minecraft:torch"));
+			session.waitTicks(5);
+			if (context.computeOnClient(client -> Ambience.surroundings().holding("minecraft:torch")) != 1.0F) {
+				throw new AssertionError("with a torch in hand, the ambience does not know it is held");
+			}
+			if (context.computeOnClient(client -> Ambience.surroundings().holding("minecraft:lantern")) != 0.0F) {
+				throw new AssertionError("with a torch in hand, the ambience hears a lantern held");
 			}
 
 			session.onServer(server -> run(server, "time set midnight"));

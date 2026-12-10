@@ -10,8 +10,9 @@ import java.util.Set;
  *
  * <p>Numbers and the surroundings' names; {@code + - * /}; comparisons and {@code && || !}, each
  * true as 1 and false as 0; {@code a ? b : c}; {@code clamp(x)} to 0..1, {@code clamp(x, lo, hi)},
- * {@code min}, {@code max}, {@code abs}; and {@code biome("#c:is_forest")}, {@code block("#minecraft:leaves")}
- * and {@code dimension("minecraft:the_end")} for anything the names do not cover. A name the
+ * {@code min}, {@code max}, {@code abs}; and {@code biome("#c:is_forest")}, {@code block("#minecraft:leaves")},
+ * {@code dimension("minecraft:the_end")}, {@code holding("minecraft:torch")} and
+ * {@code wearing("#minecraft:head_armor")} for anything the names do not cover. A name the
  * surroundings do not have is refused when the strand loads, not when it would play.
  */
 public final class Expression {
@@ -166,12 +167,14 @@ public final class Expression {
         }
 
         Node call(String name) {
-            if (Set.of("biome", "block", "dimension").contains(name)) {
+            if (Set.of("biome", "block", "dimension", "holding", "wearing").contains(name)) {
                 String argument = string();
                 expect(")");
                 return switch (name) {
                     case "biome" -> s -> s.biome(argument);
                     case "block" -> s -> s.block(argument);
+                    case "holding" -> s -> s.holding(argument);
+                    case "wearing" -> s -> s.wearing(argument);
                     default -> s -> s.dimension(argument);
                 };
             }

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import justfatlard.pandorical.client.settings.ClientPrefs;
 import justfatlard.pandorical.client.settings.ClientSettings;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -21,14 +22,20 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Vanilla, but richer and more aware of where you are: the game's own sounds layered by place,
@@ -59,6 +66,16 @@ public final class Ambience {
     private static Surroundings surroundings = Surroundings.NOWHERE;
     private static int ticks;
     private static float lastRain, stormComing, afterRain, wettest;
+    /** Blocks walked between footsteps, near enough vanilla's own. */
+    private static final float STRIDE = 1.7F;
+    /** Others' footsteps are heard out to this far. */
+    private static final double OTHERS_REACH = 24.0;
+    /** How long the player drips after coming out of water or rain, in ticks. */
+    private static final int DRIPPING_TICKS = 200;
+    private static final Map<Identifier, Float> beats = new HashMap<>();
+    private static final Map<Entity, float[]> strides = new WeakHashMap<>();
+    private static float dripping;
+    private static boolean wet;
     private static final float[] gustPhase = {random.nextFloat() * 6.3F, random.nextFloat() * 6.3F, random.nextFloat() * 6.3F};
 
     public static void register() {
@@ -101,6 +118,7 @@ public final class Ambience {
             surroundings = Surroundings.survey(client.level, player, random, surroundings);
         }
         moveWeather(client.level.getRainLevel(1.0F));
+        moveBody(player);
 
         float master = (float) volume();
         boolean calling = ticks % CALL_TICKS == 0;
@@ -119,10 +137,18 @@ public final class Ambience {
                     client.getSoundManager().play(bed);
                 }
                 bed.target = target;
-            } else if (calling && random.nextDouble() < amount / 60.0 * (CALL_TICKS / 20.0)) {
-                call(client, player, strand, master);
+            } else if (strand.kind() == Strand.Kind.CALL) {
+                if (calling && random.nextDouble() < amount / 60.0 * (CALL_TICKS / 20.0)) call(client, player, strand, master);
+            } else if (strand.kind() == Strand.Kind.BEAT) {
+                float phase = amount <= 0.0 ? 0.0F : beats.getOrDefault(strand.id(), 0.0F) + (float) (amount / 1200.0);
+                if (phase >= 1.0F) {
+                    phase -= 1.0F;
+                    call(client, player, strand, master);
+                }
+                beats.put(strand.id(), phase);
             }
         }
+        walk(client, player, master);
         // A strand a reload took away fades out rather than stopping dead.
         beds.forEach((id, bed) -> {
             if (!present.contains(id)) bed.target = 0.0F;
@@ -163,6 +189,12 @@ public final class Ambience {
         Vec3 eye = player.getEyePosition();
         float loudness = strand.volume() * master * (0.7F + random.nextFloat() * 0.3F);
         if (strand.muffled()) loudness *= 1.0F - 0.65F * surroundings.get("indoors");
+        float pitch = strand.lowPitch() + random.nextFloat() * (strand.highPitch() - strand.lowPitch());
+        if (strand.from() == Strand.From.SELF) {
+            // At the player's own hand, so it turns with them.
+            playNear(client, strand.sound(), loudness, pitch, 0.35, -0.4, -0.2);
+            return;
+        }
         Vec3 from;
         if (strand.from() == Strand.From.BELL) {
             BlockPos bell = surroundings.bell();
@@ -177,7 +209,6 @@ public final class Ambience {
             double rise = surroundings.get("underground") > 0.5F ? random.nextDouble() * 6 - 3 : random.nextDouble() * 8 - 1;
             from = eye.add(Math.cos(angle) * distance, rise, Math.sin(angle) * distance);
         }
-        float pitch = strand.lowPitch() + random.nextFloat() * (strand.highPitch() - strand.lowPitch());
         play(client, strand.sound(), loudness, pitch, from, 0);
 
         float cavern = surroundings.get("cavern");
@@ -185,6 +216,91 @@ public final class Ambience {
             Vec3 opposite = eye.subtract(from.subtract(eye));
             play(client, strand.sound(), loudness * 0.35F * cavern, pitch, opposite, 3 + Math.round(cavern * 6));
         }
+    }
+
+    /**
+     * Health and dripping, which move every tick. Dripping starts on stepping out of water or
+     * rain and runs out over ten seconds.
+     */
+    private static void moveBody(Player player) {
+        surroundings.about(player, true);
+        surroundings.set("health", player.getMaxHealth() > 0 ? player.getHealth() / player.getMaxHealth() : 1.0F);
+        boolean nowWet = player.isInWaterOrRain();
+        if (nowWet) dripping = 0.0F;
+        else if (wet) dripping = 1.0F;
+        else dripping = Math.max(0.0F, dripping - 1.0F / DRIPPING_TICKS);
+        wet = nowWet;
+        surroundings.set("dripping", dripping);
+    }
+
+    /**
+     * Footsteps, the player's and those of everyone wearing armor nearby: distance walked on the
+     * ground, a step each stride, and each step strand asked whether it sounds.
+     */
+    private static void walk(Minecraft client, Player player, float master) {
+        boolean anyOthers = false;
+        for (Strand strand : Strands.all()) {
+            if (strand.kind() == Strand.Kind.STEP && strand.who() == Strand.Who.OTHERS && enabled(strand.family())) anyOthers = true;
+        }
+        if (stepped(player)) step(client, player, true, master);
+        if (anyOthers) {
+            for (Entity entity : client.level.entitiesForRendering()) {
+                if (entity == player || !(entity instanceof LivingEntity walker) || !walker.isAlive()) continue;
+                if (walker.distanceToSqr(player) > OTHERS_REACH * OTHERS_REACH) continue;
+                if (stepped(walker)) step(client, walker, false, master);
+            }
+            surroundings.about(player, true);
+        }
+    }
+
+    private static boolean stepped(LivingEntity walker) {
+        if (!walker.onGround() || walker.isPassenger()) return false;
+        float[] walked = strides.computeIfAbsent(walker, w -> new float[1]);
+        walked[0] += (float) Math.hypot(walker.getX() - walker.xo, walker.getZ() - walker.zo);
+        if (walked[0] < STRIDE) return false;
+        walked[0] -= STRIDE;
+        if (walked[0] > STRIDE) walked[0] = 0.0F;
+        return true;
+    }
+
+    private static void step(Minecraft client, LivingEntity walker, boolean self, float master) {
+        surroundings.about(walker, self);
+        for (Strand strand : Strands.all()) {
+            if (strand.kind() != Strand.Kind.STEP || (strand.who() == Strand.Who.SELF) != self) continue;
+            double chance = amountOf(strand);
+            if (chance <= 0.0 || random.nextDouble() >= chance) continue;
+            Identifier sound = strand.sound();
+            float loudness = strand.volume() * master * (0.7F + random.nextFloat() * 0.3F);
+            if (strand.worn()) {
+                sound = wornSound(walker);
+                if (sound == null) continue;
+                loudness *= 0.4F + 0.6F * surroundings.get("armor");
+            }
+            float pitch = strand.lowPitch() + random.nextFloat() * (strand.highPitch() - strand.lowPitch());
+            if (self) {
+                playNear(client, sound, loudness, pitch, 0.0, -1.2, 0.0);
+            } else {
+                client.getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.AMBIENT, loudness, pitch,
+                    SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.LINEAR,
+                    walker.getX(), walker.getY() + 0.5, walker.getZ(), false));
+            }
+        }
+    }
+
+    /** One of the walker's armor pieces, at random, by its own equip sound. */
+    private static @Nullable Identifier wornSound(LivingEntity walker) {
+        List<Identifier> sounds = new ArrayList<>(4);
+        for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            Equippable equippable = walker.getItemBySlot(slot).get(DataComponents.EQUIPPABLE);
+            if (equippable != null) equippable.equipSound().ifPresent(sound -> sounds.add(sound.value().location()));
+        }
+        return sounds.isEmpty() ? null : sounds.get(random.nextInt(sounds.size()));
+    }
+
+    /** At the listener, offset in their own frame: x to the right, y up, z ahead is negative. */
+    private static void playNear(Minecraft client, Identifier sound, float volume, float pitch, double x, double y, double z) {
+        client.getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.AMBIENT, volume, pitch,
+            SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, x, y, z, true));
     }
 
     private static void play(Minecraft client, Identifier sound, float volume, float pitch, Vec3 at, int delay) {
@@ -231,9 +347,11 @@ public final class Ambience {
             if (amount <= 0.0) continue;
             any = true;
             String name = strand.id().getNamespace().equals("pandorical") ? strand.id().getPath() : strand.id().toString();
-            lines.add(strand.kind() == Strand.Kind.BED
-                ? String.format(Locale.ROOT, "  %s  %.0f%%", name, Math.min(1.0, amount) * 100)
-                : String.format(Locale.ROOT, "  %s  %.1f a minute", name, amount));
+            lines.add(switch (strand.kind()) {
+                case BED -> String.format(Locale.ROOT, "  %s  %.0f%%", name, Math.min(1.0, amount) * 100);
+                case STEP -> String.format(Locale.ROOT, "  %s  %.0f%% of steps", name, Math.min(1.0, amount) * 100);
+                default -> String.format(Locale.ROOT, "  %s  %.1f a minute", name, amount);
+            });
         }
         if (!any) lines.add("  nothing plays here");
         return lines;

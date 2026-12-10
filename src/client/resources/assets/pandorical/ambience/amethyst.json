@@ -1,0 +1,11 @@
+{
+  "family": "gear",
+  "kind": "step",
+  "sound": "minecraft:block.amethyst_block.chime",
+  "volume": 0.2,
+  "pitch": [
+    0.9,
+    1.3
+  ],
+  "amount": "holding(\"minecraft:amethyst_shard\") * (sneaking ? 0.05 : 0.3)"
+}

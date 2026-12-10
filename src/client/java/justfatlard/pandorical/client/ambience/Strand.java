@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Locale;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One strand of the ambience, read from {@code assets/<namespace>/ambience/<name>.json}: a sound
@@ -13,26 +14,42 @@ import net.minecraft.resources.Identifier;
  * <pre>{@code
  * {
  *   "family": "day",                       // wind, water, day, night, underground, strange; anything else is "added"
- *   "kind": "call",                        // "bed" loops beneath everything; "call" plays now and then
+ *   "kind": "call",                        // "bed" loops; "call" plays now and then; "step" on footsteps; "beat" steadily
  *   "sound": "minecraft:entity.parrot.ambient",
  *   "volume": 0.18,
  *   "pitch": [1.4, 1.9],                   // one number, or a range picked from each time
  *   "amount": "outdoors * daylight * forest * (dawn ? 14 : 5)",
- *   "from": "bell",                        // optional: a call rings from the nearest bell instead of anywhere
- *   "muffled": true                        // optional: a call heard from indoors comes in quieter
+ *   "from": "bell",                        // optional: a call rings from the nearest bell, or "self" at the player
+ *   "muffled": true,                       // optional: a call heard from indoors comes in quieter
+ *   "who": "others"                        // optional, steps: other players' and mobs' footsteps, not the player's
  * }
  * }</pre>
  *
  * <p>For a bed, {@code amount} is its share of {@code volume}, faded toward; for a call, how many
- * times a minute. A pack replaces a strand by the same path, and silences one with {@code "amount": "0"}.
+ * times a minute, at random; for a beat, how many times a minute, evenly; for a step, the chance
+ * each footstep has of sounding it, with {@code self}, {@code sprinting}, {@code sneaking},
+ * {@code armor}, {@code holding} and {@code wearing} the walker's. A step strand's sound may be
+ * {@code "worn"}: one of the walker's armor pieces' own equip sound, quieter the fewer they wear,
+ * so a mod's armor sounds as its maker meant. A pack replaces a strand by the same path, and silences one with {@code "amount": "0"}.
  */
-public record Strand(Identifier id, Family family, Kind kind, Identifier sound,
-        float volume, float lowPitch, float highPitch, Expression amount, From from, boolean muffled) {
+public record Strand(Identifier id, Family family, Kind kind, @Nullable Identifier sound,
+        float volume, float lowPitch, float highPitch, Expression amount, From from, boolean muffled, Who who) {
 
-    public enum Kind { BED, CALL }
+    /** The sound name that means each worn piece's own equip sound, for a step strand. */
+    public static final String WORN = "worn";
 
-    /** Where a call sounds from: anywhere around the player, or the nearest bell. */
-    public enum From { AROUND, BELL }
+    public enum Kind { BED, CALL, STEP, BEAT }
+
+    /** Where a call or beat sounds from: anywhere around the player, the nearest bell, or the player. */
+    public enum From { AROUND, BELL, SELF }
+
+    /** Whose footsteps a step strand follows: the player's, or everyone else's nearby. */
+    public enum Who { SELF, OTHERS }
+
+    /** Plays each worn piece's own equip sound rather than one sound. */
+    public boolean worn() {
+        return sound == null;
+    }
 
     /** What the player can turn off on its own, each a setting. */
     public enum Family {
@@ -43,6 +60,8 @@ public record Strand(Identifier id, Family family, Kind kind, Identifier sound,
         UNDERGROUND("underground", "Underground", "Drips, a low rumble in the deep, bats, the deep dark, echoes in big caves"),
         STRANGE("strange", "Strange places", "The pale garden, frozen lands, the end"),
         VILLAGE("village", "Villages", "A bell at daybreak, when one is within earshot"),
+        GEAR("gear", "Your gear", "Your armor as you move, a torch crackling in your hand, dripping after a swim, a heartbeat when hurt"),
+        OTHERS("others", "Others' gear", "The armor of players and mobs walking nearby"),
         ADDED("added", "Added by mods and packs", "Strands other mods and resource packs bring");
 
         public final String key, label, description;
@@ -62,7 +81,9 @@ public record Strand(Identifier id, Family family, Kind kind, Identifier sound,
     static Strand parse(Identifier id, JsonObject json) {
         Kind kind = Kind.valueOf(json.get("kind").getAsString().toUpperCase(Locale.ROOT));
         Family family = json.has("family") ? Family.named(json.get("family").getAsString()) : Family.ADDED;
-        Identifier sound = Identifier.parse(json.get("sound").getAsString());
+        String named = json.get("sound").getAsString();
+        if (named.equals(WORN) && kind != Kind.STEP) throw new IllegalArgumentException("only a step strand plays the worn pieces' sounds");
+        Identifier sound = named.equals(WORN) ? null : Identifier.parse(named);
         float volume = json.has("volume") ? json.get("volume").getAsFloat() : 1.0F;
         float low = 1.0F, high = 1.0F;
         JsonElement pitch = json.get("pitch");
@@ -74,6 +95,7 @@ public record Strand(Identifier id, Family family, Kind kind, Identifier sound,
         }
         From from = json.has("from") ? From.valueOf(json.get("from").getAsString().toUpperCase(Locale.ROOT)) : From.AROUND;
         boolean muffled = json.has("muffled") && json.get("muffled").getAsBoolean();
-        return new Strand(id, family, kind, sound, volume, low, high, Expression.parse(json.get("amount").getAsString()), from, muffled);
+        Who who = json.has("who") ? Who.valueOf(json.get("who").getAsString().toUpperCase(Locale.ROOT)) : Who.SELF;
+        return new Strand(id, family, kind, sound, volume, low, high, Expression.parse(json.get("amount").getAsString()), from, muffled, who);
     }
 }

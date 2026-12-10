@@ -1,0 +1,12 @@
+{
+  "family": "gear",
+  "kind": "call",
+  "sound": "minecraft:block.pointed_dripstone.drip_water",
+  "volume": 0.25,
+  "pitch": [
+    0.9,
+    1.3
+  ],
+  "amount": "submerged ? 0 : dripping * 50",
+  "from": "self"
+}
