@@ -1387,7 +1387,110 @@ PandoricalApi.sideTrips().host(new SideTripApi.Host() {
 ```
 
 Hooks are asked often, so answer cheaply; one that throws is logged once and counted as no.
-New in 15.39.
+New in 15.39. A mod holding players on a visit registers a [keeper](#realms-and-visits) as well,
+whose `letsStepAside` counts as a permit and whose `leave` calls side trips back first.
+
+## Realms and visits
+
+Several mods take a player into a world of their own and hand them back what they carried on the
+way out: an arena, a classroom, a workshop, a dream. Three things are shared so they agree with
+each other, and so nobody keeps a list of other mods' namespaces.
+
+**What kind of world a dimension is.** Register your dimensions once, at init, with the traits the
+rest of the suite needs to know about:
+
+```java
+PandoricalApi.realms().register(RealmApi.Realm.covering(MyMod.id("arena"), Component.literal("an arena"),
+    Set.of(ARENA_OVERWORLD, ARENA_NETHER), RealmApi.Trait.HOLDS_PACK, RealmApi.Trait.DOORS_ONLY, RealmApi.Trait.EPHEMERAL));
+
+// Anybody: is this a world that holds people's things aside? (mail refusing to deliver, a home not set there)
+if (PandoricalApi.realms().has(level, RealmApi.Trait.HOLDS_PACK)) return;
+```
+
+`HOLDS_PACK` holds the player's own things aside, `DOORS_ONLY` is entered and left only by its own
+way, `SEALED` takes nothing in or out (mail, parcels, other mods' doors), `EPHEMERAL` throws its
+ground away. `of(dimension)` gives the realm or null; `covers` is asked often, so answer cheaply.
+
+**The pack put aside.** `Pack` is what a door takes and the way out hands back, and `Home` is
+where it puts them down:
+
+```java
+Home home = Home.of(player);
+Pack pack = Pack.take(player, EnumSet.allOf(Pack.Part.class)); // snapshot, and those parts emptied
+// ...the visit...
+pack.restore(player, true, stack -> stack.is(PRIZE));          // theirs back, the visit's own cleared but prizes
+```
+
+The parts are `INVENTORY`, `HANDS` (the pointer and the 2x2 grid, handed back into the pack),
+`ADDED_SLOTS` (the slots other mods add through `playerInventory()`), `XP`, `EFFECTS`, `VITALS`
+(health, hunger, air, burning: a visit is not a free heal), `GAME_MODE` and `FLIGHT`. A window left
+open is closed first, so a crafting table's grid goes aside with the rest.
+
+Keep the pack in your own attachment, beside the inventory it came out of, so one save holds both.
+`Pack.mapCodec(itemsField)` inlines it into your record with the field names the suite's mods
+already use (`stash` or `kit` for the items; `added`, `experience`, `effects`, `vitals`,
+`game_mode`, `may_fly`), so a mod moving onto it reads the visits it saved before. One item that
+will not read comes back as a paper stand-in naming it, written back exactly as saved; an effect
+that will not read is left out; neither costs the rest.
+
+**The visit, and the way out of it.** Say who you hold, and how they leave:
+
+```java
+PandoricalApi.visits().register(new VisitApi.Keeper() {
+    public Identifier id() { return MyMod.id("arena"); }
+    public boolean holds(ServerPlayer player) { return Visit.of(player) != null; }
+    public boolean leave(ServerPlayer player, VisitApi.Reason why) { return Travel.takeOut(player); } // done before it returns
+    public Component refuseTeleport(ServerPlayer player, ServerLevel to, Vec3 at) {
+        return holds(player) ? Component.literal(player.getGameProfile().name() + " is in an arena. Leaving is its own step: /pvp leave") : null;
+    }
+    public boolean mayCross(ServerPlayer player, ServerLevel to) { return Access.admin(player); }
+    public boolean letsStepAside(ServerPlayer player) { return inDemo(player); }
+});
+```
+
+A mod with somewhere a player has to be that outranks the visit (lessons, waking) does not ask
+which mod holds them:
+
+```java
+switch (PandoricalApi.visits().leave(player, VisitApi.Reason.OUTRANKED)) {
+    case LEFT, NOT_HELD -> startLesson(player);
+    case REFUSED, DEAD -> tryAgainLater(player);
+}
+```
+
+`leave` calls side trips back first (`sideTrips()` hosts, then keepers that do not `letsStepAside`),
+then the outer keeper, and stops at the first refusal, so nothing is handed back from under a
+visit still holding them. A dead player is `DEAD`: what goes into a body is lost at the respawn,
+where each keeper ends its own visit. `heldBy(player)` names the innermost keeper. A keeper that
+`letsStepAside` counts as a `sideTrips().permit`.
+
+**The edge holds.** No teleport crosses into or out of a `DOORS_ONLY` realm: `/tp` fails with the
+reason, any other mod's `ServerPlayer.teleport` returns null and the player is told on the action
+bar. The reason is the first keeper's `refuseTeleport` (asked on every realm's edge, held or not),
+or else one naming the realm; any keeper's `mayCross` lets it through. Your own way in and out goes
+through the door:
+
+```java
+PandoricalApi.visits().throughDoor(() -> player.teleport(trip));
+// Moving someone your own way? Ask first.
+Component no = PandoricalApi.visits().teleportRefusal(player, level, spot);
+```
+
+**Told after the move, never during it.** For a player who left by a way you did not see:
+
+```java
+PandoricalApi.visits().onLeftRealm((player, realm, from, to) -> {
+    if (realm.id().equals(MY_REALM) && !inMyWorld(player)) handBack(player);
+});
+```
+
+`onLeftRealm` and `onEnteredRealm` run once the tick of the move is over, with the player looked up
+again. Turning a player round from inside the level change itself sends them through again with the
+tail of that teleport, recursing into a StackOverflowError that once took a server down; this is
+the one place that waits it out, so a listener may teleport freely.
+
+Hooks are asked often, so answer cheaply; one that throws is logged once and counted as no. All of
+it is server-side, and needs nothing new on the client. New in 15.46.
 
 ## Gating play
 

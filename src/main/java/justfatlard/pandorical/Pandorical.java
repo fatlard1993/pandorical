@@ -252,6 +252,7 @@ public class Pandorical implements ModInitializer {
         registerServerHandlers();
         registerStructureTracking();
         justfatlard.pandorical.sleep.SleepSpeed.register();
+        justfatlard.pandorical.realm.Visits.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeGetItTogetherSettings);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeDropStackerSettings);
         FarSides.register();

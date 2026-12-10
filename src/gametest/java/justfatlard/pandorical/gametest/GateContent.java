@@ -17,11 +17,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
- * One synced block: with no content, joining a world skips the configuration-phase sync. And one
- * entity with its own body, for {@code EntityBodies}.
+ * One synced block: with no content, joining a world skips the configuration-phase sync. One
+ * entity with its own body, for {@code EntityBodies}. And one added inventory slot, for
+ * {@code PacksComeBack} to see a pack put aside with what another mod's slot holds.
  */
 public final class GateContent implements ModInitializer {
 	static final String BLOCK_ID = "pandorical-gametest:gate_block";
+	static final Identifier POCKET = Identifier.fromNamespaceAndPath("pandorical-gametest", "pocket");
 	static final Identifier BLOB_ID = Identifier.fromNamespaceAndPath("pandorical-gametest", "blob");
 
 	public static final EntityType<Blob> BLOB = FabricEntityType.Builder.createMob(Blob::new, MobCategory.CREATURE,
@@ -40,5 +42,8 @@ public final class GateContent implements ModInitializer {
 		PandoricalApi.content().registerEntity(BLOB, new EntityRegistration()
 			.model(BLOB_ID)
 			.vanillaFallback(EntityTypes.COW));
+
+		PandoricalApi.playerInventory().registerSlots(POCKET, java.util.List.of(
+			new justfatlard.pandorical.api.PlayerInventoryApi.SlotEntry(0, 77, 44, stack -> true, null)));
 	}
 }

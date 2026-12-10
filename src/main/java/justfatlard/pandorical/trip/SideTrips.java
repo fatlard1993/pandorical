@@ -32,6 +32,8 @@ public final class SideTrips implements SideTripApi {
 
 	@Override
 	public boolean mayStepAside(ServerPlayer player) {
+		// A keeper that lets its visitors step aside is a permit by another name.
+		if (justfatlard.pandorical.realm.Visits.INSTANCE.letsStepAside(player)) return true;
 		for (Permit permit : permits) {
 			if (asked(permit, player, permit::lets)) return true;
 		}

@@ -353,6 +353,12 @@ public final class PandoricalApi {
 
     public static SideTripApi sideTrips() { return justfatlard.pandorical.trip.SideTrips.INSTANCE; }
 
+    /** What kind of world each dimension is: an arena, a classroom, a dream. New in 15.46. */
+    public static RealmApi realms() { return justfatlard.pandorical.realm.Realms.INSTANCE; }
+
+    /** Players held on a visit to a mod's world, the way out of it, and the edge no teleport crosses. New in 15.46. */
+    public static VisitApi visits() { return justfatlard.pandorical.realm.Visits.INSTANCE; }
+
     // --- Internal methods (used by Pandorical core, not for consuming mods) ---
 
     /** @hidden */

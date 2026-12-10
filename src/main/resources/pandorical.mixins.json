@@ -44,7 +44,9 @@
 		"EntityKindPairingMixin",
 		"EntityBodyDataMixin",
 		"CustomClickActionMixin",
-		"DuplicateLoginMixin"
+		"DuplicateLoginMixin",
+		"TeleportCommandGuardMixin",
+		"PlayerTeleportGuardMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
