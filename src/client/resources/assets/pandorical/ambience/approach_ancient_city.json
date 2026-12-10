@@ -1,0 +1,10 @@
+{
+  "family": "underground",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.25,
+  "pitch": 0.3,
+  "treble": 0.15,
+  "amount": "approach(\"minecraft:ancient_city\") * (1 - structure(\"minecraft:ancient_city\")) * underground",
+  "subtitle": "A deep hush below"
+}

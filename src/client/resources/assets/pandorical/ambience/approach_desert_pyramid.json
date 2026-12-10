@@ -1,0 +1,11 @@
+{
+  "family": "wind",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.15,
+  "pitch": 1.6,
+  "treble": 0.3,
+  "bass": 0.2,
+  "amount": "approach(\"minecraft:desert_pyramid\") * (1 - structure(\"minecraft:desert_pyramid\")) * outside",
+  "subtitle": "Wind hisses over sand"
+}

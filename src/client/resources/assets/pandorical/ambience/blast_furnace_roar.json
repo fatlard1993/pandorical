@@ -1,0 +1,12 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:block.fire.ambient",
+  "volume": 0.3,
+  "pitch": 0.5,
+  "treble": 0.5,
+  "amount": "near(\"minecraft:blast_furnace[lit]\") * 1.5",
+  "from": "near",
+  "at": "minecraft:blast_furnace[lit]",
+  "subtitle": "A furnace roars"
+}

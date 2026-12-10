@@ -1,0 +1,95 @@
+{
+  "family": "strange",
+  "kind": "beat",
+  "sound": "minecraft:block.wooden_button.click_off",
+  "volume": 0.06,
+  "pitch": 2.4,
+  "length": 0.05,
+  "treble": 0.6,
+  "pattern": [
+    {
+      "delay": 0,
+      "pitch": 1.0
+    },
+    {
+      "delay": 10,
+      "pitch": 0.85
+    },
+    {
+      "delay": 20,
+      "pitch": 1.0
+    },
+    {
+      "delay": 30,
+      "pitch": 0.85
+    },
+    {
+      "delay": 40,
+      "pitch": 1.0
+    },
+    {
+      "delay": 50,
+      "pitch": 0.85
+    },
+    {
+      "delay": 60,
+      "pitch": 1.0
+    },
+    {
+      "delay": 70,
+      "pitch": 0.85
+    },
+    {
+      "delay": 80,
+      "pitch": 1.0
+    },
+    {
+      "delay": 90,
+      "pitch": 0.85
+    },
+    {
+      "delay": 100,
+      "pitch": 1.0
+    },
+    {
+      "delay": 110,
+      "pitch": 0.85
+    },
+    {
+      "delay": 120,
+      "pitch": 1.0
+    },
+    {
+      "delay": 130,
+      "pitch": 0.85
+    },
+    {
+      "delay": 140,
+      "pitch": 1.0
+    },
+    {
+      "delay": 150,
+      "pitch": 0.85
+    },
+    {
+      "delay": 160,
+      "pitch": 1.0
+    },
+    {
+      "delay": 170,
+      "pitch": 0.85
+    },
+    {
+      "delay": 180,
+      "pitch": 1.0
+    },
+    {
+      "delay": 190,
+      "pitch": 0.85
+    }
+  ],
+  "amount": "framed(\"minecraft:clock\") > 0.4 ? 6 : 0",
+  "from": "framed",
+  "at": "minecraft:clock",
+  "subtitle": "A clock ticks"
+}

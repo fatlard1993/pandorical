@@ -1,0 +1,11 @@
+{
+  "family": "wind",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.2,
+  "pitch": 1.3,
+  "treble": 0.5,
+  "bass": 0.3,
+  "amount": "approach(\"minecraft:trail_ruins\") * (1 - structure(\"minecraft:trail_ruins\")) * outside",
+  "subtitle": "Wind through old stones"
+}

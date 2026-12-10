@@ -1,0 +1,10 @@
+{
+  "family": "water",
+  "kind": "bed",
+  "sound": "minecraft:ambient.underwater.loop",
+  "volume": 0.35,
+  "pitch": 0.45,
+  "treble": 0.4,
+  "amount": "approach(\"minecraft:monument\") * (1 - structure(\"minecraft:monument\")) * submerged",
+  "subtitle": "Something vast in the deep"
+}

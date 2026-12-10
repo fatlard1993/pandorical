@@ -170,7 +170,7 @@ public final class Expression {
         }
 
         Node call(String name) {
-            if (Set.of("biome", "block", "dimension", "holding", "wearing", "rain_on", "standing_on", "vehicle", "value", "near", "entity", "structure").contains(name)) {
+            if (Set.of("biome", "block", "dimension", "holding", "wearing", "rain_on", "standing_on", "vehicle", "value", "near", "entity", "structure", "framed", "approach").contains(name)) {
                 String argument = string();
                 expect(")");
                 return switch (name) {
@@ -183,6 +183,8 @@ public final class Expression {
                     case "value" -> s -> Ambience.sent(argument);
                     case "near" -> s -> s.near(argument);
                     case "entity" -> s -> s.entity(argument);
+                    case "framed" -> s -> s.framed(argument);
+                    case "approach" -> s -> Ambience.sent("approach:" + argument);
                     case "structure" -> s -> Ambience.sent("structure:" + argument);
                     case "wearing" -> s -> s.wearing(argument);
                     default -> s -> s.dimension(argument);
