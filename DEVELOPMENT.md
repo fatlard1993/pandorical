@@ -2049,14 +2049,29 @@ their own by shipping strands; a pack retunes one of Pandorical's by the same pa
 - `amount` is arithmetic over the surroundings: `+ - * /`, comparisons, `&& || !` (true is 1),
   `a ? b : c`, `clamp(x)`, `clamp(x, lo, hi)`, `min`, `max`, `abs`, and `biome("#tag" or "id")`,
   `block("#tag" or "id")`, `dimension("id")`, `holding("#tag" or "id")`, `wearing("#tag" or "id")`
-  and `rain_on("#tag" or "id")`, the share of the open-topped columns around with that on top. The names, most of them 0 to 1: `overworld nether
+  and `rain_on("#tag" or "id")`, the share of the open-topped columns around with that on top;
+  `standing_on("#tag" or "id")`, the block under the player's feet; `vehicle("#tag" or "id")`, the
+  entity type they ride; and `value("mod:name")`, a number the server sent with
+  `PandoricalApi.setAmbience(player, "mod:name", value)`, 0 until it does. A server mod can so
+  drive a sound by its own state (how corrupted the land is, how near something is) and ship the
+  strand that listens in its own `assets/<mod>/ambience/`, which Pandorical sends its clients. The names, most of them 0 to 1: `overworld nether
   end submerged open underground indoors outdoors outside cavern altitude daylight night dawn dusk
   full_moon rain snow thunder storm_coming after_rain gust insects eyeblossoms_open creaking_active
   temperature forest jungle taiga swamp grassland savanna desert badlands snowy beach ocean river
   peaks pale_garden mushroom deep_dark lush_caves dripstone_caves leaves water lava ice flowers
-  crops bell health dripping self sprinting sneaking armor brushing rained_on fall waterfall air portal weeping`. A strand naming anything else is left out when it loads, and the log says why.
+  crops bell health dripping self sprinting sneaking armor brushing rained_on fall waterfall air portal weeping riding speed blocking` (`speed` in blocks a second, the mount's when riding). A strand naming anything else is left out when it loads, and the log says why.
 - `/ambience` prints what the player is in and each strand's share; "Show what's playing" in the
   setting keeps that on screen while tuning.
+
+### What armor sounds like in steps
+
+A `"sound": "worn"` strand borrows each piece's equip sound. An armor that shares its equip sound
+with another (most borrow diamond's) can be told apart in steps without changing how it sounds
+going on: `assets/<namespace>/ambience_worn/<any>.json` maps item ids or `#tags` to a sound.
+
+```json
+{ "quartz-armor-justfatlard:quartz_helmet": "minecraft:block.calcite.step" }
+```
 
 ## For client-side mods
 

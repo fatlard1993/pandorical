@@ -1,0 +1,12 @@
+{
+  "family": "gear",
+  "kind": "beat",
+  "sound": "minecraft:block.metal.step",
+  "volume": 0.25,
+  "pitch": [
+    0.6,
+    0.75
+  ],
+  "amount": "vehicle(\"minecraft:minecart\") * speed * 20",
+  "from": "self"
+}

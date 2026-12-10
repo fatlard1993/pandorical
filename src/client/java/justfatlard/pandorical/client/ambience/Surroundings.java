@@ -60,7 +60,7 @@ public final class Surroundings {
         "beach", "ocean", "river", "peaks", "pale_garden", "mushroom",
         "deep_dark", "lush_caves", "dripstone_caves",
         "leaves", "water", "lava", "ice", "flowers", "crops", "bell",
-        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air", "portal", "weeping");
+        "health", "dripping", "self", "sprinting", "sneaking", "armor", "brushing", "rained_on", "fall", "waterfall", "air", "portal", "weeping", "riding", "speed", "blocking");
 
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
@@ -165,6 +165,19 @@ public final class Surroundings {
         int worn = 0;
         for (EquipmentSlot slot : ARMOR) if (!who.getItemBySlot(slot).isEmpty()) worn++;
         set("armor", worn / (float) ARMOR.length);
+        moving(who);
+    }
+
+    /**
+     * How the one spoken of is moving: {@code riding} anything, {@code speed} in blocks a second
+     * across the ground (their mount's when riding), and {@code blocking} with a shield raised.
+     */
+    void moving(LivingEntity who) {
+        net.minecraft.world.entity.Entity carrier = who.getVehicle() != null ? who.getVehicle() : who;
+        double dx = carrier.getX() - carrier.xo, dz = carrier.getZ() - carrier.zo;
+        set("riding", who.getVehicle() != null ? 1 : 0);
+        set("speed", (float) Math.sqrt(dx * dx + dz * dz) * 20.0F);
+        set("blocking", who.isBlocking() ? 1 : 0);
     }
 
     /**
@@ -186,6 +199,22 @@ public final class Surroundings {
         if (subject == null) return 0.0F;
         Predicate<Holder<Item>> match = item(name);
         return subject.getMainHandItem().is(match) || subject.getOffhandItem().is(match) ? 1.0F : 0.0F;
+    }
+
+    /** 1 when the one spoken of stands on this block, or one in this tag. */
+    public float standingOn(String name) {
+        if (subject == null) return 0.0F;
+        BlockState on = subject.getBlockStateOn();
+        if (name.startsWith("#")) return on.is(TagKey.create(Registries.BLOCK, Identifier.parse(name.substring(1)))) ? 1.0F : 0.0F;
+        return on.typeHolder().is(Identifier.parse(name)) ? 1.0F : 0.0F;
+    }
+
+    /** 1 when the one spoken of rides this kind of entity, or one in this entity type tag. */
+    public float vehicle(String name) {
+        if (subject == null || subject.getVehicle() == null) return 0.0F;
+        var type = subject.getVehicle().typeHolder();
+        if (name.startsWith("#")) return type.is(TagKey.create(Registries.ENTITY_TYPE, Identifier.parse(name.substring(1)))) ? 1.0F : 0.0F;
+        return type.is(Identifier.parse(name)) ? 1.0F : 0.0F;
     }
 
     /** The share of armor slots the one spoken of fills with this item, or ones in this tag. */

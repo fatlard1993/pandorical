@@ -6,6 +6,7 @@ import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import justfatlard.pandorical.Pandorical;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.resources.Identifier;
@@ -18,6 +19,26 @@ public final class Strands implements SimpleSynchronousResourceReloadListener {
     private static final Gson GSON = new Gson();
 
     private static volatile List<Strand> all = List.of();
+    /**
+     * What an item sounds like in its wearer's steps when that is not its equip sound, by item id
+     * or {@code #tag}: from {@code assets/<namespace>/ambience_worn/*.json}, each an object of
+     * those to sound ids.
+     */
+    private static volatile Map<String, Identifier> worn = Map.of();
+    private static final String WORN_DIRECTORY = "ambience_worn";
+
+    /** The sound this item makes in its wearer's steps in place of its equip sound, if one is given. */
+    public static @org.jspecify.annotations.Nullable Identifier wornSound(net.minecraft.world.item.ItemStack stack) {
+        Map<String, Identifier> now = worn;
+        if (now.isEmpty() || stack.isEmpty()) return null;
+        Identifier byId = now.get(stack.typeHolder().unwrapKey().map(key -> key.identifier().toString()).orElse(""));
+        if (byId != null) return byId;
+        for (var entry : now.entrySet()) {
+            if (entry.getKey().startsWith("#") && stack.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                Identifier.parse(entry.getKey().substring(1))))) return entry.getValue();
+        }
+        return null;
+    }
 
     public static List<Strand> all() {
         return all;
@@ -42,6 +63,17 @@ public final class Strands implements SimpleSynchronousResourceReloadListener {
                 Pandorical.LOGGER.warn("[pandorical] ambience strand {} left out: {}", id, e.getMessage());
             }
         }
+        Map<String, Identifier> wornLoaded = new java.util.HashMap<>();
+        for (var entry : manager.listResources(WORN_DIRECTORY, id -> id.getPath().endsWith(SUFFIX)).entrySet()) {
+            try (Reader reader = entry.getValue().openAsReader()) {
+                for (var pair : GSON.fromJson(reader, JsonObject.class).entrySet()) {
+                    wornLoaded.put(pair.getKey(), Identifier.parse(pair.getValue().getAsString()));
+                }
+            } catch (Exception e) {
+                Pandorical.LOGGER.warn("[pandorical] worn sounds {} left out: {}", entry.getKey(), e.getMessage());
+            }
+        }
+        worn = Map.copyOf(wornLoaded);
         loaded.sort(Comparator.comparing(strand -> strand.id().toString()));
         all = List.copyOf(loaded);
         Pandorical.LOGGER.info("[pandorical] {} ambience strands", all.size());

@@ -1,0 +1,8 @@
+{
+  "family": "water",
+  "kind": "bed",
+  "sound": "minecraft:block.water.ambient",
+  "volume": 0.3,
+  "pitch": 1.4,
+  "amount": "vehicle(\"#minecraft:boat\") * (0.4 + clamp(speed / 8))"
+}

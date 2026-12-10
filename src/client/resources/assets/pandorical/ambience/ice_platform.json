@@ -1,0 +1,11 @@
+{
+  "family": "gear",
+  "kind": "step",
+  "sound": "minecraft:block.glass.hit",
+  "volume": 0.2,
+  "pitch": [
+    1.6,
+    1.9
+  ],
+  "amount": "standing_on(\"minecraft:ice\") * rained_on"
+}

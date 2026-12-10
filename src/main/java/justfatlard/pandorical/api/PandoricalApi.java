@@ -153,6 +153,23 @@ public final class PandoricalApi {
     }
 
     /**
+     * Gives a player's richer ambience a number to listen to, read by a strand as
+     * {@code value("name")}: how corrupted the land around them is, how near something is. Name it
+     * by your mod, {@code "mymod:corruption"}; zero takes it away, and leaving the server clears
+     * them all. A client without Pandorical, or with its ambience off, is sent nothing or ignores it.
+     *
+     * <pre>{@code
+     * PandoricalApi.setAmbience(player, "festering-portal:corruption", 0.6F);
+     * }</pre>
+     */
+    public static void setAmbience(ServerPlayer player, String name, float value) {
+        if (player == null || name == null) return;
+        if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, justfatlard.pandorical.protocol.AmbienceValueS2C.TYPE)) {
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, new justfatlard.pandorical.protocol.AmbienceValueS2C(name, value));
+        }
+    }
+
+    /**
      * Told when a player's client reports a word it could not act on: see {@link NotUnderstood}.
      * Pandorical logs every report anyway; this is for a mod that wants to do something about it.
      */

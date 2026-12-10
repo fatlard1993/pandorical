@@ -1,0 +1,11 @@
+{
+  "family": "gear",
+  "kind": "step",
+  "sound": "minecraft:block.lava.extinguish",
+  "volume": 0.12,
+  "pitch": [
+    1.2,
+    1.5
+  ],
+  "amount": "standing_on(\"minecraft:cobblestone\") * clamp(lava * 10) * 0.6"
+}
