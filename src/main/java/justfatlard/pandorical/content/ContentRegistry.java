@@ -9,10 +9,13 @@ import justfatlard.pandorical.api.EntityRegistration;
 import justfatlard.pandorical.api.ItemRegistration;
 import justfatlard.pandorical.api.VanillaItemOverride;
 import justfatlard.pandorical.protocol.BlockShapeTable;
+import justfatlard.pandorical.protocol.ContentChunks;
 import justfatlard.pandorical.protocol.StatePropertySpec;
 import justfatlard.pandorical.protocol.SyncAssetsConfigS2C;
 import justfatlard.pandorical.protocol.SyncAssetsS2C;
 import justfatlard.pandorical.protocol.SyncContentS2C;
+import justfatlard.pandorical.protocol.SyncContentV2S2C;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import justfatlard.pandorical.rail.RailCollision;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -378,13 +381,27 @@ public class ContentRegistry implements ContentApi {
             }
         }
 
-        ServerPlayNetworking.send(player, new SyncContentS2C(blockEntries, itemEntries, assetChunkCount,
+        var whole = new SyncContentS2C(blockEntries, itemEntries, assetChunkCount,
             buildEntityTypeEntries(), buildBlockEntityTypeEntries(), buildVillagerProfessionEntries(),
-            buildPoiTypeEntries(), buildMenuTypeEntries(), buildRecipeBookCategoryEntries(), solidRails));
+            buildPoiTypeEntries(), buildMenuTypeEntries(), buildRecipeBookCategoryEntries(), solidRails);
+        for (CustomPacketPayload packet : playPhasePackets(whole,
+                ServerPlayNetworking.canSend(player, SyncContentV2S2C.TYPE))) {
+            ServerPlayNetworking.send(player, packet);
+        }
 
         if (assetChunkCount > 0) {
             sendAssets(player);
         }
+    }
+
+    /**
+     * What the play-phase fallback sends: packed chunks that each fit one payload, to a client that
+     * reads them; the whole sync in one per-state payload to an older one, which past the payload
+     * limit reaches it as nothing.
+     */
+    public static List<CustomPacketPayload> playPhasePackets(SyncContentS2C whole, boolean chunked) {
+        if (!chunked) return List.of(whole);
+        return List.copyOf(ContentChunks.forPlay(whole));
     }
 
     private static final int CHUNK_SIZE = 900_000;
@@ -478,8 +495,8 @@ public class ContentRegistry implements ContentApi {
     }
 
     /**
-     * Over the payload limit the play-phase content sync fails to send, so its size is logged. That
-     * fallback carries every state's shapes in full, which is most of its weight.
+     * The play-phase fallback's size for this content, both layouts, measured by encoding it: the
+     * per-state one is what a client too old for the chunked fallback is sent in one payload.
      */
     private static boolean loggedContentScale = false;
 
@@ -488,26 +505,45 @@ public class ContentRegistry implements ContentApi {
         loggedContentScale = true;
 
         int states = 0;
-        long approximateBytes = 0;
-        SyncContentS2C.BlockEntry largest = null;
-
+        long perState = 0;
+        long shapeBytes = 0;
+        Map<String, Long> weights = new HashMap<>();
         for (SyncContentS2C.BlockEntry entry : entries) {
             states += entry.stateIds().size();
-            // A state id is a var-int of about three bytes at this suite's size.
-            approximateBytes += entry.stateIds().size() * 3L + entry.id().length() + 64;
-            approximateBytes += entry.shapes().perStateByteCount() + entry.lightData().length;
-            for (String property : entry.stateProperties()) approximateBytes += property.length();
+            long bytes = ContentChunks.encodedSize(SyncContentS2C.BlockEntry.STREAM_CODEC, entry);
+            perState += bytes;
+            shapeBytes += entry.shapes().perStateByteCount();
+            weights.put(entry.id() + " (" + entry.stateIds().size() + " states)", bytes);
+        }
+        StringBuilder heaviest = new StringBuilder();
+        weights.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(3)
+            .forEach(weight -> heaviest.append(heaviest.isEmpty() ? "" : ", ")
+                .append(weight.getKey()).append(' ').append(weight.getValue() / 1024).append(" KB"));
 
-            if (largest == null || entry.stateIds().size() > largest.stateIds().size()) largest = entry;
+        List<SyncContentV2S2C> chunks = ContentChunks.forPlay(new SyncContentS2C(entries, List.of(), 0,
+            List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), false));
+        long packed = 0;
+        long largestChunk = 0;
+        for (SyncContentV2S2C chunk : chunks) {
+            long bytes = ContentChunks.encodedSize(SyncContentV2S2C.STREAM_CODEC, chunk);
+            packed += bytes;
+            largestChunk = Math.max(largestChunk, bytes);
         }
 
-        Pandorical.LOGGER.info("Content sync: {} blocks, {} block states, ~{} KB of the play-phase fallback's 1024 KB packet{}",
-            entries.size(), states, approximateBytes / 1024,
-            largest == null ? "" : " (largest: " + largest.id() + " at " + largest.stateIds().size() + " states)");
+        Pandorical.LOGGER.info("Content sync: {} blocks, {} block states. Play-phase fallback: {} KB packed in {}"
+                + " chunk(s) of at most {} KB; {} KB as one per-state payload for older clients, {} KB of it"
+                + " shape boxes (heaviest: {})",
+            entries.size(), states, packed / 1024, chunks.size(), largestChunk / 1024, perState / 1024,
+            shapeBytes / 1024, heaviest);
 
-        if (approximateBytes > 700_000) {
-            Pandorical.LOGGER.warn("Content sync is nearing the play-phase payload limit; a client that falls back"
-                + " to it past the limit gets no content at all.");
+        if (largestChunk > ContentChunks.PLAY_PAYLOAD_LIMIT) {
+            Pandorical.LOGGER.warn("One block's content is {} KB packed, over the {} KB play-phase payload limit;"
+                + " a client that falls back to the play-phase sync gets no content at all.",
+                largestChunk / 1024, ContentChunks.PLAY_PAYLOAD_LIMIT / 1024);
+        } else if (perState > ContentChunks.PLAY_PAYLOAD_LIMIT) {
+            Pandorical.LOGGER.info("A client whose Pandorical predates the chunked play-phase sync, and falls back"
+                + " to the play phase, gets no content: {} KB is over the {} KB payload limit.",
+                perState / 1024, ContentChunks.PLAY_PAYLOAD_LIMIT / 1024);
         }
     }
 

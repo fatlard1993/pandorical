@@ -125,6 +125,7 @@ public class ContentManager {
         expectedConfigAssetChunks = -1;
         configContentChunks.clear();
         expectedConfigContentChunks = -1;
+        playContentChunks.clear();
         configAssetsToCache = null;
         configAssetsUnpacked = null;
         reloadWaiter = null;
@@ -177,6 +178,35 @@ public class ContentManager {
             payload.blocks().size(), payload.items().size(), expectedAssetChunks);
 
         tryFinalize();
+    }
+
+    /** The play-phase fallback in chunks: nothing is registered until every one has landed. */
+    private static final List<SyncContentConfigS2C> playContentChunks = new ArrayList<>();
+
+    public static void handleSyncContentChunk(SyncContentConfigS2C chunk) {
+        if (pendingContent != null || contentRegistered) {
+            Pandorical.LOGGER.warn("Received a content chunk after the content sync was complete; ignoring it");
+            return;
+        }
+        int total = chunk.totalChunks();
+        if (total <= 0 || total > MAX_CONTENT_CHUNKS || chunk.chunkIndex() < 0 || chunk.chunkIndex() >= total
+                || (!playContentChunks.isEmpty() && playContentChunks.size() != total)) {
+            Pandorical.LOGGER.warn("Rejecting content chunk {}/{} (max {})", chunk.chunkIndex(), total, MAX_CONTENT_CHUNKS);
+            return;
+        }
+        if (playContentChunks.isEmpty()) {
+            for (int i = 0; i < total; i++) playContentChunks.add(null);
+            syncStartTime = System.currentTimeMillis();
+            syncing = true;
+        }
+        playContentChunks.set(chunk.chunkIndex(), chunk);
+        Pandorical.LOGGER.debug("Received content chunk {}/{}", chunk.chunkIndex() + 1, total);
+
+        if (playContentChunks.stream().noneMatch(Objects::isNull)) {
+            SyncContentS2C whole = ContentChunks.join(playContentChunks);
+            playContentChunks.clear();
+            handleSyncContent(whole);
+        }
     }
 
     public static void handleSyncAssets(SyncAssetsS2C payload) {

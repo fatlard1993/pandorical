@@ -373,6 +373,9 @@ public class Pandorical implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(HideHudS2C.TYPE, HideHudS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SetVanillaHudElementsS2C.TYPE, SetVanillaHudElementsS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SyncContentS2C.TYPE, SyncContentS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.SyncContentV2S2C.TYPE,
+            justfatlard.pandorical.protocol.SyncContentV2S2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SyncAssetsS2C.TYPE, SyncAssetsS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CameraHintS2C.TYPE, CameraHintS2C.STREAM_CODEC);
         // Otherwise the playing table only grows, and all of it is re-sent to every joiner.

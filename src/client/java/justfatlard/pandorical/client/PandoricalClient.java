@@ -463,6 +463,8 @@ public class PandoricalClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(SyncContentS2C.TYPE, (payload, context) -> {
             context.client().execute(() -> ContentManager.handleSyncContent(payload));
         });
+        ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.SyncContentV2S2C.TYPE,
+            (payload, context) -> context.client().execute(() -> ContentManager.handleSyncContentChunk(payload.content())));
         ClientPlayNetworking.registerGlobalReceiver(SyncAssetsS2C.TYPE, (payload, context) -> {
             context.client().execute(() -> ContentManager.handleSyncAssets(payload));
         });

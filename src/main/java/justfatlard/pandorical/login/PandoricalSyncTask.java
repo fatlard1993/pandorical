@@ -1,21 +1,18 @@
 package justfatlard.pandorical.login;
 
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.content.ContentRegistry;
 import justfatlard.pandorical.protocol.AssetsOfferConfigS2C;
+import justfatlard.pandorical.protocol.ContentChunks;
 import justfatlard.pandorical.protocol.SyncAssetsConfigS2C;
 import justfatlard.pandorical.protocol.SyncContentConfigS2C;
 import justfatlard.pandorical.protocol.SyncContentConfigV2S2C;
 import justfatlard.pandorical.protocol.SyncContentS2C;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.network.ConfigurationTask;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -87,47 +84,16 @@ public class PandoricalSyncTask implements ConfigurationTask {
      */
     private static final int CHUNK_BUDGET_BYTES = 4 * 1024 * 1024;
 
-    /**
-     * Chunks by encoded size, since one entry can outweigh hundreds of others. An entry over the
-     * budget alone still gets a chunk of its own.
-     */
-    private static <T> List<List<T>> intoChunks(List<T> entries, StreamCodec<ByteBuf, T> codec) {
-        List<List<T>> chunks = new ArrayList<>();
-        List<T> current = new ArrayList<>();
-        long size = 0;
-
-        for (T entry : entries) {
-            ByteBuf scratch = Unpooled.buffer();
-            int encoded;
-            try {
-                codec.encode(scratch, entry);
-                encoded = scratch.readableBytes();
-            } finally {
-                scratch.release();
-            }
-
-            if (!current.isEmpty() && size + encoded > CHUNK_BUDGET_BYTES) {
-                chunks.add(current);
-                current = new ArrayList<>();
-                size = 0;
-            }
-            current.add(entry);
-            size += encoded;
-        }
-        if (!current.isEmpty()) chunks.add(current);
-
-        return chunks.isEmpty() ? List.of(List.of()) : chunks;
-    }
-
     @Override
     public void start(Consumer<Packet<?>> sender) {
         List<SyncAssetsConfigS2C> assetChunks = assets.chunks();
         int expectedChunks = assetChunks.size();
 
         List<List<SyncContentS2C.BlockEntry>> blockChunks =
-            intoChunks(blocks, packed ? SyncContentConfigV2S2C.BLOCK_ENTRY_ALONE : SyncContentS2C.BlockEntry.STREAM_CODEC);
+            ContentChunks.intoChunks(blocks, packed ? SyncContentConfigV2S2C.BLOCK_ENTRY_ALONE : SyncContentS2C.BlockEntry.STREAM_CODEC,
+                CHUNK_BUDGET_BYTES);
         List<List<SyncContentS2C.ItemEntry>> itemChunks =
-            intoChunks(items, SyncContentS2C.ItemEntry.STREAM_CODEC);
+            ContentChunks.intoChunks(items, SyncContentS2C.ItemEntry.STREAM_CODEC, CHUNK_BUDGET_BYTES);
 
         int total = Math.max(blockChunks.size(), itemChunks.size());
 
