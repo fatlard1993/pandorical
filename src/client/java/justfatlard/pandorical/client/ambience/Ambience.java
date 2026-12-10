@@ -149,6 +149,8 @@ public final class Ambience {
             });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.FarSoundS2C.TYPE,
             (payload, context) -> FarSounds.heard(payload));
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.ShapedSoundS2C.TYPE,
+            (payload, context) -> ShapedSounds.heard(payload));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             sent.clear();
             rule();

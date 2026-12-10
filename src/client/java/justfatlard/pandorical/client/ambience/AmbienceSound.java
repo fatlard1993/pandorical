@@ -35,9 +35,16 @@ public interface AmbienceSound {
         }
     }
 
-    /** The shape of one voice over its life, in ticks and blocks a tick. */
-    record Shape(int length, int attack, int release, double dx, double dy, double dz) {
+    /**
+     * The shape of one voice over its life, in ticks and blocks a tick: and, for one going round,
+     * the radius of its circle in blocks and how far round it turns each tick, in radians.
+     */
+    record Shape(int length, int attack, int release, double dx, double dy, double dz, double orbit, double spin) {
         static final Shape PLAIN = new Shape(0, 0, 0, 0, 0, 0);
+
+        Shape(int length, int attack, int release, double dx, double dy, double dz) {
+            this(length, attack, release, dx, dy, dz, 0, 0);
+        }
     }
 
     /** One sound, played once, shaped over its life. */
@@ -47,6 +54,10 @@ public interface AmbienceSound {
         private final Shape shape;
         private final float peak;
         private int age;
+        /** The spot it sounds from, or goes round; it moves with the shape's motion. */
+        private double cx, cy, cz;
+        /** Blocks off it fades to nothing at, heard from the camera; 0 to sound the same anywhere. */
+        private double reach;
 
         Voice(@Nullable Component subtitle, Identifier sound, SoundSource source, float volume, float pitch, int delay,
               Attenuation attenuation, double x, double y, double z, boolean relative, Tone tone, Shape shape) {
@@ -60,9 +71,30 @@ public interface AmbienceSound {
             this.delay = delay;
             this.attenuation = attenuation;
             this.relative = relative;
-            this.x = x;
+            this.cx = x;
+            this.cy = y;
+            this.cz = z;
+            this.x = x + shape.orbit();
             this.y = y;
             this.z = z;
+        }
+
+        /** Fading out with distance from the listener, to nothing at {@code reach} blocks. */
+        Voice reaching(double reach) {
+            this.reach = reach;
+            if (shape.attack() <= 0) this.volume = peak * falloff();
+            return this;
+        }
+
+        float falloff() {
+            if (reach <= 0 || relative) return 1.0F;
+            var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().position();
+            double distance = Math.sqrt(camera.distanceToSqr(x, y, z));
+            return (float) Math.clamp(1.0 - distance / reach, 0.0, 1.0);
+        }
+
+        public double reach() {
+            return reach;
         }
 
         /** A plain one: vanilla's sound at vanilla's shape, with its own subtitle. */
@@ -89,13 +121,17 @@ public interface AmbienceSound {
         @Override
         public void tick() {
             age++;
-            x += shape.dx();
-            y += shape.dy();
-            z += shape.dz();
+            cx += shape.dx();
+            cy += shape.dy();
+            cz += shape.dz();
+            double turned = shape.spin() * age;
+            x = cx + shape.orbit() * Math.cos(turned);
+            y = cy;
+            z = cz + shape.orbit() * Math.sin(turned);
             float swell = shape.attack() > 0 ? Math.min(1.0F, age / (float) shape.attack()) : 1.0F;
             float fade = 1.0F;
             if (shape.length() > 0 && shape.release() > 0) fade = Math.clamp((shape.length() - age) / (float) shape.release(), 0.0F, 1.0F);
-            volume = peak * swell * fade;
+            volume = peak * swell * fade * falloff();
             if (shape.length() > 0 && age >= shape.length()) stop();
         }
     }

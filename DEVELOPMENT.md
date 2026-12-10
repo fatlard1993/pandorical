@@ -421,6 +421,10 @@ screens.onAction(SCREEN_TYPE, "canvas", (player, data) -> {
 
 Cells are bytes, read unsigned, so a palette can have up to 256 colours; `PixelCanvas.encode` is their base64. The supply lists only the inks there is any of, as `index:amount` pairs.
 
+A right-click's report also says which cell it was on, `PixelCanvas.ACTION_AT` as `x,y` from the top
+left, for a grid whose cells are things to pick rather than colours: a step sequencer's notes. A
+client from 15.46.0 or before sends the colour alone.
+
 A stroke carries the ink and brush the client saw while making it, so a colour chosen a
 moment before the server heard about it still paints in that colour. They came from the
 client: `apply` holds the brush to `PixelCanvas.MAX_BRUSH` and gives an ink past the end of the
@@ -2173,6 +2177,29 @@ it as composed, at the place, volume and pitch asked for, in the category asked 
 a looping sound asked for by a composed id plays its first pass. A client without Pandorical hears
 nothing, as for any sound it has no file for. A mod's creature gets a voice of its own this way,
 never one borrowed from another creature.
+
+### Shaped sounds from the server
+
+`PandoricalApi.playShaped(level, at, sound, range)` plays a `ShapedSound` at a spot to every player
+in the level within `range` blocks (up to 256), and `playShapedTo(player, at, sound, range)` to one.
+A `ShapedSound` is any sound event shaped as a strand's layer is: `volume`, `pitch` from 0.1 to 6,
+`treble` and `bass`, `start` and `length` in seconds, `attack` and `release`, `motion` in blocks a
+second or an `orbit` round the spot, and up to eight `layers`, each its own sound with a share of
+the volume and pitch and a delay in ticks.
+
+```java
+ShapedSound chirp = ShapedSound.of(Identifier.withDefaultNamespace("block.amethyst_block.chime"))
+    .pitch(3.0F).start(0.05F).length(0.15F).treble(0.6F);
+PandoricalApi.playShaped(level, Vec3.atCenterOf(pos), chirp, 48);
+```
+
+A Pandorical client plays it as the ambience plays its voices, whether or not the richer ambience is
+on, fading to nothing at `range`. Any other client is sent the sound and each layer as a plain
+sound, its pitch held to vanilla's half to double, its volume raised past one to carry as far as
+`range` the way a jukebox's song does (`ShapedSound.vanillaPitch`, `vanillaVolume`). Both are in the
+records category, so the Jukebox/Note Blocks slider governs them: this is for music a player made,
+which may borrow any sound because the player chose it, and not for a sound that claims something is
+there. New after 15.46.0.
 
 ### Sounds that mean something
 

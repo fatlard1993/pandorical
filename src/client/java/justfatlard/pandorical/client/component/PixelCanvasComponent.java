@@ -275,7 +275,8 @@ public class PixelCanvasComponent extends AbstractComponent {
         int cy = cellY(mouseY);
         if (!inGrid(cx, cy)) return false;
         if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-            context.sendAction().accept(id, Map.of(PixelCanvas.ACTION_PICK, String.valueOf(shown[cx + cy * columns] & 0xFF)));
+            context.sendAction().accept(id, Map.of(PixelCanvas.ACTION_PICK, String.valueOf(shown[cx + cy * columns] & 0xFF),
+                PixelCanvas.ACTION_AT, cx + "," + cy));
             return true;
         }
         if (button != InputConstants.MOUSE_BUTTON_LEFT || !canPaint()) return false;
