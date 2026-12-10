@@ -240,6 +240,8 @@ public class Pandorical implements ModInitializer {
         // Last on the page, under a heading of their own, from a fresh handle so the heading takes
         // nothing declared above.
         justfatlard.pandorical.sleep.SleepSettings.declare(PandoricalApi.settings().serverGroup(MOD_ID, "Pandorical"));
+        // Dreams beside sleeping, in their own section; each dream's own settings join it as it registers.
+        justfatlard.pandorical.dream.Dreams.INSTANCE.declare(PandoricalApi.settings().serverGroup(MOD_ID, "Pandorical"));
 
         // Dedicated server only: on a client this would filter every namespace.
         if (FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
@@ -253,6 +255,7 @@ public class Pandorical implements ModInitializer {
         registerStructureTracking();
         justfatlard.pandorical.sleep.SleepSpeed.register();
         justfatlard.pandorical.realm.Visits.register();
+        justfatlard.pandorical.dream.Dreams.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeGetItTogetherSettings);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeDropStackerSettings);
         FarSides.register();

@@ -1361,14 +1361,31 @@ public final class SettingsRegistry implements SettingsApi {
             return this;
         }
 
-        /** In order within the open section; outside one, above the page's first heading. */
+        /**
+         * The section open on this handle, for {@link #resume} to open again: for settings declared
+         * after init, where the declaration that made the section has long since closed it.
+         */
+        public @Nullable SectionMark openSection() {
+            return section;
+        }
+
+        /** Declarations from here on go at the end of {@code mark}, which this group declared earlier. */
+        public Group resume(SectionMark mark) {
+            if (!items.contains(mark)) throw new IllegalArgumentException("Section " + mark.title() + " is not on " + modId + "'s page");
+            section = mark;
+            return this;
+        }
+
+        /**
+         * In order at the end of the open section, before the heading after it; outside one, above
+         * the page's first heading.
+         */
         private void place(Object item) {
-            if (section == null) {
-                for (int i = 0; i < items.size(); i++) {
-                    if (items.get(i) instanceof SectionMark) {
-                        items.add(i, item);
-                        return;
-                    }
+            int from = section == null ? 0 : items.indexOf(section) + 1;
+            for (int i = from; i < items.size(); i++) {
+                if (items.get(i) instanceof SectionMark) {
+                    items.add(i, item);
+                    return;
                 }
             }
             items.add(item);
@@ -1589,6 +1606,11 @@ public final class SettingsRegistry implements SettingsApi {
 
         public String label() {
             return label;
+        }
+
+        /** The heading this setting sits under on its page, or null above the first. */
+        public @Nullable String sectionTitle() {
+            return section == null ? null : section.title();
         }
 
         abstract String encode(T value);

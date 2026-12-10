@@ -1523,6 +1523,81 @@ the one place that waits it out, so a listener may teleport freely.
 Hooks are asked often, so answer cheaply; one that throws is logged once and counted as no. All of
 it is server-side, and needs nothing new on the client. New in 15.46.
 
+## Dreams
+
+A player who sleeps sometimes wakes somewhere else, their pack put aside, and comes back to their
+bed with it, keeping only what the dream lets them. A mod brings the dream (a dimension, where to
+land, what comes back, what happens there); Pandorical rolls for it, takes the player in, holds
+them, and wakes them, the same way for every dream on the server.
+
+```java
+PandoricalApi.dreams().register(new DreamApi.Dream(
+    MyMod.id("islands"), Component.literal("Floating islands"), MY_DREAM_DIMENSION,
+    true, 50,                                        // dreamed until an op says otherwise; weight 0-100
+    (player, level) -> Landings.arrival(level),      // where they land, or null for nowhere yet
+    stack -> stack.is(MyMod.KEEPSAKE),               // all that comes back
+    DreamApi.Rules.DEFAULT.nightVision(true),
+    new DreamApi.Hooks() {
+        public Component arrived(ServerPlayer player, boolean rejoined, Component said) {
+            return Component.literal("You are dreaming. Only keepsakes come back. U or /wake to wake.");
+        }
+        public Component woke(ServerPlayer player, DreamApi.Waking why, List<ItemStack> kept, Component said) {
+            return kept.isEmpty() ? said : said.copy().append(" Something came back with you.");
+        }
+    }));
+```
+
+Register at init. Each night a player lies down in the overworld, not a spectator, not held by
+any [keeper](#realms-and-visits) or [gate](#gating-play), they are rolled for once (one roll per
+12000 game ticks however often they lie down): the server's chance, plus its growth for every night
+slept without a dream. Three seconds into sleep one dream is picked by weight among those switched
+on, and asked where to land; one with nowhere is put out of the draw and the rest drawn again.
+`arrival` is asked only for the dream picked, as they fall asleep, so it may take a little time
+finding ground; a night with nowhere to land is a night without a dream.
+
+**Going in** puts aside the inventory, the pointer and crafting grid, other mods' added slots,
+the game mode and flight (and effects, unless `keepEffects`) as a [Pack](#realms-and-visits),
+with where they stood as a `Home` and the bed they lay in, all in the player's own save.
+Health and hunger stay as they lay down. `Rules` sets the game mode dreamed in (survival unless
+said; null leaves theirs), flight, night vision for the length of the dream, whether a death
+wakes them, and how far below the dream's floor a fall does.
+
+**Waking** comes by the wake key (`pandorical:wake`, U by default), `/wake`, a blow that would
+kill (they wake alive, as they lay down), a fall below the floor, a teleport out by anyone, or
+`visits().leave(player, OUTRANKED)` from a mod with somewhere they have to be. The pack comes back
+with `replace`: what they carry in the dream is gone but for the keepsakes, which come back after
+their own things. Woken by key, command, death or fall while it is still dark, they are laid back
+in their bed. `hooks.woke` is told why, with copies of what came back, and gives the line for the
+action bar.
+
+A dream's dimension is registered as a `HOLDS_PACK` realm, so mail, homes and waypoints treat it
+as the suite treats any world that holds people's things. It is not `DOORS_ONLY`: a teleport out
+is a waking, which is the way out every dream takes.
+
+```java
+if (PandoricalApi.dreams().dreaming(player, ISLANDS)) { /* in this dream, held to its rules */ }
+DreamApi.Dream dream = PandoricalApi.dreams().dreamOf(player);       // or null
+PandoricalApi.dreams().dreamNow(player, ISLANDS);                    // in now, for a command or a test; null picks by weight
+PandoricalApi.dreams().wake(player, DreamApi.Waking.PLAYER);
+```
+
+A dreamer counts as asleep in the world they lay down in: for the vanilla night skip and its
+sleeping percentage, and for a night sped up by sleeping. Alone on the server, a dreamer's night
+passes as a sleeper's would.
+
+Ops set it all on Pandorical's settings page, under **Dreams**: dreams on or off (off until an op
+says), the chance per night, the growth per dreamless night, and for each dream registered, whether
+it is dreamed and its weight against the others. The dream's settings are declared as it
+registers, so they appear for any dream registered at init.
+
+A mod moving its own dreams onto this hands over what it kept: `adopt(player, Dreamer)` at the
+player's join for anyone it had dreaming (from then on Pandorical holds and wakes them),
+`adoptNights(player, dry, lastRolled)` for their nights, and `carryOver(server, on, chance, growth)`
+for an op's old values, each taken only where Pandorical holds none yet.
+
+Hooks are asked often, so answer cheaply; one that throws is logged once and skipped. All of it is
+server-side. New in 15.46.
+
 ## Gating play
 
 A mod that holds a player short of play - a pen at the spawn until a password is said, a rules
