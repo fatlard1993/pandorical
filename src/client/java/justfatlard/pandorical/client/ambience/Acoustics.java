@@ -1,0 +1,166 @@
+package justfatlard.pandorical.client.ambience;
+
+import com.mojang.blaze3d.audio.Channel;
+import justfatlard.pandorical.Pandorical;
+import justfatlard.pandorical.client.mixin.ChannelAccessor;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.ALC10;
+import org.lwjgl.openal.EXTEfx;
+
+/**
+ * Echo and muffling: OpenAL's effects extension, which vanilla never touches, giving every sound
+ * in the world the room it is heard in. One reverb, sized by the surroundings the ambience already
+ * surveys, from a dry open field to a ringing cavern; and each sound muffled by the solid blocks
+ * between it and the listener, and by water when the listener is under it.
+ *
+ * <p>Sounds that follow the listener (music, the interface, the ambience's own beds) are left as
+ * they are. Off when Sound Physics Remastered is installed, which does all this and more.
+ *
+ * <p>Every OpenAL call is made on the sound engine's own thread, inside a channel's setup; the
+ * room is worked out on the game thread and handed over as plain numbers.
+ */
+public final class Acoustics {
+    private Acoustics() {}
+
+    /** Sound Physics Remastered's id; with it installed this stands aside. */
+    public static final boolean SOUND_PHYSICS = FabricLoader.getInstance().isModLoaded("sound_physics_remastered");
+
+    /** Past this many blocks a sound is not looked through for walls; it is far enough off to be muffled by distance. */
+    private static final double OCCLUSION_REACH = 48.0;
+    /** Each solid block between takes this much of the treble; this much is left at most. */
+    private static final float PER_BLOCK = 0.2F;
+    private static final float MOST_MUFFLED = 0.12F;
+    private static final float UNDERWATER = 0.25F;
+
+    /** The room, set on the game thread, read on the sound thread. */
+    private static volatile float decay = 0.5F;
+    private static volatile float send = 0.0F;
+    private static volatile boolean submerged = false;
+    /** Bumped each time the room changes, so the sound thread knows to update the effect. */
+    private static volatile int roomVersion = 0;
+
+    // Sound thread only.
+    private static long context;
+    private static boolean supported;
+    private static int slot, effect, filter;
+    private static int appliedVersion = -1;
+
+    public static boolean active() {
+        return !SOUND_PHYSICS && Ambience.on() && Ambience.acoustics();
+    }
+
+    /** Sizes the room from what the ambience surveyed. Called whenever the survey runs, and when it stops. */
+    static void hear(Surroundings s) {
+        float enclosed = Math.clamp(1.0F - s.get("open"), 0.0F, 1.0F);
+        float cavern = s.get("cavern");
+        float indoors = s.get("indoors");
+        float newDecay = 0.4F + cavern * 3.6F + indoors * 0.5F + s.get("underground") * 0.6F;
+        float newSend = active() ? enclosed * (0.12F + cavern * 0.55F + indoors * 0.08F) : 0.0F;
+        boolean newSubmerged = active() && s.is("submerged");
+        if (Math.abs(newDecay - decay) > 0.05F || Math.abs(newSend - send) > 0.01F || newSubmerged != submerged) {
+            decay = newDecay;
+            send = newSend;
+            submerged = newSubmerged;
+            roomVersion++;
+        }
+    }
+
+    /**
+     * What a sound about to play should get, worked out on the game thread: the share of its treble
+     * left after walls and water, or a negative number to leave it alone.
+     */
+    public static float clarity(SoundInstance instance) {
+        if (!active() || instance.isRelative() || instance.getSource() == SoundSource.MUSIC
+            || instance.getSource() == SoundSource.UI) return -1.0F;
+        Minecraft client = Minecraft.getInstance();
+        ClientLevel level = client.level;
+        if (level == null) return -1.0F;
+        Vec3 ear = client.gameRenderer.mainCamera().position();
+        Vec3 from = new Vec3(instance.getX(), instance.getY(), instance.getZ());
+        float clarity = 1.0F;
+        double distance = ear.distanceTo(from);
+        if (distance <= OCCLUSION_REACH) clarity -= PER_BLOCK * wallsBetween(level, ear, from, distance);
+        if (submerged) clarity = Math.min(clarity, UNDERWATER);
+        return Math.max(clarity, MOST_MUFFLED);
+    }
+
+    /** Solid blocks a straight line from the ear to the sound passes through, not counting the one the sound is in. */
+    private static int wallsBetween(ClientLevel level, Vec3 ear, Vec3 from, double distance) {
+        int walls = 0;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos source = BlockPos.containing(from);
+        long last = Long.MIN_VALUE;
+        int steps = (int) Math.ceil(distance * 2);
+        for (int i = 1; i < steps; i++) {
+            Vec3 point = ear.lerp(from, i / (double) steps);
+            at.set(point.x, point.y, point.z);
+            long key = at.asLong();
+            if (key == last || at.equals(source)) continue;
+            last = key;
+            if (level.getBlockState(at).isSolidRender() && ++walls >= 5) break;
+        }
+        return walls;
+    }
+
+    /** On the sound thread, as a sound's channel is set up: its share of the room and its muffling. */
+    public static void apply(Channel channel, float clarity) {
+        // Never set up and not wanted: vanilla's sound, untouched, without making anything.
+        if (clarity < 0.0F && context == 0) return;
+        if (!ready()) return;
+        int source = ((ChannelAccessor) channel).pandorical$source();
+        // The room moves for every sound still ringing in it, so it is updated on any sound's setup.
+        if (appliedVersion != roomVersion) {
+            appliedVersion = roomVersion;
+            EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_DECAY_TIME, Math.clamp(decay, 0.1F, 20.0F));
+            EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_GAINHF, submerged ? 0.2F : 0.85F);
+            EXTEfx.alAuxiliaryEffectSloti(slot, EXTEfx.AL_EFFECTSLOT_EFFECT, effect);
+            EXTEfx.alAuxiliaryEffectSlotf(slot, EXTEfx.AL_EFFECTSLOT_GAIN, Math.clamp(send, 0.0F, 1.0F));
+        }
+        if (clarity < 0.0F) {
+            AL10.alSourcei(source, EXTEfx.AL_DIRECT_FILTER, EXTEfx.AL_FILTER_NULL);
+            org.lwjgl.openal.AL11.alSource3i(source, EXTEfx.AL_AUXILIARY_SEND_FILTER, EXTEfx.AL_EFFECTSLOT_NULL, 0, EXTEfx.AL_FILTER_NULL);
+            return;
+        }
+        EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAIN, 1.0F);
+        EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAINHF, clarity);
+        AL10.alSourcei(source, EXTEfx.AL_DIRECT_FILTER, filter);
+        org.lwjgl.openal.AL11.alSource3i(source, EXTEfx.AL_AUXILIARY_SEND_FILTER, slot, 0, EXTEfx.AL_FILTER_NULL);
+    }
+
+    /** Makes the effect, its slot and the filter for the sound engine's current context, once per context. */
+    private static boolean ready() {
+        long current = ALC10.alcGetCurrentContext();
+        if (current == 0) return false;
+        if (current == context) return supported;
+        context = current;
+        appliedVersion = -1;
+        long device = ALC10.alcGetContextsDevice(current);
+        supported = ALC10.alcIsExtensionPresent(device, "ALC_EXT_EFX");
+        if (!supported) {
+            Pandorical.LOGGER.info("[pandorical] this sound device has no effects extension; no echo or muffling");
+            return false;
+        }
+        slot = EXTEfx.alGenAuxiliaryEffectSlots();
+        effect = EXTEfx.alGenEffects();
+        EXTEfx.alEffecti(effect, EXTEfx.AL_EFFECT_TYPE, EXTEfx.AL_EFFECT_REVERB);
+        EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_DENSITY, 0.8F);
+        EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_DIFFUSION, 0.9F);
+        EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_GAIN, 0.6F);
+        EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_REFLECTIONS_GAIN, 0.4F);
+        EXTEfx.alEffectf(effect, EXTEfx.AL_REVERB_LATE_REVERB_GAIN, 1.0F);
+        filter = EXTEfx.alGenFilters();
+        EXTEfx.alFilteri(filter, EXTEfx.AL_FILTER_TYPE, EXTEfx.AL_FILTER_LOWPASS);
+        if (AL10.alGetError() != AL10.AL_NO_ERROR) {
+            Pandorical.LOGGER.warn("[pandorical] the sound device refused the echo effect; no echo or muffling");
+            supported = false;
+        }
+        return supported;
+    }
+}

@@ -56,12 +56,14 @@ public final class Ambience {
     private static final String VOLUME = "ambience_volume";
     private static final String READOUT = "ambience_readout";
     private static final String WEIGHT = "ambience_weight";
+    private static final String THUNDER = "ambience_thunder";
+    private static final String ACOUSTICS = "ambience_acoustics";
     private static final int SURVEY_TICKS = 40;
     private static final int CALL_TICKS = 20;
     /** How long birds sing out after rain, in ticks. */
     private static final int AFTER_RAIN_TICKS = 1200;
 
-    private static Boolean on, readout, weight;
+    private static Boolean on, readout, weight, thunder, acoustics;
     private static Double volume;
     private static final Map<Strand.Family, Boolean> families = new EnumMap<>(Strand.Family.class);
 
@@ -100,6 +102,16 @@ public final class Ambience {
                 "Your own footsteps land heavier sprinting and lower in tough armor; the one setting here that changes a vanilla sound",
                 Ambience::weight, Ambience::setWeight)
             .defaultsTo(true).enabledWhen(Ambience::on);
+        group.toggle(THUNDER, "Thunder from afar",
+                "Thunder arrives late by the strike's distance, quieter and lower the further off it was; this changes a vanilla sound",
+                Ambience::distantThunder, Ambience::setDistantThunder)
+            .defaultsTo(true).enabledWhen(Ambience::on);
+        if (!Acoustics.SOUND_PHYSICS) {
+            group.toggle(ACOUSTICS, "Echo and muffling",
+                    "Every sound in the world rings in the room you hear it from, caves long and halls short, and comes through walls and water muffled",
+                    Ambience::acoustics, Ambience::setAcoustics)
+                .defaultsTo(true).enabledWhen(Ambience::on);
+        }
         group.toggle(READOUT, "Show what's playing", "A list in the corner of the screen of where you are and each sound's share, for tuning",
                 Ambience::readout, Ambience::setReadout)
             .defaultsTo(false).enabledWhen(Ambience::on);
@@ -124,6 +136,7 @@ public final class Ambience {
         ticks++;
         if (ticks % SURVEY_TICKS == 0 || surroundings == Surroundings.NOWHERE) {
             surroundings = Surroundings.survey(client.level, player, random, surroundings);
+            Acoustics.hear(surroundings);
         }
         moveWeather(client.level.getRainLevel(1.0F));
         moveBody(player);
@@ -230,7 +243,7 @@ public final class Ambience {
         play(client, strand.sound(), loudness, pitch, from, 0);
 
         float cavern = surroundings.get("cavern");
-        if (cavern > 0.25F) {
+        if (cavern > 0.25F && !Acoustics.active()) {
             Vec3 opposite = eye.subtract(from.subtract(eye));
             play(client, strand.sound(), loudness * 0.35F * cavern, pitch, opposite, 3 + Math.round(cavern * 6));
         }
@@ -417,6 +430,7 @@ public final class Ambience {
     private static void silence() {
         for (Bed bed : beds.values()) bed.target = 0.0F;
         surroundings = Surroundings.NOWHERE;
+        Acoustics.hear(surroundings);
     }
 
     /** What the last look around found; for tests and the readout. */
@@ -498,6 +512,28 @@ public final class Ambience {
     private static void setReadout(boolean value) {
         readout = value;
         ClientPrefs.set(READOUT, value);
+    }
+
+    /** True when thunder should roll in from afar. */
+    public static boolean distantThunder() {
+        if (thunder == null) thunder = ClientPrefs.getBoolean(THUNDER, true);
+        return on() && thunder;
+    }
+
+    private static void setDistantThunder(boolean value) {
+        thunder = value;
+        ClientPrefs.set(THUNDER, value);
+    }
+
+    /** The echo and muffling setting itself; {@link Acoustics#active} says whether they are in use. */
+    static boolean acoustics() {
+        if (acoustics == null) acoustics = ClientPrefs.getBoolean(ACOUSTICS, true);
+        return acoustics;
+    }
+
+    private static void setAcoustics(boolean value) {
+        acoustics = value;
+        ClientPrefs.set(ACOUSTICS, value);
     }
 
     private static boolean weight() {
