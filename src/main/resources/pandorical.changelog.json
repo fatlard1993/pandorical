@@ -4,6 +4,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.46.2": [
+      "Clothes a mod puts on a villager are drawn over its profession's robe and badge, not hidden under them."
+    ],
     "15.46.1": [
       "Richer ambience warns of real danger from afar and hears villages: a warden within 96 blocks is felt as a faint heartbeat through the stone, a living wither moans in the distance, the ender dragon's growl carries across the end, a village of five or more waking villagers murmurs from where they are and quietens as they go to bed, and servers and mods share the moods calm, tense, stormy and silent, which operators can give a zone.",
       "A server's blocks sound of themselves to the player on them too: their own steps, hits, breaks, falls and placements played the sounds of the block they were built from (a rail, a door, snow, stone), while everyone else heard the real block.",
