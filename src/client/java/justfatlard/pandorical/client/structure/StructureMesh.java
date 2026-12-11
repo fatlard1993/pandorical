@@ -78,10 +78,10 @@ public final class StructureMesh implements AutoCloseable {
 	}
 
 	/** What a mesh was baked from; any change bakes it again. */
-	record Key(int revision, float scale, ClientLevel level, BlockStateModelSet models, boolean ambientOcclusion, boolean cutoutLeaves) {
+	record Key(int revision, float scale, int textureSpan, ClientLevel level, BlockStateModelSet models, boolean ambientOcclusion, boolean cutoutLeaves) {
 		static Key of(ClientStructure structure, ClientLevel level) {
 			Minecraft mc = Minecraft.getInstance();
-			return new Key(structure.revision(), structure.scale, level, mc.getModelManager().getBlockStateModelSet(),
+			return new Key(structure.revision(), structure.scale, structure.textureSpan, level, mc.getModelManager().getBlockStateModelSet(),
 				mc.options.ambientOcclusion().get(), mc.options.cutoutLeaves().get());
 		}
 	}
@@ -298,7 +298,7 @@ public final class StructureMesh implements AutoCloseable {
 			Sink sink = new Sink(
 				new BufferBuilder(solidBytes, PrimitiveTopology.QUADS, RenderTypes.solidMovingBlock().format()),
 				new BufferBuilder(cutoutBytes, PrimitiveTopology.QUADS, RenderTypes.cutoutMovingBlock().format()),
-				scale);
+				scale, key.textureSpan());
 			IntArrayList litAt = new IntArrayList();
 			IntArrayList litWith = new IntArrayList();
 			BlockPos.MutableBlockPos world = new BlockPos.MutableBlockPos();
@@ -317,7 +317,7 @@ public final class StructureMesh implements AutoCloseable {
 				} else {
 					if (StructureRenderer.DrawList.walledIn(blocks, drawings, rel, state)) continue;
 					BlockPos at = new BlockPos(rel.x(), rel.y(), rel.z());
-					sink.block(ModelBlockRenderer.forceOpaque(key.cutoutLeaves(), state));
+					sink.block(state, ModelBlockRenderer.forceOpaque(key.cutoutLeaves(), state));
 					blockRenderer.tesselateBlock(sink, rel.x(), rel.y(), rel.z(), view, at, state, models.get(state), state.getSeed(at));
 				}
 				if (sink.quads == before) continue;
@@ -418,22 +418,28 @@ public final class StructureMesh implements AutoCloseable {
 		final BufferBuilder cutout;
 		final Translucent translucent = new Translucent();
 		private final float scale;
+		/** How many blocks one copy of a texture spans; 1 leaves every quad as it is. */
+		private final int textureSpan;
 		int quads;
 		/** Whether any quad takes a tint, so the biome under the structure matters to it. */
 		boolean tinted;
 		private boolean opaque;
 		private PoseStack.@Nullable Pose cellPose;
+		/** The shape of the block whose quads are coming, which a quad must lie in to take the texture span. */
+		private net.minecraft.world.phys.@Nullable AABB within;
 		private final PoseStack placed = new PoseStack();
 
-		Sink(BufferBuilder solid, BufferBuilder cutout, float scale) {
+		Sink(BufferBuilder solid, BufferBuilder cutout, float scale, int textureSpan) {
 			this.solid = solid;
 			this.cutout = cutout;
 			this.scale = scale;
+			this.textureSpan = textureSpan;
 		}
 
-		void block(boolean forceOpaque) {
+		void block(BlockState state, boolean forceOpaque) {
 			this.opaque = forceOpaque;
 			this.cellPose = null;
+			this.within = textureSpan > 1 ? TextureSpan.bounds(state) : null;
 		}
 
 		void cell(PoseStack pose, boolean forceOpaque) {
@@ -451,6 +457,10 @@ public final class StructureMesh implements AutoCloseable {
 			};
 			quads++;
 			if (quad.materialInfo().isTinted()) tinted = true;
+			// A block's quads arrive at its whole-number place; a cell's at nought, under its own pose.
+			if (textureSpan > 1 && cellPose == null) {
+				quad = TextureSpan.project(quad, within, Math.round(x), Math.round(y), Math.round(z), textureSpan);
+			}
 			placed.setIdentity();
 			if (scale != 1.0F) placed.scale(scale, scale, scale);
 			if (cellPose != null) placed.mulPose(cellPose.pose());

@@ -188,6 +188,8 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 						net.minecraft.world.level.block.RotatedPillarBlock.AXIS, net.minecraft.core.Direction.Axis.X))))));
 		out.put("set_structure_scale", encode(justfatlard.pandorical.protocol.SetStructureScaleS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.SetStructureScaleS2C("mymod:ship", 0.5F)));
+		out.put("set_structure_texture_span", encode(justfatlard.pandorical.protocol.SetStructureTextureSpanS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.SetStructureTextureSpanS2C("mymod:ship", 8)));
 		out.put("structure_drawings", encode(justfatlard.pandorical.protocol.SetStructureDrawingsS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.SetStructureDrawingsS2C("mymod:ship", List.of(
 				new justfatlard.pandorical.protocol.SetStructureDrawingsS2C.Entry(1, -2, 3, 2, 1,

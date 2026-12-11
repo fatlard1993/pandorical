@@ -568,6 +568,9 @@ public class PandoricalClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.SetStructureScaleS2C.TYPE, (payload, context) -> {
             context.client().execute(() -> StructureManager.handleSetScale(payload));
         });
+        ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.SetStructureTextureSpanS2C.TYPE, (payload, context) -> {
+            context.client().execute(() -> StructureManager.handleSetTextureSpan(payload));
+        });
         ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.SetStructureDrawingsS2C.TYPE, (payload, context) -> {
             context.client().execute(() -> StructureManager.handleSetDrawings(payload));
         });

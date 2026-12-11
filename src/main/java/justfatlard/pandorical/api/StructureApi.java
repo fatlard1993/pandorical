@@ -108,6 +108,21 @@ public interface StructureApi {
     void setScale(String structureId, float scale);
 
     /**
+     * How many of the structure's blocks one copy of a texture spans, along each side: 1, the
+     * default, draws every block with its own textures; 8 cuts one copy across each 8 by 8 by 8
+     * of them, so a structure scaled to an eighth reads as one block carved to its shape, the way
+     * a slab or a stair is cut from a full block's texture, rather than as many tiny blocks.
+     *
+     * <p>Only faces that are a slice of their block take the span: cube faces, slabs, stairs,
+     * panes, carpets and their like. A face that is a picture of its own (a torch, a flower, a
+     * fence post) keeps its texture as it is. Sent to clients that read it; any other draws every
+     * block with its own textures. Like the scale, set it again after every {@link #spawn}.
+     *
+     * @param span at least 1
+     */
+    void setTextureSpan(String structureId, int span);
+
+    /**
      * Who draws which blocks as a build: register a provider for blocks your mod owns, or make
      * entries through it for blocks your structure carries. A {@link BlockEntry} with a drawing
      * reaches clients with the {@code "structure_cells"} capability as that build, at 1/n of its

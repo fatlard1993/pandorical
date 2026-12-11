@@ -11,6 +11,7 @@ import justfatlard.pandorical.api.StructurePose;
 import justfatlard.pandorical.protocol.DespawnStructureS2C;
 import justfatlard.pandorical.protocol.SetStructureDrawingsS2C;
 import justfatlard.pandorical.protocol.SetStructureDryS2C;
+import justfatlard.pandorical.protocol.SetStructureTextureSpanS2C;
 import justfatlard.pandorical.protocol.SetStructureVisibleS2C;
 import justfatlard.pandorical.protocol.SetStructureWalkableS2C;
 import justfatlard.pandorical.protocol.SpawnStructureS2C;
@@ -48,6 +49,7 @@ public final class StructureRegistry implements StructureApi {
 		boolean walkable;
 		DryCells dry = new DryCells(List.of());
 		float scale = 1.0F;
+		int textureSpan = 1;
 		/** How far from the pose's origin, across, and how low and high, any block reaches; see {@link #bound}. */
 		double reachSq;
 		int minY;
@@ -514,6 +516,19 @@ public final class StructureRegistry implements StructureApi {
 		}
 	}
 
+	@Override
+	public void setTextureSpan(String structureId, int span) {
+		if (span < 1) throw new IllegalArgumentException("a structure's texture span must be at least 1: " + span);
+		StructureState state = structures.get(structureId);
+		if (state == null || state.textureSpan == span) return;
+		state.textureSpan = span;
+
+		SetStructureTextureSpanS2C packet = new SetStructureTextureSpanS2C(structureId, span);
+		for (ServerPlayer player : PlayerLookup.tracking(state.anchorEntity)) {
+			if (ServerPlayNetworking.canSend(player, SetStructureTextureSpanS2C.TYPE)) ServerPlayNetworking.send(player, packet);
+		}
+	}
+
 	private static SetStructureDryS2C dryPacket(String structureId, DryCells dry) {
 		return new SetStructureDryS2C(structureId, dry.cells().stream()
 			.map(p -> new StructureRelPos(p.x(), p.y(), p.z()))
@@ -548,6 +563,9 @@ public final class StructureRegistry implements StructureApi {
 				}
 				if (entry.getValue().scale != 1.0F && PandoricalApi.hasCapability(player, Capabilities.SCALED_STRUCTURES)) {
 					ServerPlayNetworking.send(player, new justfatlard.pandorical.protocol.SetStructureScaleS2C(entry.getKey(), entry.getValue().scale));
+				}
+				if (entry.getValue().textureSpan != 1 && ServerPlayNetworking.canSend(player, SetStructureTextureSpanS2C.TYPE)) {
+					ServerPlayNetworking.send(player, new SetStructureTextureSpanS2C(entry.getKey(), entry.getValue().textureSpan));
 				}
 			}
 		}
