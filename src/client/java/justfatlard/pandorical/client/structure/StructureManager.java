@@ -100,6 +100,12 @@ public final class StructureManager {
         structure.scale = payload.scale();
     }
 
+    public static void handleSetTextureSpan(justfatlard.pandorical.protocol.SetStructureTextureSpanS2C payload) {
+        ClientStructure structure = structures.get(payload.structureId());
+        if (structure == null) return;
+        structure.textureSpan = Math.max(1, payload.span());
+    }
+
     /** Each drawing culled and turned here, once, not as it is drawn. */
     public static void handleSetDrawings(justfatlard.pandorical.protocol.SetStructureDrawingsS2C payload) {
         ClientStructure structure = structures.get(payload.structureId());
@@ -175,6 +181,8 @@ public final class StructureManager {
         public DryCells dry = new DryCells(java.util.List.of());
         /** How large it is drawn; see {@link StructureRenderer}. */
         public float scale = 1.0F;
+        /** How many of its blocks one copy of a texture spans; see {@link TextureSpan}. */
+        public int textureSpan = 1;
 
         /** Ticks a hidden walkable structure stays solid; see {@link StructureDecks#hidden}. */
         int solidTicks;

@@ -11,6 +11,12 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.model.BlockDisplayContext;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.Direction;
+import justfatlard.pandorical.client.mixin.BlockModelRenderStateAccessor;
+import justfatlard.pandorical.client.structure.TextureSpan;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.NbtOps;
@@ -34,7 +40,9 @@ import java.util.function.Consumer;
  * <p>The item model names the custom data key. Under it: {@code n}, an optional {@code height}
  * (default {@code n}, for builds shorter than they are wide, such as a slab), {@code palette}, a
  * list of block states, and {@code cells}, one byte per cell indexing the palette from 1, 0 for
- * air, x fastest, then z, then y. A stack without that data, or with data that does not parse,
+ * air, x fastest, then z, then y; and an optional {@code texture_span} (default 1), how many cells
+ * one copy of a texture spans, as {@link justfatlard.pandorical.api.StructureApi#setTextureSpan}
+ * draws a structure. A stack without that data, or with data that does not parse,
  * draws nothing; wrap the model in a {@code minecraft:condition} to give it a fallback.
  */
 public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRenderer.Cells> {
@@ -55,14 +63,15 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
         Codec.intRange(1, MAX_SIZE).fieldOf("n").forGetter(Raw::n),
         Codec.intRange(1, MAX_SIZE).optionalFieldOf("height").forGetter(r -> java.util.Optional.of(r.height())),
         BlockState.CODEC.listOf().fieldOf("palette").forGetter(Raw::palette),
-        Codec.BYTE_BUFFER.fieldOf("cells").forGetter(r -> ByteBuffer.wrap(r.cells()))
-    ).apply(i, (n, height, palette, cells) -> {
+        Codec.BYTE_BUFFER.fieldOf("cells").forGetter(r -> ByteBuffer.wrap(r.cells())),
+        Codec.intRange(1, MAX_SIZE).optionalFieldOf("texture_span", 1).forGetter(Raw::textureSpan)
+    ).apply(i, (n, height, palette, cells, textureSpan) -> {
         byte[] bytes = new byte[cells.remaining()];
         cells.duplicate().get(bytes);
-        return new Raw(n, height.orElse(n), palette, bytes);
+        return new Raw(n, height.orElse(n), palette, bytes, textureSpan);
     }));
 
-    private record Raw(int n, int height, List<BlockState> palette, byte[] cells) {}
+    private record Raw(int n, int height, List<BlockState> palette, byte[] cells, int textureSpan) {}
 
     /** One cell that shows from outside, where it stands in the build. */
     public record Cell(int x, int y, int z, BlockState state) {}
@@ -71,10 +80,20 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
     public static final class Cells {
         final int n;
         final List<Cell> showing;
+        /** How many cells one copy of a texture spans; see {@link TextureSpan}. */
+        final int textureSpan;
+        /** Each showing cell's model parts as last drawn with the span, kept while the models are the same. */
+        private final SpannedPart[][] spanned;
 
         Cells(int n, List<Cell> showing) {
+            this(n, showing, 1);
+        }
+
+        Cells(int n, List<Cell> showing, int textureSpan) {
             this.n = n;
             this.showing = showing;
+            this.textureSpan = textureSpan;
+            this.spanned = textureSpan > 1 ? new SpannedPart[showing.size()][] : null;
         }
 
         public int size() {
@@ -118,7 +137,8 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
         Raw raw = RAW.parse(NbtOps.INSTANCE, tag).result().orElse(null);
         if (raw == null) return NONE;
         Cells cells = cull(raw.n(), raw.height(), raw.palette(), raw.cells());
-        return cells == null ? NONE : cells;
+        if (cells == null) return NONE;
+        return raw.textureSpan() > 1 ? new Cells(cells.n, cells.showing, raw.textureSpan()) : cells;
     }
 
     /**
@@ -159,15 +179,77 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
         float scale = 1.0F / cells.n;
         poseStack.pushPose();
         poseStack.scale(scale, scale, scale);
-        for (Cell cell : cells.showing) {
+        for (int i = 0; i < cells.showing.size(); i++) {
+            Cell cell = cells.showing.get(i);
             poseStack.pushPose();
             poseStack.translate(cell.x(), cell.y(), cell.z());
             scratch.clear();
             resolver.update(scratch, cell.state(), DISPLAY);
+            if (cells.spanned != null) span(cells, i, cell);
             scratch.submit(poseStack, collector, light, overlay, outlineColor);
             poseStack.popPose();
         }
         poseStack.popPose();
+    }
+
+    /** The cell's model parts swapped for their textures cut across the span, made once per part. */
+    private void span(Cells cells, int index, Cell cell) {
+        List<BlockStateModelPart> parts = ((BlockModelRenderStateAccessor) scratch).pandorical$modelParts();
+        if (parts == null) return;
+        SpannedPart[] kept = cells.spanned[index];
+        if (kept == null || kept.length != parts.size()) kept = cells.spanned[index] = new SpannedPart[parts.size()];
+        for (int p = 0; p < parts.size(); p++) {
+            BlockStateModelPart part = parts.get(p);
+            if (kept[p] == null || kept[p].part != part) kept[p] = new SpannedPart(part, TextureSpan.bounds(cell.state()), cell.x(), cell.y(), cell.z(), cells.textureSpan);
+            parts.set(p, kept[p]);
+        }
+    }
+
+    /** A model part whose slices of the block take their part of a texture spanning several cells. */
+    private static final class SpannedPart implements BlockStateModelPart {
+        final BlockStateModelPart part;
+        private final net.minecraft.world.phys.@Nullable AABB within;
+        private final int x, y, z, span;
+        /** Per side, then the quads facing no side, projected as first asked for. */
+        @SuppressWarnings("unchecked")
+        private final List<BakedQuad>[] quads = new List[Direction.values().length + 1];
+
+        SpannedPart(BlockStateModelPart part, net.minecraft.world.phys.@Nullable AABB within, int x, int y, int z, int span) {
+            this.part = part;
+            this.within = within;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.span = span;
+        }
+
+        @Override
+        public List<BakedQuad> getQuads(@Nullable Direction side) {
+            int at = side == null ? quads.length - 1 : side.ordinal();
+            List<BakedQuad> made = quads[at];
+            if (made == null) {
+                List<BakedQuad> own = part.getQuads(side);
+                List<BakedQuad> projected = new ArrayList<>(own.size());
+                for (BakedQuad quad : own) projected.add(TextureSpan.project(quad, within, x, y, z, span));
+                made = quads[at] = List.copyOf(projected);
+            }
+            return made;
+        }
+
+        @Override
+        public boolean useAmbientOcclusion() {
+            return part.useAmbientOcclusion();
+        }
+
+        @Override
+        public Material.Baked particleMaterial() {
+            return part.particleMaterial();
+        }
+
+        @Override
+        public int materialFlags() {
+            return part.materialFlags();
+        }
     }
 
     @Override
