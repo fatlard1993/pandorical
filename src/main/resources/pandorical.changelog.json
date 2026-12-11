@@ -4,6 +4,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.47.0": [
+      "Places other mods mark show on every map that reads them, the Map++ minimap and Web Map among them: shared places, portals, ships, photos, and Web Map's homes, villages, signs and beacons. A place kept for some players is on nobody else's map, a home is gone while its owner hides from maps, an area Web Map hides has no marks on any map, and a player still held at the gate sees none."
+    ],
     "15.46.2": [
       "Clothes a mod puts on a villager are drawn over its profession's robe and badge, not hidden under them."
     ],
