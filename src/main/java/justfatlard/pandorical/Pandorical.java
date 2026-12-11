@@ -264,6 +264,7 @@ public class Pandorical implements ModInitializer {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(DropsPolicy::takeDropStackerSettings);
         FarSides.register();
         justfatlard.pandorical.entitykind.EntityKinds.registerCheck();
+        justfatlard.pandorical.npc.Npcs.register();
 
         LOGGER.info("Pandorical initialized — protocol v{}, server-only namespaces: {}",
             PROTOCOL_VERSION,
