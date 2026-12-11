@@ -72,6 +72,10 @@ public final class DreamsCome implements FabricClientGameTest {
 			part(session, complaints, "outranked", () -> outranked(session));
 			part(session, complaints, "teleported", () -> teleported(session));
 			part(session, complaints, "asleep", () -> asleep(session));
+			// Other mods' dreams, switched off for these parts, back as they were for whoever runs next.
+			session.onServer(server -> {
+				for (DreamApi.Dream dream : PandoricalApi.dreams().all()) reset((SettingsRegistry) PandoricalApi.settings(), session.player(), "dream." + key(dream.id()));
+			});
 			check(complaints.isEmpty(), String.join("; ", complaints));
 			System.out.println("[pandorical-test] dreams come passed");
 		});
@@ -108,9 +112,14 @@ public final class DreamsCome implements FabricClientGameTest {
 		now.setHealth(now.getMaxHealth());
 		SettingsRegistry settings = (SettingsRegistry) PandoricalApi.settings();
 		for (String key : new String[] {"dreams", "dreamChance", "dreamChanceGrowth"}) reset(settings, now, key);
-		for (Identifier dream : List.of(DreamContent.MEADOW, DreamContent.FOG, DreamContent.SHUT, DreamContent.NOWHERE)) {
+		List<Identifier> ours = List.of(DreamContent.MEADOW, DreamContent.FOG, DreamContent.SHUT, DreamContent.NOWHERE);
+		for (Identifier dream : ours) {
 			reset(settings, now, "dream." + key(dream));
 			reset(settings, now, "dreamWeight." + key(dream));
+		}
+		// Only this test's dreams in the draw: run beside other mods, their dreams would take picks and weight.
+		for (DreamApi.Dream dream : PandoricalApi.dreams().all()) {
+			if (!ours.contains(dream.id())) setting(now, "dream." + key(dream.id()), false);
 		}
 		SleepSpeed.choose(server, false);
 	}
