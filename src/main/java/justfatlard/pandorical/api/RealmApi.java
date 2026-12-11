@@ -27,7 +27,13 @@ public interface RealmApi {
 		HOLDS_PACK,
 		/** Entered and left only by its own way in: no teleport, command or other mod's, crosses its edge. */
 		DOORS_ONLY,
-		/** Closed to the outside: nothing is sent in or out of it (mail, parcels, visits by other mods' doors). */
+		/**
+		 * Closed to the outside: nothing is sent in or out of it (mail, parcels, visits by other mods'
+		 * doors). Pandorical does not enforce this, as it does not enforce {@link #HOLDS_PACK}: each
+		 * mod that sends, trades or carries must check it. About a player, ask
+		 * {@link PandoricalApi#isClosed}, which counts a player held at the gate too; about a world,
+		 * {@link RealmApi#has(Level, Trait)}.
+		 */
 		SEALED,
 		/** Its ground is thrown away when it is done with: nothing left there, no home or waypoint set there, is kept. */
 		EPHEMERAL

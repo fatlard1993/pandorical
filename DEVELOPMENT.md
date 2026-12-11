@@ -1426,6 +1426,17 @@ if (PandoricalApi.realms().has(level, RealmApi.Trait.HOLDS_PACK)) return;
 way, `SEALED` takes nothing in or out (mail, parcels, other mods' doors), `EPHEMERAL` throws its
 ground away. `of(dimension)` gives the realm or null; `covers` is asked often, so answer cheaply.
 
+Pandorical enforces only `DOORS_ONLY`. The rest are for each mod to check, `SEALED` included: a
+mod that sends, trades or carries asks. About a player, one call covers both ways of being shut
+off, a sealed realm and a [gate](#gating-play), since a gate's pen need not be a realm at all:
+
+```java
+if (PandoricalApi.isClosed(player)) return; // held at the gate, or in a SEALED realm (new in 15.47)
+```
+
+About a world (a portal's far end, where a trip lands), ask `realms().has(level, RealmApi.Trait.SEALED)`.
+A mod with exceptions of its own asks `isHeld` and the realm separately.
+
 **The pack put aside.** `Pack` is what a door takes and the way out hands back, and `Home` is
 where it puts them down:
 

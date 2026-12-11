@@ -76,7 +76,8 @@
 			"justfatlard.pandorical.gametest.RealmsHold",
 			"justfatlard.pandorical.gametest.LeavingAsked",
 			"justfatlard.pandorical.gametest.PacksComeBack",
-			"justfatlard.pandorical.gametest.DreamsCome"
+			"justfatlard.pandorical.gametest.DreamsCome",
+			"justfatlard.pandorical.gametest.ClosedOff"
 		]
 	},
 	"depends": {
