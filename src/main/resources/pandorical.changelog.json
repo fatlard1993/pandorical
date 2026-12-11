@@ -4,6 +4,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.48.0": [
+      "NPCs are part of Pandorical now: any mod can put a character in the world that walks, talks, runs a program, wears any skin or model and is always found by its name. NPCs made with npcd 0.1 load as they were, with their skins, programs, clicks and errands.",
+      "Pandorical refuses to start beside npcd 0.1.6 or older, which carried its own copy of NPCs; update npcd to 0.2.0."
+    ],
     "15.47.0": [
       "Places other mods mark show on every map that reads them, the Map++ minimap and Web Map among them: shared places, portals, ships, photos, and Web Map's homes, villages, signs and beacons. A place kept for some players is on nobody else's map, a home is gone while its owner hides from maps, an area Web Map hides has no marks on any map, and a player still held at the gate sees none.",
       "Mods ask Pandorical one question to know who is shut off from the rest of the server, a player still waiting at the gate or standing in a sealed world like the spawn lobby, so mail, trades, teleport requests and rides all leave the same people alone.",
