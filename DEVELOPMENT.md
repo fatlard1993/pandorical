@@ -796,6 +796,47 @@ Set over an entity model, the disguise is what is drawn.
 Kept, sent and dropped as entity models are: broadcast off tracking, kept by UUID, dropped on unload,
 so set it again when the entity loads. Sent only to clients that registered `pandorical:entity_disguise`.
 
+
+## NPCs
+
+`PandoricalApi.npcs()` makes and finds non-player characters: somebody a mod can put in the world and count on finding there. An NPC is the game's mannequin made to walk, turn, talk and answer a click. It never despawns, takes no hurt but `/kill` and the void, cannot be shoved, and goes by a **handle** unique on the server, so a quest can send a player to one and know they will be there. Vanilla clients see a mannequin wearing its skin; Pandorical clients see its model or disguise too. [npcd](https://github.com/fatlard1993/npcd) is the in-game tool ops make and script them with; this is the code underneath.
+
+```java
+Npc guide = PandoricalApi.npcs().create(level, pos, 0F, "guide", null);
+guide.setShownName(Component.literal("The Guide"));
+guide.setSkin(new Skin.OfPlayer("Notch"));
+guide.setModel(Identifier.parse("mymod:wizard"), null, 1F);
+
+guide.then(Task.walk(door));
+guide.then(Task.say(Component.literal("This way.")))
+    .thenRun(() -> openTheDoor());
+
+PandoricalApi.npcs().interact().register((npc, player) -> {
+    if (!npc.getHandle().equals("guide")) return InteractionResult.PASS;
+    npc.now(Task.lookAt(player));
+    return InteractionResult.SUCCESS;
+});
+```
+
+- **`now(task)`** drops what it was doing and does this. **`then(task)`** queues it. Both return a `CompletableFuture<Boolean>`: `true` when the task finished, `false` when it failed or was dropped (`task.wasDropped()` tells which).
+- **`Task.call(npc -> ...)`** runs your own code at its place in the queue. Extend `Task` for something that takes time: `start`, `tick` until `DONE` or `FAILED`, and `stop` if it is dropped.
+- **`runProgram(...)`** gives it a program, the language copper golems run (see Programs and workers). Queued tasks come first; the program waits behind them.
+- **`interact()`** hears a right-click. Return anything but `PASS` to answer it; after every listener passes, the program's `on click` lines answer if one matches what the player holds. A listener whose answers belong after the program's asks `npc.answerWithProgram(player)` itself first, as npcd does.
+- **`load()`** hears an NPC come into the world, made or loaded with its chunk. Its queue is empty then, so this is where a mod picks a script back up. **`removed()`** hears one leave for good.
+- **`find(server, handle)`** gives a loaded NPC. **`where(server, handle)`** says where any NPC is or was last seen; **`all(server)`** lists them.
+- **`NpcSkins.fromBytes(server, png, slim)`** keeps a skin image under the world for `npc.setSkin(...)`: a 64x64 PNG, its size read from the header before it is decoded. Where the bytes came from is the caller's; PvP Dimensions' demo guides wear their mod's this way.
+
+| class | what it holds |
+|---|---|
+| `npc.Npc` | the entity: a `Mannequin` adding no synced data, so Pandorical clients run a plain mannequin in its place (`EntityRegistration.base(MANNEQUIN)`) and vanilla clients are sent one. Its look, owner and program are saved |
+| `npc.Npcs` | the entity type `pandorical:npc`, the events, and keeping handles unique as NPCs load |
+| `npc.Task`, `npc.Pathing` | steps of a script; A* over standable blocks, since a mannequin is not a `Mob` and the game's navigation is closed to it |
+| `npc.NpcWorker` | the NPC as the program runner drives it, walking by `Pathing`, with its owner's rights; an NPC with no owner opens only what is open to everyone |
+| `npc.NpcIndex` | every NPC by handle, loaded or not, on the overworld |
+| `npc.Skin`, `npc.NpcSkins` | what it wears; image skins kept under the world by SHA-1 and handed to `SkinApi` once per server life. An image skin's profile carries a UUID made from its hash, and the image is sent before the profile is set, since a client looks a profile up once |
+
+NPCs were npcd's until 15.48.0. Saved ones still load: `LegacyNpcTypeMixin` reads the type `npcd-justfatlard:npc` as `pandorical:npc`, `Npc` reads its old `npcd` part of the save, and holds the clicks and errands npcd kept there, raw, until npcd takes them (`takeLegacy`). The handle index and image skins are read from npcd's old places too.
+
 ## Screen files
 
 A screen can be written as a JSON file rather than built in code: `data/<namespace>/pandorical/screens/<path>.json`,

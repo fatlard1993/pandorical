@@ -390,6 +390,9 @@ public final class PandoricalApi {
     /** A trade screen another mod provides, for handing players things. New in 15.45.1. */
     public static TradeApi trades() { return justfatlard.pandorical.trade.Trades.INSTANCE; }
 
+    /** Non-player characters a mod can put in the world and count on finding there. See {@link NpcApi}. New in 15.48.0. */
+    public static NpcApi npcs() { return justfatlard.pandorical.npc.Npcs.INSTANCE; }
+
     /** Entities drawn as another kind of mob, for a client that can. New in 15.45.1. */
     public static DisguiseApi disguises() { return justfatlard.pandorical.entitymodel.EntityDisguises.INSTANCE; }
 

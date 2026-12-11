@@ -43,6 +43,7 @@
 	},
 	"breaks": {
 		"moredoor-justfatlard": "<=1.0.17",
+		"npcd-justfatlard": "<=0.1.6",
 		"chat_heads": "*",
 		"clumps": "*",
 		"dark-loading-screen": "*",
