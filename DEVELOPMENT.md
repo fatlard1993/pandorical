@@ -1721,6 +1721,50 @@ if (!PandoricalApi.maps().shown(server, player.getUUID())) return;
 
 A map should also leave off spectators and invisible players, which `maps()` does not decide.
 
+### Map markers
+
+A place worth a mark on every map (a shared place, a portal, a ship, a village) is published once by
+the mod that knows it, and drawn by every map that reads them: Map++'s minimap and Web Map today. A
+new kind shows on both without either knowing the mod it came from. Since 15.47.0.
+
+```java
+// The provider: a kind, how a map that has never heard of it draws it, and where they all are now.
+PandoricalApi.maps().markers(
+    new MapMarker.Kind("mymod:camp", "Camps", 0xFFFFAA00, "minecraft:orange_banner"),
+    server -> Camps.all(server).stream()
+        .map(camp -> MapMarker.at("mymod:camp", camp.id(), camp.dimension(), camp.x(), camp.z(), camp.name())
+            .about(camp.owner())                    // gone from maps while the owner hides from maps
+            .onlyFor(camp.members()))               // or leave this off: everyone may see it
+        .toList());
+PandoricalApi.maps().markersChanged("mymod:camp");  // a change worth showing before the next asking
+
+// A map: what this player may see, or what anyone may.
+List<MapMarker> mine = PandoricalApi.maps().markersFor(player);
+List<MapMarker> everyones = PandoricalApi.maps().markersForEveryone(server);
+MapMarker.Kind kind = PandoricalApi.maps().markerKind(marker.kind());
+
+// An area no map may mark.
+PandoricalApi.maps().hideMarkers((dimension, x, z) -> MySecrets.covers(dimension, x, z));
+```
+
+- **The source is asked on the server thread, at most every five seconds**, for every marker of its
+  kind in every dimension, and its answer kept until then. It must not read files or load chunks:
+  keep the places in memory and answer from there. A source that throws has no markers until it
+  answers again, and is logged once.
+- **Pandorical applies the rules every map owes**, so a map cannot forget one: a marker `onlyFor`
+  some players reaches nobody else; one `about` a player is left off while they have turned off
+  "Show me on maps"; one inside an area a hider covers is on no map (a hider that throws hides what
+  it was asked about); and a player still held at the gate (`heldWhile`) is given none.
+- **A map anybody can read** (a web page) reads `markersForEveryone`, which leaves out every marker
+  meant for some players only.
+- **The icon** is one of vanilla's map decoration sprites by id (`minecraft:red_banner`,
+  `minecraft:plains_village`, `minecraft:target_point`), drawn the way vanilla draws a banner on a
+  map; null, or a name the client has no sprite for, draws a small square in the marker's colour, or
+  its kind's.
+- **On a HUD map**, the minimap's `ComponentType.MAP`, the markers go as `PROP_MAP_MARKERS`:
+  `decX,decZ,colourARGB,icon` entries, semicolon-separated, in map decoration units. A client older
+  than 15.47.0 draws none.
+
 ## Programs and workers
 
 Copper Golem Workers' program language runs on any body a mod gives it: a copper golem, an NPC, anything a `LivingEntity` can be. The program is plain data (`justfatlard.pandorical.program`: `Program.parse`, `print`, the steps), testable without the game. The `Runner` carries one out, a step a tick, and decides everything: what to look for, where to walk, when a step is done or the run has failed. The body only answers how it moves, as a `Worker`:

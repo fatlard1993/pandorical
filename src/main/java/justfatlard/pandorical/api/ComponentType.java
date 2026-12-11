@@ -312,6 +312,16 @@ public final class ComponentType {
      * {@link Capabilities#DECLARED_MOTION} glides; an older one draws each update where it lands.
      */
     public static final String PROP_MAP_DOT_KEYS = "mob_keys";
+    /**
+     * Places marked on the map, under the dots: {@code decX,decZ,colourARGB,icon} entries separated by
+     * semicolons, in map decoration units. The icon is one of vanilla's map decorations by id
+     * ({@code minecraft:red_banner}), drawn as vanilla draws a banner on a map, or empty for a small
+     * square in the colour; an icon this client has no sprite for is drawn as the square. What
+     * {@link MapsApi#markersFor} answers is meant to be sent this way. An older client draws none.
+     *
+     * @since 15.47.0
+     */
+    public static final String PROP_MAP_MARKERS = "markers";
 
     // ParticleBurst props
     /** Number of particles in the burst. Default 8. */
