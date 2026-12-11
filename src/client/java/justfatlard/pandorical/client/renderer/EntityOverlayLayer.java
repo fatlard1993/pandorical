@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.state.VillagerDataHolderRenderState;
 import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
@@ -16,6 +17,9 @@ public class EntityOverlayLayer<S extends LivingEntityRenderState, M extends Ent
 
 	// The submit order vanilla body-cover layers such as sheep wool use.
 	private static final int SUBMIT_ORDER = 1;
+	// A villager's biome, profession and level badge are layered at orders 1 to 3, so an overlay
+	// any lower is drawn under its robe and hidden.
+	private static final int VILLAGER_SUBMIT_ORDER = 4;
 	private static final int COLOR_WHITE = -1;
 
 	public EntityOverlayLayer(RenderLayerParent<S, M> parent) {
@@ -30,6 +34,6 @@ public class EntityOverlayLayer<S extends LivingEntityRenderState, M extends Ent
 		if (texture == null || state.isInvisible) return;
 
 		renderColoredCutoutModel(getParentModel(), texture, poseStack, collector, light, state,
-			COLOR_WHITE, SUBMIT_ORDER);
+			COLOR_WHITE, state instanceof VillagerDataHolderRenderState ? VILLAGER_SUBMIT_ORDER : SUBMIT_ORDER);
 	}
 }
