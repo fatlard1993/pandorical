@@ -1,6 +1,7 @@
 package justfatlard.pandorical.maps;
 
 import com.mojang.serialization.Codec;
+import justfatlard.pandorical.api.MapMarker;
 import justfatlard.pandorical.api.MapsApi;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
@@ -11,10 +12,12 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Who has asked not to be shown on maps, kept with the world by UUID, so a map of homes can ask about
@@ -28,6 +31,41 @@ public final class MapVisibility implements MapsApi {
 	@Override
 	public boolean shown(MinecraftServer server, UUID player) {
 		return !Hidden.get(server).players.contains(player);
+	}
+
+	@Override
+	public void markers(MapMarker.Kind kind, Function<MinecraftServer, ? extends Collection<MapMarker>> source) {
+		MapMarkers.publish(kind, source);
+	}
+
+	@Override
+	public void markersChanged(String kind) {
+		MapMarkers.changed(kind);
+	}
+
+	@Override
+	public void hideMarkers(MarkerHider hider) {
+		MapMarkers.hide(hider);
+	}
+
+	@Override
+	public List<MapMarker> markersFor(ServerPlayer viewer) {
+		return MapMarkers.forViewer(viewer);
+	}
+
+	@Override
+	public List<MapMarker> markersForEveryone(MinecraftServer server) {
+		return MapMarkers.forEveryone(server);
+	}
+
+	@Override
+	public List<MapMarker.Kind> markerKinds() {
+		return MapMarkers.kinds();
+	}
+
+	@Override
+	public MapMarker.Kind markerKind(String id) {
+		return MapMarkers.kind(id);
 	}
 
 	public static boolean shown(ServerPlayer player) {

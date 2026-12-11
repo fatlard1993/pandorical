@@ -47,6 +47,10 @@ public class MapComponent extends AbstractComponent {
     private record Dot(int decX, int decZ, int color, boolean person, String key, float fromX, float fromZ) {}
 
     private List<Dot> dots = List.of();
+    /** A place marked on the map: drawn as {@code icon}, a map decoration sprite, or as a square when null. */
+    private record Marker(int decX, int decZ, int color, Identifier icon) {}
+
+    private List<Marker> markers = List.of();
     /** Client ticks since {@link #dots} last changed, for the glide from each dot's {@code from}. */
     private int dotTicks;
     private float zoom = 1.0f;
@@ -122,6 +126,29 @@ public class MapComponent extends AbstractComponent {
         showCoords = parseBool("show_coords", true);
         showHostile = parseBool("show_hostile", true);
         showPassive = parseBool("show_passive", true);
+        markers = parseMarkers(props.getOrDefault(ComponentType.PROP_MAP_MARKERS, ""));
+    }
+
+    /** {@code decX,decZ,colorARGB,icon} entries, semicolon-separated; the icon may be empty. */
+    private static List<Marker> parseMarkers(String raw) {
+        if (raw.isEmpty()) return List.of();
+        List<Marker> out = new ArrayList<>();
+        for (String entry : raw.split(";")) {
+            String[] parts = entry.split(",", 4);
+            if (parts.length < 3) continue;
+            try {
+                Identifier icon = parts.length > 3 && !parts[3].isEmpty() ? Identifier.tryParse(parts[3]) : null;
+                out.add(new Marker(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]),
+                    (int) Long.parseLong(parts[2]), icon));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
+    }
+
+    /** How many markers this map was last sent, for a test to ask. */
+    public int markerCount() {
+        return markers.size();
     }
 
     /**
@@ -213,6 +240,23 @@ public class MapComponent extends AbstractComponent {
             originY = mapY;
         }
 
+        // Places marked by mods, those with an icon drawn as vanilla draws a banner on a map. Before the
+        // player's own arrow, so the arrow is drawn over them.
+        List<Marker> squares = new ArrayList<>();
+        for (Marker marker : markers) {
+            TextureAtlasSprite sprite = marker.icon() == null ? null : mapSprite(mc, marker.icon());
+            if (sprite == null) {
+                squares.add(marker);
+                continue;
+            }
+            MapRenderState.MapDecorationRenderState mark = new MapRenderState.MapDecorationRenderState();
+            mark.atlasSprite = sprite;
+            mark.x = (byte) Math.max(-128, Math.min(127, marker.decX()));
+            mark.y = (byte) Math.max(-128, Math.min(127, marker.decZ()));
+            mark.renderOnFrame = true;
+            renderState.decorations.add(mark);
+        }
+
         // The player marker goes through vanilla's map renderer, to match the in-hand map.
         MapRenderState.MapDecorationRenderState self = new MapRenderState.MapDecorationRenderState();
         self.atlasSprite = mapSprite(mc, "player");
@@ -243,6 +287,14 @@ public class MapComponent extends AbstractComponent {
         pose.scale(zoomScale, zoomScale);
         graphics.map(renderState);
         pose.popMatrix();
+
+        for (Marker marker : squares) {
+            int sx = Math.round(originX + (marker.decX() / 2.0f + 64f) * zoomScale);
+            int sy = Math.round(originY + (marker.decZ() / 2.0f + 64f) * zoomScale);
+            if (sx < mapX || sx >= mapX + mapSize || sy < mapY || sy >= mapY + mapSize) continue;
+            graphics.fill(sx - 2, sy - 2, sx + 3, sy + 3, 0xE0101010);
+            graphics.fill(sx - 1, sy - 1, sx + 2, sy + 2, marker.color());
+        }
 
         float blend = dotBlend(delta);
         for (Dot dot : dots) {
@@ -322,6 +374,13 @@ public class MapComponent extends AbstractComponent {
             int half = r - Math.abs(dy);
             graphics.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, color);
         }
+    }
+
+    /** A map decoration sprite by its full id, or null where the atlas has none by that name. */
+    private static TextureAtlasSprite mapSprite(Minecraft mc, Identifier id) {
+        var atlas = mc.getAtlasManager().getAtlasOrThrow(AtlasIds.MAP_DECORATIONS);
+        TextureAtlasSprite sprite = atlas.getSprite(id);
+        return sprite == atlas.missingSprite() ? null : sprite;
     }
 
     /** Map decorations have their own atlas, not the GUI atlas blitSprite resolves against. */

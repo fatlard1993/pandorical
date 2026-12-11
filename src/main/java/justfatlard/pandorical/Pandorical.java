@@ -350,6 +350,7 @@ public class Pandorical implements ModInitializer {
         justfatlard.pandorical.screenfile.ScreenFiles.register();
         justfatlard.pandorical.capture.Captures.register();
         MapReliefRegistry.register();
+        justfatlard.pandorical.maps.MapMarkers.register();
         PayloadTypeRegistry.clientboundPlay().register(
             KeepsakeStoreS2C.TYPE,
             KeepsakeStoreS2C.STREAM_CODEC);
