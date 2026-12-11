@@ -5,7 +5,8 @@
   ],
   "versions": {
     "15.47.0": [
-      "Places other mods mark show on every map that reads them, the Map++ minimap and Web Map among them: shared places, portals, ships, photos, and Web Map's homes, villages, signs and beacons. A place kept for some players is on nobody else's map, a home is gone while its owner hides from maps, an area Web Map hides has no marks on any map, and a player still held at the gate sees none."
+      "Places other mods mark show on every map that reads them, the Map++ minimap and Web Map among them: shared places, portals, ships, photos, and Web Map's homes, villages, signs and beacons. A place kept for some players is on nobody else's map, a home is gone while its owner hides from maps, an area Web Map hides has no marks on any map, and a player still held at the gate sees none.",
+      "Mods ask Pandorical one question to know who is shut off from the rest of the server, a player still waiting at the gate or standing in a sealed world like the spawn lobby, so mail, trades, teleport requests and rides all leave the same people alone."
     ],
     "15.46.2": [
       "Clothes a mod puts on a villager are drawn over its profession's robe and badge, not hidden under them."

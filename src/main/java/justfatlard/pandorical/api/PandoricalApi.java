@@ -144,6 +144,24 @@ public final class PandoricalApi {
     }
 
     /**
+     * Whether this player is closed off from the rest of the server where they are now: held short
+     * of play ({@link #isHeld}), or standing in a {@link RealmApi.Trait#SEALED} realm. Nothing is to
+     * be sent to them or taken from them, and nobody is to reach them or be reached by them: no
+     * mail, trade, teleport request or ride.
+     *
+     * <p>Held counts as well as sealed because a gate's pen need not be a realm at all: spawn-lock
+     * can keep its pen at the world spawn as easily as in its sealed lobby. Pandorical does not
+     * enforce either; a mod that sends, trades or carries asks here. A mod with exceptions of its
+     * own (an arena's post that never leaves the arena) asks {@link #isHeld} and the realm itself.
+     * A question about a world rather than a player is {@code realms().has(level, SEALED)}.
+     * New in 15.47.
+     */
+    public static boolean isClosed(ServerPlayer player) {
+        if (player == null) return false;
+        return isHeld(player) || realms().has(player.level(), RealmApi.Trait.SEALED);
+    }
+
+    /**
      * Runs once per session, when the player's handshake has registered their capabilities and
      * content sync is underway: the place to restate per-player state. Fabric's JOIN fires before
      * the handshake, so a capability-gated call there silently sends nothing.
