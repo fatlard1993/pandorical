@@ -3,12 +3,15 @@ package justfatlard.pandorical.settings;
 import com.mojang.brigadier.CommandDispatcher;
 import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.api.ClientKind;
+import justfatlard.pandorical.api.NoticeApi;
 import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.entitykind.EntityKinds;
 import justfatlard.pandorical.login.ClientKinds;
 import justfatlard.pandorical.protocol.ClientModFilesC2S;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.fabricmc.loader.api.SemanticVersion;
+import net.fabricmc.loader.api.VersionParsingException;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -68,6 +71,37 @@ public final class ClientVersions {
         String line = summary(entries);
         if (line.equals(LOGGED.put(player.getUUID(), line))) return;
         Pandorical.LOGGER.info("[pandorical] {} runs {}", player.getName().getString(), line);
+        entries.stream().filter(e -> e.enabled() && e.id().equals(Pandorical.MOD_ID)).findFirst()
+            .ifPresent(e -> tellIfBehind(player, e.version(), Pandorical.modVersion()));
+    }
+
+    static final String OUTDATED_KIND = "pandorical:outdated";
+
+    /**
+     * A Pandorical older than the server's still joins, and still works, short of everything
+     * added since: a shaped sound comes as a pile of plain ones, a block drawn as another. Nothing
+     * says why, so it is said here. How to update is the launcher's business, not the server's,
+     * so the notice says only that it is needed.
+     */
+    private static void tellIfBehind(ServerPlayer player, String client, String server) {
+        if (!behind(client, server)) return;
+        PandoricalApi.notices().offer(player, new NoticeApi.Notice("outdated", OUTDATED_KIND, "minecraft:clock",
+            outdatedSummary(client, server),
+            List.of(new NoticeApi.Choice("ok", "minecraft:lime_dye", "OK")), 0));
+    }
+
+    static String outdatedSummary(String client, String server) {
+        return "Your game's Pandorical is out of date (" + client + ", this server runs " + server
+            + "). Some things may look or sound wrong until you update it.";
+    }
+
+    /** Whether the client's version is older than the server's: false for anything either cannot parse. */
+    static boolean behind(String client, String server) {
+        try {
+            return SemanticVersion.parse(client).compareTo((net.fabricmc.loader.api.Version) SemanticVersion.parse(server)) < 0;
+        } catch (VersionParsingException | RuntimeException e) {
+            return false;
+        }
     }
 
     public static void forget(UUID player) {
