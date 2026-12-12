@@ -34,6 +34,8 @@ public final class GateContent implements ModInitializer {
 	static final BooleanProperty SOFT = BooleanProperty.create("soft");
 	static final Identifier POCKET = Identifier.fromNamespaceAndPath("pandorical-gametest", "pocket");
 	static final Identifier BLOB_ID = Identifier.fromNamespaceAndPath("pandorical-gametest", "blob");
+	/** Items swung in a style of their own: a netherite hoe. */
+	static final Identifier HEAVY_SWINGS = Identifier.fromNamespaceAndPath("pandorical-gametest", "heavy_swings");
 
 	public static final EntityType<Blob> BLOB = FabricEntityType.Builder.createMob(Blob::new, MobCategory.CREATURE,
 			mob -> mob.defaultAttributes(Blob::createAttributes))
@@ -59,6 +61,12 @@ public final class GateContent implements ModInitializer {
 
 		PandoricalApi.playerInventory().registerSlots(POCKET, java.util.List.of(
 			new justfatlard.pandorical.api.PlayerInventoryApi.SlotEntry(0, 77, 44, stack -> true, null)));
+
+		// For SwingStylesDrawn: an enchantment and a tag nothing else in a test run swings.
+		PandoricalApi.swings().style(net.minecraft.world.item.enchantment.Enchantments.BANE_OF_ARTHROPODS,
+			justfatlard.pandorical.api.SwingStyle.HEAVY);
+		PandoricalApi.swings().style(net.minecraft.tags.TagKey.create(Registries.ITEM, HEAVY_SWINGS),
+			new justfatlard.pandorical.api.SwingStyle(0.2F, 0.1F, 0.3F, 60F));
 	}
 
 	/** A block whose sound is per state, as a mixed slab's is its top half's. */

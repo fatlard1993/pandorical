@@ -424,6 +424,10 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.EntityOrientationS2C.TYPE,
             justfatlard.pandorical.protocol.EntityOrientationS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.SwingStylesS2C.TYPE,
+            justfatlard.pandorical.protocol.SwingStylesS2C.STREAM_CODEC);
+        justfatlard.pandorical.push.SwingStyles.register();
+        PayloadTypeRegistry.clientboundPlay().register(
             RenderPolicyS2C.TYPE,
             RenderPolicyS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().registerLarge(
@@ -744,6 +748,7 @@ public class Pandorical implements ModInitializer {
                 PlayingAnimations.sendAllTo(player);
                 justfatlard.pandorical.push.DisplaySpins.sendAllTo(player);
                 justfatlard.pandorical.push.EntityOrientations.sendAllTo(player);
+                justfatlard.pandorical.push.SwingStyles.sendTo(player);
                 DeclaredMountPolicy.sendTo(player);
                 ImmersivePortals.sendTo(player);
 

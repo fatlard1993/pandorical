@@ -47,6 +47,11 @@ public interface NotUnderstood {
      * is drawn as it would be without one.
      */
     String ENTITY_MODEL = "entity_model";
+    /**
+     * A kind of swing style rule this client does not know. The value is the kind's number; stacks
+     * that rule covers swing as the game draws them.
+     */
+    String SWING_RULE = "swing_rule";
 
     /** Told when a player's client reports a word it could not act on. */
     @FunctionalInterface

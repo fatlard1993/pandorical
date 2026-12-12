@@ -100,7 +100,7 @@ before anything else.
 Pass the constant, `hasCapability(player, Capabilities.SCREENS)`, and a typo is a compile
 error. `hasCapability(player, "blockTints")` returns false forever, because `blockTints` is an
 API surface, not a capability. Player inventory slots and buttons, block tints, block marks,
-banner decals, pictures, map reliefs, action menus, keepsakes, entity models, and built-in entity
+banner decals, pictures, map reliefs, action menus, keepsakes, entity models, swing styles, and built-in entity
 renderers have no capability string and are not guarded that way; each is sent only to a client that registered
 its channel, which Fabric answers with `ServerPlayNetworking.canSend`.
 
@@ -719,6 +719,50 @@ those players need to see it turn, key the transformation as before. Vanilla's o
 substitute: it takes the short way round, so one glide can never pass half a turn, and it moves the
 translation in a straight line, so anything turning about a point off the display's origin cuts the
 corner between poses.
+
+## Swing styles
+
+A held tool can swing heavy: the arm drawn back and held, then snapped through the blow, then
+eased back to rest, in first person and third, on the player swinging and on everyone watching.
+New in 15.49.
+
+```java
+// Every stack carrying the enchantment swings heavy.
+PandoricalApi.swings().style(MyEnchantments.POWERSTRIKE, SwingStyle.HEAVY);
+// Or every item in a tag, in a style of your own.
+PandoricalApi.swings().style(MyTags.HAMMERS, new SwingStyle(0.25F, 0.15F, 0.3F, 90F));
+```
+
+Declare them at mod init: they are the server's, not a world's, and each player is told them all
+on arrival; one declared later reaches the players already there. The first rule covering a stack
+wins, in the order declared. Players and mobs alike swing in the style of what they hold.
+
+**Only the drawing changes.** How long a swing lasts, mining speed and attack timing are the
+game's: the style redraws the swing the game is already playing. So the curve is over the swing's
+own length, the item's `minecraft:attack_animation` duration (6 ticks unless the item says
+otherwise). A heavy swing reads best at 8 to 12; give the item that duration too, which is also
+what a player without Pandorical sees, a slower swing of the ordinary kind.
+
+**The curve**, `SwingStyle(windUp, snap, landing, cockBack)`, each share of the swing's length:
+
+- **wind-up**, the first `windUp`: the game's swing has not begun, and the arm is drawn back
+  `cockBack` degrees, fast at first and hanging at the top. Third person, that is the arm lifted from
+  its pose (over the shoulder at 110); first person, the hand drawn up, toward the eye and tipped
+  back by 0.3 of it.
+- **snap**, the next `snap`: the draw-back lets go as the game's swing runs, both accelerating,
+  to `landing` of the way through the game's own motion. The game's swing is at its furthest a
+  quarter of the way through, so a landing just past 0.25 lands the blow as the snap ends.
+- **settle**, the rest: the game's swing eases out from there to rest.
+
+`SwingStyle.HEAVY` is `(0.30, 0.15, 0.30, 110)`: on a 10-tick swing, a 3-tick draw-back, a snap of a
+tick and a half, a long settle. Holding the button to mine starts the next swing half way through
+the last, so a style for a mining tool keeps `windUp + snap` at or under 0.5, or the blow is never
+seen while mining. Values out of range are refused at the call (`IllegalArgumentException`).
+
+Only the whack, the swing of a sword, axe or pick, is styled; a spear's stab is the game's.
+`swings().canSee(player)` says whether a client draws them; sent only to clients that registered
+`pandorical:swing_styles`. A client that does not know a kind of rule reports
+`NotUnderstood.SWING_RULE` and draws those stacks' swings as the game does.
 
 ## Entity models
 
