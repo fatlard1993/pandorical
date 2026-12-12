@@ -79,6 +79,8 @@
     "InvisibleHandFadedMixin",
     "HandWithHudHiddenMixin",
     "SwingStyleModelMixin",
+    "SwingContinuationMixin",
+    "LivingEntitySwingAccessor",
     "InteractiveSyncMixin",
     "InventoryButtonClickMixin",
     "ExtraSlotGroupsMixin",

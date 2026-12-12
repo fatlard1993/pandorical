@@ -40,6 +40,17 @@ public record SwingStyle(float windUp, float snap, float landing, float cockBack
 	 */
 	public static final SwingStyle HEAVY = new SwingStyle(0.30F, 0.15F, 0.30F, 110F);
 
+	/**
+	 * A swing that starts while the last is still under way, as holding the button to mine starts one
+	 * every half swing, keeps this share of the wind-up and of the draw-back, and snaps in
+	 * {@link #HELD_SNAP} of the time: a steady chop rather than a fresh wind-up every half swing.
+	 */
+	public static final float HELD_WIND_UP = 0.3F;
+	/** @see #HELD_WIND_UP */
+	public static final float HELD_DRAW_BACK = 0.3F;
+	/** @see #HELD_WIND_UP */
+	public static final float HELD_SNAP = 0.7F;
+
 	/** How much of a third-person lift a first-person hand tips back by. */
 	public static final float FIRST_PERSON_SHARE = 0.3F;
 
@@ -61,6 +72,14 @@ public record SwingStyle(float windUp, float snap, float landing, float cockBack
 		float w = clamp(windUp, 0F, 0.6F);
 		float s = clamp(snap, 0.02F, Math.min(0.5F, 0.9F - w));
 		return new SwingStyle(w, s, clamp(landing, 0.05F, 0.95F), clamp(cockBack, -150F, 150F));
+	}
+
+	/**
+	 * This style for a swing that starts while the last is still under way: a short, shallow
+	 * draw-back and a quicker snap, landing in the same place.
+	 */
+	public SwingStyle held() {
+		return new SwingStyle(windUp * HELD_WIND_UP, Math.max(0.02F, snap * HELD_SNAP), landing, cockBack * HELD_DRAW_BACK);
 	}
 
 	/**

@@ -85,4 +85,13 @@ class SwingStyleTest {
 		SwingStyle none = SwingStyle.clamped(0F, 0.1F, 0.3F, 90F);
 		assertEquals(0F, none.drawBack(0.05F), 1e-6F, "with no wind-up there is nothing to draw back");
 	}
+
+	@Test
+	void aHeldSwingIsAShallowQuickChop() {
+		SwingStyle held = HEAVY.held();
+		assertTrue(held.cockBack() <= HEAVY.cockBack() * 0.5F, "a held swing draws back " + held.cockBack());
+		assertTrue(held.windUp() + held.snap() < HEAVY.windUp() + HEAVY.snap(), "a held swing lands no sooner");
+		assertEquals(HEAVY.landing(), held.landing(), 1e-6F, "a held swing lands somewhere else");
+		assertTrue(held.progress(held.windUp() + held.snap()) >= 0.25F, "a held swing never lands the blow");
+	}
 }

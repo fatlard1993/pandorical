@@ -27,10 +27,13 @@ public final class ClientSwingStyles {
 	private sealed interface Rule permits EnchantmentRule, TagRule {
 		SwingStyle style();
 
+		/** {@link SwingStyle#held}, worked out once. */
+		SwingStyle held();
+
 		boolean covers(ItemStack stack);
 	}
 
-	private record EnchantmentRule(Identifier id, SwingStyle style) implements Rule {
+	private record EnchantmentRule(Identifier id, SwingStyle style, SwingStyle held) implements Rule {
 		@Override
 		public boolean covers(ItemStack stack) {
 			for (Holder<Enchantment> enchantment : stack.getEnchantments().keySet()) {
@@ -40,7 +43,7 @@ public final class ClientSwingStyles {
 		}
 	}
 
-	private record TagRule(TagKey<net.minecraft.world.item.Item> tag, SwingStyle style) implements Rule {
+	private record TagRule(TagKey<net.minecraft.world.item.Item> tag, SwingStyle style, SwingStyle held) implements Rule {
 		@Override
 		public boolean covers(ItemStack stack) {
 			return stack.is(tag);
@@ -55,8 +58,8 @@ public final class ClientSwingStyles {
 		for (SwingStylesS2C.Rule rule : payload.rules()) {
 			SwingStyle style = SwingStyle.clamped(rule.windUp(), rule.snap(), rule.landing(), rule.cockBack());
 			switch (rule.kind()) {
-				case SwingStylesS2C.ENCHANTMENT -> next.add(new EnchantmentRule(rule.id(), style));
-				case SwingStylesS2C.ITEM_TAG -> next.add(new TagRule(TagKey.create(Registries.ITEM, rule.id()), style));
+				case SwingStylesS2C.ENCHANTMENT -> next.add(new EnchantmentRule(rule.id(), style, style.held()));
+				case SwingStylesS2C.ITEM_TAG -> next.add(new TagRule(TagKey.create(Registries.ITEM, rule.id()), style, style.held()));
 				default -> ClientNotices.report(NotUnderstood.SWING_RULE, Integer.toString(rule.kind()));
 			}
 		}
@@ -69,19 +72,35 @@ public final class ClientSwingStyles {
 
 	/** The style a stack swings in, or null for the game's own swing. */
 	public static @Nullable SwingStyle styleFor(ItemStack stack) {
+		Rule rule = ruleFor(stack);
+		return rule == null ? null : rule.style();
+	}
+
+	private static @Nullable Rule ruleFor(ItemStack stack) {
 		List<Rule> now = rules;
 		if (now.isEmpty() || stack.isEmpty()) return null;
 		for (Rule rule : now) {
-			if (rule.covers(stack)) return rule.style();
+			if (rule.covers(stack)) return rule;
 		}
 		return null;
 	}
 
-	/** The style an entity's swing is drawn in right now: a whack, with a stack some rule covers. */
+	/**
+	 * The style an entity's swing is drawn in right now: a whack, with a stack some rule covers; and
+	 * {@link SwingStyle#held} of it when this swing began while the last was still under way.
+	 */
 	public static @Nullable SwingStyle styleOf(LivingEntity entity) {
 		if (rules.isEmpty()) return null;
 		LivingEntity.SwingDescription swing = entity.getCurrentSwing();
 		if (swing == null || swing.animation().type() != SwingAnimationType.WHACK) return null;
-		return styleFor(entity.getItemInHand(swing.hand()));
+		Rule rule = ruleFor(entity.getItemInHand(swing.hand()));
+		if (rule == null) return null;
+		return continues(entity) ? rule.held() : rule.style();
+	}
+
+	/** Whether the entity's swing began while the last one was still under way. */
+	public static boolean continues(LivingEntity entity) {
+		var state = ((justfatlard.pandorical.client.mixin.LivingEntitySwingAccessor) entity).pandorical$swingState();
+		return ((SwingContinuation) state).pandorical$continues();
 	}
 }
