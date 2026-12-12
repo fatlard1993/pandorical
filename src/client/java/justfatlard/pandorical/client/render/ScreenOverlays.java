@@ -5,10 +5,13 @@ import justfatlard.pandorical.client.settings.Pref;
 import justfatlard.pandorical.settings.Colors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,7 +25,8 @@ import java.util.Map;
 /**
  * How the game's screen overlays are drawn: fire, water and the inside of a block over the view;
  * a carved pumpkin, a spyglass, powdered snow and a nether portal over the HUD; an elder guardian's
- * curse, the cooldown over a hotbar item, and the hand while the HUD is hidden or you are invisible.
+ * curse, the cooldown over a hotbar item, the hand while the HUD is hidden or you are invisible, a
+ * totem's pop, and how far you see through lava and water.
  * Every setting defaults to the game's own look.
  */
 public final class ScreenOverlays {
@@ -44,6 +48,18 @@ public final class ScreenOverlays {
 	private static final Pref<Integer> COOLDOWN = Pref.color("overlay_cooldown_color", 0x7FFFFFFF);
 	private static final Pref<Boolean> HAND_HUD_HIDDEN = Pref.bool("overlay_hand_with_hud_hidden", false);
 	private static final Pref<Integer> HAND_INVISIBLE = Pref.integer("overlay_hand_while_invisible", 0);
+	private static final Pref<Integer> TOTEM = Pref.integer("overlay_totem_size", 100);
+	private static final Pref<Integer> LAVA_SIGHT = Pref.integer("overlay_lava_sight", 0);
+	private static final Pref<Integer> WATER_SIGHT = Pref.integer("overlay_water_sight", 100);
+
+	private static final List<String> TOTEM_OWNERS = List.of("smalltotempop", "totemtweaks");
+	private static final List<String> FOG_OWNERS =
+		List.of("clearwaterlava", "seethroughlava", "fogbegone", "no-fog-perfected", "clearvision");
+	private static final boolean TOTEM_LEFT_TO_ANOTHER = anyLoaded(TOTEM_OWNERS);
+	private static final boolean FOG_LEFT_TO_ANOTHER = anyLoaded(FOG_OWNERS);
+
+	/** The farthest lava may be seen through, in blocks; past it the view is the render distance's to limit. */
+	private static final int MOST_LAVA_SIGHT = 64;
 
 	/** The fire overlay lowered all the way: its top a little under the middle of the screen. */
 	private static final float FIRE_FULL_DROP = 0.6F;
@@ -94,7 +110,23 @@ public final class ScreenOverlays {
 			.defaultsTo(false)
 			.number(HAND_INVISIBLE.key, "Hand while invisible", "How much of your own hand shows while you are invisible, in percent; vanilla shows none",
 				0, 100, 5, HAND_INVISIBLE::get, HAND_INVISIBLE::set)
-			.defaultsTo(0);
+			.defaultsTo(0)
+			.number(TOTEM.key, "Totem pop size", "The totem of undying that spins up your view when it saves you, in percent; 0 hides it",
+				0, 100, 5, TOTEM::get, TOTEM::set)
+			.defaultsTo(100)
+			.enabledWhen(() -> !TOTEM_LEFT_TO_ANOTHER)
+			.number(LAVA_SIGHT.key, "Sight in lava when it can't hurt you", "In blocks, with fire resistance, in creative, or anything else that keeps fire off you; 0 is vanilla's, which sees 5 with fire resistance and 1 otherwise",
+				0, MOST_LAVA_SIGHT, 1, LAVA_SIGHT::get, LAVA_SIGHT::set)
+			.defaultsTo(0)
+			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER)
+			.number(WATER_SIGHT.key, "Sight under water when you can breathe or see in the dark", "Percent of vanilla's, with water breathing, conduit power or night vision; above 100 it is also clear the moment you dive in",
+				100, 400, 25, WATER_SIGHT::get, WATER_SIGHT::set)
+			.defaultsTo(100)
+			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER);
+	}
+
+	private static boolean anyLoaded(List<String> mods) {
+		return mods.stream().anyMatch(net.fabricmc.loader.api.FabricLoader.getInstance()::isModLoaded);
 	}
 
 	private static float percent(Pref<Integer> pref) {
@@ -105,7 +137,37 @@ public final class ScreenOverlays {
 	public static boolean showFire() {
 		if (!FIRE_IMMUNE.get()) return true;
 		LocalPlayer player = Minecraft.getInstance().player;
-		return player == null || !(player.hasEffect(MobEffects.FIRE_RESISTANCE) || player.isCreative() || player.fireImmune());
+		return player == null || !fireCannotHurt(player);
+	}
+
+	private static boolean fireCannotHurt(LocalPlayer player) {
+		return player.hasEffect(MobEffects.FIRE_RESISTANCE) || player.isCreative() || player.fireImmune();
+	}
+
+	/** How big the totem's pop is drawn, as a fraction of vanilla's; 0 draws none. */
+	public static float totemScale() {
+		return TOTEM_LEFT_TO_ANOTHER ? 1F : percent(TOTEM);
+	}
+
+	/** How far to see in lava, in blocks, or 0 to leave vanilla's fog alone. */
+	public static int lavaSight(Entity viewer) {
+		if (FOG_LEFT_TO_ANOTHER || viewer.isSpectator() || !(viewer instanceof LocalPlayer player)) return 0;
+		return fireCannotHurt(player) ? Math.clamp(LAVA_SIGHT.get(), 0, MOST_LAVA_SIGHT) : 0;
+	}
+
+	/** Fog that starts at {@code start} and hides everything past {@code end}, sky and clouds included. */
+	public static void seeTo(FogData fog, float start, float end) {
+		fog.environmentalStart = start;
+		fog.environmentalEnd = end;
+		fog.skyEnd = end;
+		fog.cloudEnd = end;
+	}
+
+	/** How many times vanilla's full sight under water to see, or 1 to leave vanilla's fog alone. */
+	public static float waterSight(Entity viewer) {
+		if (FOG_LEFT_TO_ANOTHER || WATER_SIGHT.get() <= 100 || !(viewer instanceof LocalPlayer player)) return 1F;
+		boolean helped = MobEffectUtil.hasWaterBreathing(player) || player.hasEffect(MobEffects.NIGHT_VISION);
+		return helped ? Math.clamp(WATER_SIGHT.get(), 100, 400) / 100F : 1F;
 	}
 
 	/** How far down to draw the fire overlay, in the overlay's own units. */

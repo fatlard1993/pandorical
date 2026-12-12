@@ -22,6 +22,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.client.player.ItemActivation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -151,7 +153,36 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~4 ~2 minecraft:stone");
 					server.runCommand("execute at @p run fill ~-1 ~ ~-1 ~1 ~3 ~1 minecraft:water");
 					context.waitTicks(10);
-				}, c -> server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~4 ~2 minecraft:air"), Region.WHOLE, Measure.MEAN)
+				}, c -> server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~4 ~2 minecraft:air"), Region.WHOLE, Measure.MEAN),
+				// Held halfway through its pop, where the totem is nearest and largest.
+				new Case("overlay_totem_size", "0", c -> holding(client -> {
+					ItemActivation pop = client.player.itemActivation();
+					pop.activate(new ItemStack(Items.TOTEM_OF_UNDYING), RandomSource.create(1L));
+					for (int i = 0; i < ItemActivation.ANIMATION_LENGTH / 2; i++) pop.tick();
+				}), c -> {
+					letGo(c);
+					c.runOnClient(client -> client.player.itemActivation().reset());
+				}),
+				// Lava a dozen blocks deep overhead: vanilla's creative sight in lava is a block, so the stone
+				// lid only shows once the sight reaches past it.
+				new Case("overlay_lava_sight", "32", c -> {
+					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~13 ~2 minecraft:stone");
+					server.runCommand("execute at @p run fill ~-1 ~ ~-1 ~1 ~12 ~1 minecraft:lava");
+					context.waitTicks(10);
+				}, c -> {
+					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~13 ~2 minecraft:air");
+					letGo(c);
+				}, Region.WHOLE, Measure.MEAN),
+				// Water twenty blocks deep overhead, seen with night vision: the lid is fogged at vanilla's sight.
+				new Case("overlay_water_sight", "400", c -> {
+					server.runCommand("effect give @a night_vision infinite 0 true");
+					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~22 ~2 minecraft:stone");
+					server.runCommand("execute at @p run fill ~-1 ~ ~-1 ~1 ~21 ~1 minecraft:water");
+					context.waitTicks(10);
+				}, c -> {
+					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~22 ~2 minecraft:air");
+					server.runCommand("effect clear @a");
+				}, Region.WHOLE, Measure.MEAN)
 			);
 
 			List<String> wrong = new ArrayList<>();

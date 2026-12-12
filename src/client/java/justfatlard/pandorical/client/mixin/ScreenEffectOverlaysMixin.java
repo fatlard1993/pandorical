@@ -11,8 +11,10 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-/** Fire, water and the inside of a block over the view, drawn as {@link ScreenOverlays} says. */
+/** Fire, water, the inside of a block and a totem's pop over the view, drawn as {@link ScreenOverlays} says. */
 @Mixin(ScreenEffectRenderer.class)
 public abstract class ScreenEffectOverlaysMixin {
 	@WrapOperation(method = "submit", at = @At(value = "INVOKE",
@@ -41,5 +43,19 @@ public abstract class ScreenEffectOverlaysMixin {
 		target = "Lnet/minecraft/client/renderer/ScreenEffectRenderer;submitBlockSprite(Lnet/minecraft/resources/Identifier;FFFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V"))
 	private int pandorical$inBlock(int color) {
 		return ScreenOverlays.inBlockColor();
+	}
+
+	@WrapOperation(method = "submit", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/renderer/ScreenEffectRenderer;renderItemActivationAnimation(Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FLnet/minecraft/client/renderer/SubmitNodeCollector;)V"))
+	private void pandorical$totem(ScreenEffectRenderer renderer, PlayerRenderState state, PoseStack poseStack, float partialTicks,
+			SubmitNodeCollector collector, Operation<Void> original) {
+		if (ScreenOverlays.totemScale() > 0F) original.call(renderer, state, poseStack, partialTicks, collector);
+	}
+
+	@ModifyArgs(method = "renderItemActivationAnimation", at = @At(value = "INVOKE",
+		target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V"))
+	private void pandorical$totemSize(Args args) {
+		float scale = ScreenOverlays.totemScale();
+		for (int i = 0; i < 3; i++) args.set(i, args.<Float>get(i) * scale);
 	}
 }

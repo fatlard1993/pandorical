@@ -39,10 +39,17 @@
 	},
 	"conflicts": {
 		"advanced-accessory-system": "*",
+		"clearvision": "*",
+		"clearwaterlava": "*",
 		"custom_shield_scale": "*",
+		"fogbegone": "*",
 		"lambdynlights": "*",
 		"modmenu": "*",
-		"shieldscaler": "*"
+		"no-fog-perfected": "*",
+		"seethroughlava": "*",
+		"shieldscaler": "*",
+		"smalltotempop": "*",
+		"totemtweaks": "*"
 	},
 	"breaks": {
 		"moredoor-justfatlard": "<=1.0.17",
@@ -53,6 +60,7 @@
 		"drop-stacker": "*",
 		"getittogetherdrops": "*",
 		"hats": "*",
+		"lavaclearview": "*",
 		"minimal-effect-hud": "*",
 		"overlaytweaks": "*",
 		"server-hats": "*",
