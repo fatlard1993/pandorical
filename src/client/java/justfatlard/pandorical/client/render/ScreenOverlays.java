@@ -6,9 +6,16 @@ import justfatlard.pandorical.settings.Colors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.renderer.fog.environment.BlindnessFogEnvironment;
+import net.minecraft.client.renderer.fog.environment.DarknessFogEnvironment;
+import net.minecraft.client.renderer.fog.environment.FogEnvironment;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -26,7 +33,8 @@ import java.util.Map;
  * How the game's screen overlays are drawn: fire, water and the inside of a block over the view;
  * a carved pumpkin, a spyglass, powdered snow and a nether portal over the HUD; an elder guardian's
  * curse, the cooldown over a hotbar item, the hand while the HUD is hidden or you are invisible, a
- * totem's pop, and how far you see through lava and water.
+ * totem's pop and a held totem, how far you see through lava, water and powdered snow, and how hard
+ * blindness and darkness close in.
  * Every setting defaults to the game's own look.
  */
 public final class ScreenOverlays {
@@ -51,15 +59,20 @@ public final class ScreenOverlays {
 	private static final Pref<Integer> TOTEM = Pref.integer("overlay_totem_size", 100);
 	private static final Pref<Integer> LAVA_SIGHT = Pref.integer("overlay_lava_sight", 0);
 	private static final Pref<Integer> WATER_SIGHT = Pref.integer("overlay_water_sight", 100);
+	private static final Pref<Integer> POWDER_SNOW_SIGHT = Pref.integer("overlay_powder_snow_sight", 0);
+	private static final Pref<Boolean> SIGHT_ONLY_SAFE = Pref.bool("overlay_sight_only_when_safe", true);
+	private static final Pref<Integer> HELD_TOTEM = Pref.integer("overlay_totem_held_size", 100);
+	private static final Pref<Integer> BLINDNESS = Pref.integer("overlay_blindness_strength", 100);
+	private static final Pref<Integer> DARKNESS = Pref.integer("overlay_darkness_strength", 100);
 
 	private static final List<String> TOTEM_OWNERS = List.of("smalltotempop", "totemtweaks");
 	private static final List<String> FOG_OWNERS =
-		List.of("clearwaterlava", "seethroughlava", "fogbegone", "no-fog-perfected", "clearvision");
+		List.of("seethroughlava", "fogbegone", "no-fog-perfected", "clearvision");
 	private static final boolean TOTEM_LEFT_TO_ANOTHER = anyLoaded(TOTEM_OWNERS);
 	private static final boolean FOG_LEFT_TO_ANOTHER = anyLoaded(FOG_OWNERS);
 
-	/** The farthest lava may be seen through, in blocks; past it the view is the render distance's to limit. */
-	private static final int MOST_LAVA_SIGHT = 64;
+	/** The farthest lava or powdered snow may be seen through, in blocks; past it the render distance limits the view. */
+	private static final int MOST_SIGHT = 64;
 
 	/** The fire overlay lowered all the way: its top a little under the middle of the screen. */
 	private static final float FIRE_FULL_DROP = 0.6F;
@@ -115,12 +128,32 @@ public final class ScreenOverlays {
 				0, 100, 5, TOTEM::get, TOTEM::set)
 			.defaultsTo(100)
 			.enabledWhen(() -> !TOTEM_LEFT_TO_ANOTHER)
-			.number(LAVA_SIGHT.key, "Sight in lava when it can't hurt you", "In blocks, with fire resistance, in creative, or anything else that keeps fire off you; 0 is vanilla's, which sees 5 with fire resistance and 1 otherwise",
-				0, MOST_LAVA_SIGHT, 1, LAVA_SIGHT::get, LAVA_SIGHT::set)
+			.number(HELD_TOTEM.key, "Held totem size", "A totem of undying in your hand in first person, in percent; 0 hides it",
+				0, 100, 5, HELD_TOTEM::get, HELD_TOTEM::set)
+			.defaultsTo(100)
+			.enabledWhen(() -> !TOTEM_LEFT_TO_ANOTHER)
+			.number(LAVA_SIGHT.key, "Sight in lava", "In blocks; 0 is vanilla's, which sees 5 with fire resistance and 1 otherwise",
+				0, MOST_SIGHT, 1, LAVA_SIGHT::get, LAVA_SIGHT::set)
 			.defaultsTo(0)
 			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER)
-			.number(WATER_SIGHT.key, "Sight under water when you can breathe or see in the dark", "Percent of vanilla's, with water breathing, conduit power or night vision; above 100 it is also clear the moment you dive in",
+			.number(WATER_SIGHT.key, "Sight under water", "Percent of vanilla's; above 100 it is also clear the moment you dive in",
 				100, 400, 25, WATER_SIGHT::get, WATER_SIGHT::set)
+			.defaultsTo(100)
+			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER)
+			.number(POWDER_SNOW_SIGHT.key, "Sight in powdered snow", "In blocks; 0 is vanilla's 2",
+				0, MOST_SIGHT, 1, POWDER_SNOW_SIGHT::get, POWDER_SNOW_SIGHT::set)
+			.defaultsTo(0)
+			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER)
+			.toggle(SIGHT_ONLY_SAFE.key, "Farther sight only where it's safe", "Lava only when fire can't hurt you, water only with water breathing, conduit power or night vision, powdered snow only when it can't freeze you",
+				SIGHT_ONLY_SAFE::get, SIGHT_ONLY_SAFE::set)
+			.defaultsTo(true)
+			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER)
+			.number(BLINDNESS.key, "Blindness strength", "How far in the fog and dark of blindness close, in percent; 0 leaves the view clear",
+				0, 100, 5, BLINDNESS::get, BLINDNESS::set)
+			.defaultsTo(100)
+			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER)
+			.number(DARKNESS.key, "Darkness strength", "How far in the warden's pulsing darkness closes, in percent; 0 leaves the view clear",
+				0, 100, 5, DARKNESS::get, DARKNESS::set)
 			.defaultsTo(100)
 			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER);
 	}
@@ -152,7 +185,53 @@ public final class ScreenOverlays {
 	/** How far to see in lava, in blocks, or 0 to leave vanilla's fog alone. */
 	public static int lavaSight(Entity viewer) {
 		if (FOG_LEFT_TO_ANOTHER || viewer.isSpectator() || !(viewer instanceof LocalPlayer player)) return 0;
-		return fireCannotHurt(player) ? Math.clamp(LAVA_SIGHT.get(), 0, MOST_LAVA_SIGHT) : 0;
+		if (SIGHT_ONLY_SAFE.get() && !fireCannotHurt(player)) return 0;
+		return Math.clamp(LAVA_SIGHT.get(), 0, MOST_SIGHT);
+	}
+
+	/** How far to see in powdered snow, in blocks, or 0 to leave vanilla's fog alone. */
+	public static int powderSnowSight(Entity viewer) {
+		if (FOG_LEFT_TO_ANOTHER || viewer.isSpectator() || !(viewer instanceof LocalPlayer player)) return 0;
+		if (SIGHT_ONLY_SAFE.get() && player.canFreeze() && !player.isCreative()) return 0;
+		return Math.clamp(POWDER_SNOW_SIGHT.get(), 0, MOST_SIGHT);
+	}
+
+	/** How big a held totem is drawn in first person, as a fraction of vanilla's; 1 for anything else. */
+	public static float heldScale(ItemStack held) {
+		if (TOTEM_LEFT_TO_ANOTHER || !held.has(DataComponents.DEATH_PROTECTION)) return 1F;
+		return percent(HELD_TOTEM);
+	}
+
+	/** How strongly blindness closes in, from 0, none, to 1, vanilla's. */
+	public static float blindness() {
+		return FOG_LEFT_TO_ANOTHER ? 1F : percent(BLINDNESS);
+	}
+
+	/** How strongly the warden's darkness closes in, from 0, none, to 1, vanilla's. */
+	public static float darkness() {
+		return FOG_LEFT_TO_ANOTHER ? 1F : percent(DARKNESS);
+	}
+
+	/** How strongly an effect is felt in the view: blindness and darkness as chosen, any other fully. */
+	public static float effectStrength(Holder<MobEffect> effect) {
+		if (effect.is(MobEffects.BLINDNESS)) return blindness();
+		if (effect.is(MobEffects.DARKNESS)) return darkness();
+		return 1F;
+	}
+
+	/** How strongly a fog layer closes in: blindness's and darkness's as chosen, any other's fully. */
+	public static float effectFogStrength(FogEnvironment environment) {
+		if (environment instanceof BlindnessFogEnvironment) return blindness();
+		if (environment instanceof DarknessFogEnvironment) return darkness();
+		return 1F;
+	}
+
+	/** {@code fog} moved to {@code without}, by all of it at {@code strength} 0 and none at 1. */
+	public static void blend(FogData fog, FogData without, float strength) {
+		fog.environmentalStart = Mth.lerp(strength, without.environmentalStart, fog.environmentalStart);
+		fog.environmentalEnd = Mth.lerp(strength, without.environmentalEnd, fog.environmentalEnd);
+		fog.skyEnd = Mth.lerp(strength, without.skyEnd, fog.skyEnd);
+		fog.cloudEnd = Mth.lerp(strength, without.cloudEnd, fog.cloudEnd);
 	}
 
 	/** Fog that starts at {@code start} and hides everything past {@code end}, sky and clouds included. */
@@ -166,8 +245,8 @@ public final class ScreenOverlays {
 	/** How many times vanilla's full sight under water to see, or 1 to leave vanilla's fog alone. */
 	public static float waterSight(Entity viewer) {
 		if (FOG_LEFT_TO_ANOTHER || WATER_SIGHT.get() <= 100 || !(viewer instanceof LocalPlayer player)) return 1F;
-		boolean helped = MobEffectUtil.hasWaterBreathing(player) || player.hasEffect(MobEffects.NIGHT_VISION);
-		return helped ? Math.clamp(WATER_SIGHT.get(), 100, 400) / 100F : 1F;
+		if (SIGHT_ONLY_SAFE.get() && !(MobEffectUtil.hasWaterBreathing(player) || player.hasEffect(MobEffects.NIGHT_VISION))) return 1F;
+		return Math.clamp(WATER_SIGHT.get(), 100, 400) / 100F;
 	}
 
 	/** How far down to draw the fire overlay, in the overlay's own units. */

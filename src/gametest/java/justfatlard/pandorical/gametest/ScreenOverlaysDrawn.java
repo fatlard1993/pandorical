@@ -182,7 +182,27 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 				}, c -> {
 					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~22 ~2 minecraft:air");
 					server.runCommand("effect clear @a");
-				}, Region.WHOLE, Measure.MEAN)
+				}, Region.WHOLE, Measure.MEAN),
+				// Powdered snow a dozen blocks deep overhead; in creative it cannot freeze you.
+				new Case("overlay_powder_snow_sight", "32", c -> {
+					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~13 ~2 minecraft:stone");
+					server.runCommand("execute at @p run fill ~-1 ~ ~-1 ~1 ~12 ~1 minecraft:powder_snow");
+					context.waitTicks(10);
+				}, c -> {
+					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~13 ~2 minecraft:air");
+					letGo(c);
+				}, Region.WHOLE, Measure.MEAN),
+				new Case("overlay_blindness_strength", "0", c -> {
+					server.runCommand("effect give @a blindness infinite 0 true");
+					context.waitTicks(5);
+				}, c -> server.runCommand("effect clear @a"), Region.WHOLE, Measure.MEAN),
+				new Case("overlay_darkness_strength", "0", c -> {
+					server.runCommand("effect give @a darkness infinite 0 true");
+					context.waitTicks(40);
+				}, c -> server.runCommand("effect clear @a"), Region.WHOLE, Measure.MEAN),
+				new Case("overlay_totem_held_size", "0",
+					c -> equip(server, connection, EquipmentSlot.MAINHAND, new ItemStack(Items.TOTEM_OF_UNDYING)),
+					c -> equip(server, connection, EquipmentSlot.MAINHAND, ItemStack.EMPTY))
 			);
 
 			List<String> wrong = new ArrayList<>();
