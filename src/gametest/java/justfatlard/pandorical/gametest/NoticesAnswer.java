@@ -25,8 +25,11 @@ public final class NoticesAnswer implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		Smoke.run(context, "pandorical", session -> {
-			// The tray is shared and its buttons are addressed by position, so anything the server
-			// put there on join has to go before "the first button" means this test's own.
+			// The tray is shared and its buttons are addressed by position. Other mods ask on join
+			// too, PvP Dimensions' demos five seconds in, so they are let land first: one arriving
+			// after the tray is opened would light the badge again. Pandorical's own go, and the
+			// card this test answers is found by where its question landed, last in the tray.
+			session.waitTicks(160);
 			session.onServer(server -> {
 				PandoricalApi.notices().withdrawAll(session.player(),
 					justfatlard.pandorical.brief.Brief.KIND);
@@ -124,7 +127,7 @@ public final class NoticesAnswer implements FabricClientGameTest {
 				PandoricalApi.notices().withdraw(session.player(), KIND, "news-1"));
 			session.waitTicks(2);
 
-			clickComponent(context, "b0_0");
+			clickComponent(context, "b" + (landed.get() - 1) + "_0");
 			session.waitTicks(5);
 
 			if (!"ask-1/yes".equals(heard.get())) {
