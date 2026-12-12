@@ -179,6 +179,10 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 			new justfatlard.pandorical.protocol.PlayAnimationV2S2C(7, "mymod:wave", true, 1500L)));
 		out.put("display_spin", encode(justfatlard.pandorical.protocol.DisplaySpinS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.DisplaySpinS2C(7, 0.5F, 0.5F, 0.5F, 0F, 1F, 0F, 40F, 24, 1500L)));
+		out.put("swing_styles", encode(justfatlard.pandorical.protocol.SwingStylesS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.SwingStylesS2C(List.of(
+				new justfatlard.pandorical.protocol.SwingStylesS2C.Rule(0, net.minecraft.resources.Identifier.parse("mymod:heavy"), 0.3F, 0.15F, 0.3F, 110F),
+				new justfatlard.pandorical.protocol.SwingStylesS2C.Rule(1, net.minecraft.resources.Identifier.parse("mymod:hammers"), 0.2F, 0.1F, 0.3F, 60F)))));
 		out.put("entity_orientation", encode(justfatlard.pandorical.protocol.EntityOrientationS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.EntityOrientationS2C(7, true, 0F, 0F, 1F, 0F)));
 		out.put("block_materials", encode(justfatlard.pandorical.protocol.BlockMaterialsS2C.STREAM_CODEC,

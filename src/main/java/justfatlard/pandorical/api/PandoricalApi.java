@@ -376,6 +376,9 @@ public final class PandoricalApi {
 
     public static DisplaySpinApi displaySpins() { return justfatlard.pandorical.push.DisplaySpins.INSTANCE; }
 
+    /** Swings drawn heavy, or any other way, for the stacks a mod names. New in 15.49. */
+    public static SwingStyleApi swings() { return justfatlard.pandorical.push.SwingStyles.INSTANCE; }
+
     /** Entities turned any way, riders and all. New in 15.40. */
     public static EntityOrientationApi entityOrientations() { return justfatlard.pandorical.push.EntityOrientations.INSTANCE; }
 

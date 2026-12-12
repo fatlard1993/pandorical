@@ -525,6 +525,10 @@ public class PandoricalClient implements ClientModInitializer {
                 justfatlard.pandorical.client.animation.ClientDisplaySpins.handle(payload));
 
         ClientPlayNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.SwingStylesS2C.TYPE, (payload, context) ->
+                justfatlard.pandorical.client.animation.ClientSwingStyles.handle(payload));
+
+        ClientPlayNetworking.registerGlobalReceiver(
             justfatlard.pandorical.protocol.EntityOrientationS2C.TYPE, (payload, context) ->
                 justfatlard.pandorical.client.animation.ClientOrientations.handle(payload));
         justfatlard.pandorical.push.EntityOrientations.client = justfatlard.pandorical.client.animation.ClientOrientations::now;
@@ -715,6 +719,7 @@ public class PandoricalClient implements ClientModInitializer {
         LeafCulling.onDisconnect();
         EntityAnimations.clearAll();
         justfatlard.pandorical.client.animation.ClientDisplaySpins.clearAll();
+        justfatlard.pandorical.client.animation.ClientSwingStyles.clear();
         justfatlard.pandorical.client.animation.ClientOrientations.clearAll();
         MountPolicy.clear();
         SkinOverrides.clearAll();
