@@ -37,8 +37,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * A server declares heavy swings for any stack with Bane of Arthropods ({@code GateContent}), and a
  * Pandorical client draws them so, for the player and for a player model beside them: the game's
- * swing held at rest and the arm drawn back early on, snapped through by half way, and a stack
- * without the enchantment swung as the game swings it.
+ * swing held at rest and the arm drawn back early on, snapped through by half way; held to mine, a
+ * shallow draw-back on each restart; and a stack without the enchantment swung as the game swings it.
  */
 public final class SwingStylesDrawn implements FabricClientGameTest {
 
@@ -80,6 +80,7 @@ public final class SwingStylesDrawn implements FabricClientGameTest {
 			checkHeavy("the player", swing(context, client -> client.player), wrong);
 			checkHeavy("the player model", swing(context, client -> (LivingEntity) client.level.getEntity(mannequin)), wrong);
 			checkModelDrawnBack(context, mannequin, wrong);
+			checkHeldSwings(context, wrong);
 
 			// The same stack without the enchantment swings as the game swings it.
 			server.runOnServer(s -> connection.getServerPlayer().setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_AXE)));
@@ -114,23 +115,29 @@ public final class SwingStylesDrawn implements FabricClientGameTest {
 
 	/** One swing of {@link #TICKS}, read off the render state at quarter ticks from start to end. */
 	private static List<Sample> swing(ClientGameTestContext context, java.util.function.Function<Minecraft, LivingEntity> who) {
+		atRest(context, who);
 		context.runOnClient(client -> who.apply(client).swing(InteractionHand.MAIN_HAND,
 			new SwingAnimation(SwingAnimationType.WHACK, TICKS), false));
 		List<Sample> samples = new ArrayList<>();
 		for (int tick = 0; tick <= TICKS + 2; tick++) {
-			samples.addAll(context.computeOnClient(client -> {
-				LivingEntity entity = who.apply(client);
-				List<Sample> now = new ArrayList<>();
-				for (float partial : PARTIALS) {
-					float raw = entity.getSwingAnimation(partial);
-					var state = (ArmedEntityRenderState) client.getEntityRenderDispatcher().extractEntity(entity, partial);
-					now.add(new Sample(raw, state.swingAnimation, ((SwingDrawBack) state).pandorical$getDrawBack()));
-				}
-				return now;
-			}));
+			samples.addAll(sample(context, who));
 			context.waitTick();
 		}
 		return samples;
+	}
+
+	/** The swing as drawn this tick, at each of {@link #PARTIALS}. */
+	private static List<Sample> sample(ClientGameTestContext context, java.util.function.Function<Minecraft, LivingEntity> who) {
+		return context.computeOnClient(client -> {
+			LivingEntity entity = who.apply(client);
+			List<Sample> now = new ArrayList<>();
+			for (float partial : PARTIALS) {
+				float raw = entity.getSwingAnimation(partial);
+				var state = (ArmedEntityRenderState) client.getEntityRenderDispatcher().extractEntity(entity, partial);
+				now.add(new Sample(raw, state.swingAnimation, ((SwingDrawBack) state).pandorical$getDrawBack()));
+			}
+			return now;
+		});
 	}
 
 	private static void checkHeavy(String who, List<Sample> samples, List<String> wrong) {
@@ -155,11 +162,63 @@ public final class SwingStylesDrawn implements FabricClientGameTest {
 	}
 
 	/**
+	 * Held to mine, the game asks for a swing every tick and starts one every half swing: those
+	 * restarts draw back far less than the first swing from rest, and a swing from rest after them
+	 * gets the whole wind-up again.
+	 */
+	private static void checkHeldSwings(ClientGameTestContext context, List<String> wrong) {
+		atRest(context, client -> client.player);
+		List<List<Sample>> swings = new ArrayList<>();
+		for (int tick = 0; tick < 4 * TICKS; tick++) {
+			context.runOnClient(client -> client.player.swing(InteractionHand.MAIN_HAND,
+				new SwingAnimation(SwingAnimationType.WHACK, TICKS), false));
+			List<Sample> now = sample(context, client -> client.player);
+			for (Sample sample : now) {
+				List<Sample> last = swings.isEmpty() ? null : swings.getLast();
+				if (last == null || sample.raw < last.getLast().raw - 0.2F) swings.add(last = new ArrayList<>());
+				last.add(sample);
+			}
+			context.waitTick();
+		}
+		if (swings.size() < 4) {
+			wrong.add("held, the swing restarted only " + (swings.size() - 1) + " times in " + 4 * TICKS + " ticks");
+			return;
+		}
+		float first = maxDrawBack(swings.getFirst());
+		float restarts = 0F;
+		for (List<Sample> swing : swings.subList(1, swings.size())) restarts = Math.max(restarts, maxDrawBack(swing));
+		if (first < SwingStyle.HEAVY.cockBack() * 0.8F) wrong.add("the first held swing drew back only " + first);
+		if (restarts > first * 0.5F) wrong.add("held, each restart drew back " + restarts + " degrees, the first swing " + first);
+
+		atRest(context, client -> client.player);
+		context.runOnClient(client -> client.player.swing(InteractionHand.MAIN_HAND,
+			new SwingAnimation(SwingAnimationType.WHACK, TICKS), false));
+		float fresh = 0F;
+		for (int tick = 0; tick <= TICKS / 2; tick++) {
+			fresh = Math.max(fresh, maxDrawBack(sample(context, client -> client.player)));
+			context.waitTick();
+		}
+		if (fresh < SwingStyle.HEAVY.cockBack() * 0.8F) wrong.add("a swing from rest after holding drew back only " + fresh);
+	}
+
+	/** Until the last swing has run its course, so the next starts from rest and is not a held one. */
+	private static void atRest(ClientGameTestContext context, java.util.function.Function<Minecraft, LivingEntity> who) {
+		context.waitFor(client -> !who.apply(client).isSwinging(), 1000);
+	}
+
+	private static float maxDrawBack(List<Sample> samples) {
+		float max = 0F;
+		for (Sample sample : samples) max = Math.max(max, sample.drawBack);
+		return max;
+	}
+
+	/**
 	 * The third-person arm is lifted by the draw-back: the model posed from the same state with
 	 * and without it, its swinging arm the draw-back apart.
 	 */
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	private static void checkModelDrawnBack(ClientGameTestContext context, int mannequin, List<String> wrong) {
+		atRest(context, client -> (LivingEntity) client.level.getEntity(mannequin));
 		context.runOnClient(client -> ((LivingEntity) client.level.getEntity(mannequin)).swing(InteractionHand.MAIN_HAND,
 			new SwingAnimation(SwingAnimationType.WHACK, 100), false));
 		context.waitTicks(15);
@@ -208,6 +267,7 @@ public final class SwingStylesDrawn implements FabricClientGameTest {
 	}
 
 	private static void windUp(ClientGameTestContext context, java.util.function.Function<Minecraft, LivingEntity> who) {
+		atRest(context, who);
 		context.runOnClient(client -> who.apply(client).swing(InteractionHand.MAIN_HAND,
 			new SwingAnimation(SwingAnimationType.WHACK, 400), false));
 	}

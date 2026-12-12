@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The first-person hand drawn back by its swing style: lifted, pulled toward the eye and tipped
+ * The first-person hand drawn back by its swing style: lifted, drawn in toward the middle and tipped
  * back, before the game's own swing transform, which the style holds at rest through the wind-up.
  * The game's swing only ever moves the item forward and down, so a draw-back cannot come from its
  * progress alone.
@@ -46,9 +46,11 @@ public abstract class SwingStyleFirstPersonMixin {
 		if (pandorical$drawBack == 0F || arm != pandorical$drawnBackArm) return;
 		float degrees = pandorical$drawBack * SwingStyle.FIRST_PERSON_SHARE;
 		float share = degrees / 33F;
-		// Raised and out to the side, the head tipped back over the shoulder.
-		poseStack.translate(invert * 0.10F * share, 0.22F * share, -0.05F * share);
-		poseStack.rotateDegrees(Axis.XP, degrees * 0.6F);
-		poseStack.rotateDegrees(Axis.ZP, invert * -degrees * 0.3F);
+		// Raised and drawn in toward the middle, the head tipped back and turned in, so a pickaxe's
+		// prong, an axe's blade and a shovel's blade all stay in view at the top of the wind-up.
+		poseStack.translate(invert * -0.14F * share, 0.24F * share, -0.12F * share);
+		poseStack.rotateDegrees(Axis.XP, degrees * 0.35F);
+		poseStack.rotateDegrees(Axis.ZP, invert * degrees * 0.2F);
+		poseStack.rotateDegrees(Axis.YP, invert * -degrees * 0.15F);
 	}
 }

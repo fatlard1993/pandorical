@@ -747,8 +747,8 @@ what a player without Pandorical sees, a slower swing of the ordinary kind.
 
 - **wind-up**, the first `windUp`: the game's swing has not begun, and the arm is drawn back
   `cockBack` degrees, fast at first and hanging at the top. Third person, that is the arm lifted from
-  its pose (over the shoulder at 110); first person, the hand drawn up, toward the eye and tipped
-  back by 0.3 of it.
+  its pose (over the shoulder at 110); first person, the hand raised and drawn in toward the middle,
+  tipped back by 0.3 of it, so the whole head of a pickaxe, axe or shovel stays in view.
 - **snap**, the next `snap`: the draw-back lets go as the game's swing runs, both accelerating,
   to `landing` of the way through the game's own motion. The game's swing is at its furthest a
   quarter of the way through, so a landing just past 0.25 lands the blow as the snap ends.
@@ -757,7 +757,13 @@ what a player without Pandorical sees, a slower swing of the ordinary kind.
 `SwingStyle.HEAVY` is `(0.30, 0.15, 0.30, 110)`: on a 10-tick swing, a 3-tick draw-back, a snap of a
 tick and a half, a long settle. Holding the button to mine starts the next swing half way through
 the last, so a style for a mining tool keeps `windUp + snap` at or under 0.5, or the blow is never
-seen while mining. Values out of range are refused at the call (`IllegalArgumentException`).
+seen while mining.
+
+**A held swing is a steady chop.** A swing that starts while the last is still under way, every
+restart while the button is held, is drawn as `style.held()`: 0.3 of the wind-up and of the
+draw-back, the snap in 0.7 of the time, landing in the same place (for `HEAVY`, 33 degrees over 0.09
+of the swing, snapping in 0.105). A swing from rest gets the whole wind-up. Each entity's swing
+keeps which it is, the player's own and everyone else's alike. Values out of range are refused at the call (`IllegalArgumentException`).
 
 Only the whack, the swing of a sword, axe or pick, is styled; a spear's stab is the game's.
 `swings().canSee(player)` says whether a client draws them; sent only to clients that registered
