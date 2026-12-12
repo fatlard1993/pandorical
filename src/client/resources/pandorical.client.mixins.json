@@ -78,6 +78,8 @@
     "InvisibleHandShownMixin",
     "InvisibleHandFadedMixin",
     "HandWithHudHiddenMixin",
+    "LavaSightMixin",
+    "WaterSightMixin",
     "SwingStyleModelMixin",
     "SwingContinuationMixin",
     "LivingEntitySwingAccessor",
