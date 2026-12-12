@@ -38,8 +38,11 @@
 		"fabric-api": "${fabricApiVersion}"
 	},
 	"conflicts": {
+		"custom_shield_scale": "*",
 		"lambdynlights": "*",
-		"modmenu": "*"
+		"modmenu": "*",
+		"overlaytweaks": "*",
+		"shieldscaler": "*"
 	},
 	"breaks": {
 		"moredoor-justfatlard": "<=1.0.17",
