@@ -5,6 +5,12 @@
   "compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"FarExplosionMixin",
+		"WearAnythingMixin",
+		"HatAnvilMixin",
+		"HatArmorStandMixin",
+		"HatDispenserMixin",
+		"HatMobMixin",
+		"HatShiftClickMixin",
 		"LegacyNpcTypeMixin",
 		"MannequinAccess",
 		"FarRaidHornMixin",
