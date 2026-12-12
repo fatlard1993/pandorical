@@ -70,6 +70,7 @@
     "DisplaySpinStateMixin",
     "SwingStyleStateMixin",
     "SwingStyleFirstPersonMixin",
+    "ShieldHeightMixin",
     "SwingStyleModelMixin",
     "InteractiveSyncMixin",
     "InventoryButtonClickMixin",

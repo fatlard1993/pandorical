@@ -534,6 +534,7 @@ public class PandoricalClient implements ClientModInitializer {
         justfatlard.pandorical.push.EntityOrientations.client = justfatlard.pandorical.client.animation.ClientOrientations::now;
         justfatlard.pandorical.client.animation.ClientOrientations.register();
         justfatlard.pandorical.client.animation.RiderView.register();
+        justfatlard.pandorical.client.animation.ShieldHeight.register();
 
         ClientPlayNetworking.registerGlobalReceiver(
             RenderPolicyS2C.TYPE, (payload, context) -> {
