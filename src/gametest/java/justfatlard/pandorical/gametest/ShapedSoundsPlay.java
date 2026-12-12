@@ -47,8 +47,40 @@ public final class ShapedSoundsPlay implements FabricClientGameTest {
 			session.waitTicks(5);
 			if (context.computeOnClient(client -> ShapedSounds.played()) != after) throw new AssertionError("a player 60 blocks off a shaped sound heard 32 blocks round got it");
 
+			plainLayersKeepTheirTiming(session);
+
 			if (ShapedSound.vanillaPitch(3.0F) != 2.0F || ShapedSound.vanillaPitch(0.2F) != 0.5F) throw new AssertionError("a vanilla client's pitch is not held to half and double");
 			if (ShapedSound.vanillaVolume(0.5F, 64) != 2.0F || ShapedSound.vanillaVolume(0.5F, 8) != 0.5F) throw new AssertionError("a vanilla client's volume does not carry a sound its range");
 		});
+	}
+
+	/**
+	 * A game that cannot take a shaped sound, vanilla or a Pandorical from before them, is sent the
+	 * voice and each layer plainly: a layer with no delay at once, a delayed one held back by the
+	 * server for its delay, never every layer at once.
+	 */
+	private static void plainLayersKeepTheirTiming(Smoke.Session session) {
+		List<long[]> sent = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+		List<Identifier> what = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+		ShapedSound pop = ShapedSound.of(CHIME).layers(List.of(
+			new ShapedSound.Layer(BELL, 0.5F, 1.0F, 0),
+			new ShapedSound.Layer(BELL, 0.5F, 1.0F, 6)));
+		long[] start = new long[1];
+		session.onServer(server -> {
+			justfatlard.pandorical.push.ShapedSounds.watch((to, packet) -> {
+				if (to != session.player()) return;
+				sent.add(new long[] {server.getTickCount()});
+				what.add(packet.getSound().value().location());
+			});
+			start[0] = server.getTickCount();
+			justfatlard.pandorical.push.ShapedSounds.plainly(session.player(), session.player().position(), pop, 16);
+		});
+		session.waitTicks(12);
+		session.onServer(server -> justfatlard.pandorical.push.ShapedSounds.watch(null));
+		if (sent.size() != 3) throw new AssertionError("a plain voice with two layers sent " + sent.size() + " sounds, not 3");
+		long first = sent.get(0)[0] - start[0], second = sent.get(1)[0] - start[0], third = sent.get(2)[0] - start[0];
+		if (first != 0 || second != 0) throw new AssertionError("the voice and its undelayed layer went " + first + " and " + second + " ticks late, not at once");
+		if (third < 5 || third > 7) throw new AssertionError("a layer six ticks behind went " + third + " ticks after the voice");
+		if (!what.get(0).equals(CHIME) || !what.get(2).equals(BELL)) throw new AssertionError("the plain sounds went in the order " + what);
 	}
 }
