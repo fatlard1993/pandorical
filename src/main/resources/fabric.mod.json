@@ -40,7 +40,6 @@
 	"conflicts": {
 		"advanced-accessory-system": "*",
 		"clearvision": "*",
-		"clearwaterlava": "*",
 		"custom_shield_scale": "*",
 		"fogbegone": "*",
 		"lambdynlights": "*",
@@ -55,6 +54,7 @@
 		"moredoor-justfatlard": "<=1.0.17",
 		"npcd-justfatlard": "<=0.1.6",
 		"chat_heads": "*",
+		"clearwaterlava": "*",
 		"clumps": "*",
 		"dark-loading-screen": "*",
 		"drop-stacker": "*",
