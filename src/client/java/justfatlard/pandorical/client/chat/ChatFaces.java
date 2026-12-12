@@ -1,5 +1,6 @@
 package justfatlard.pandorical.client.chat;
 
+import justfatlard.pandorical.client.settings.Pref;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -468,54 +469,4 @@ public final class ChatFaces {
 		taken.add(() -> into.accept(read_));
 	}
 
-	/** One stored setting, read from the preferences file once and kept, since chat asks every frame. */
-	private static final class Pref<T> {
-		final String key;
-		final T fallback;
-		private final Function<String, T> parse;
-		private final Function<T, String> format;
-		private T value;
-
-		private Pref(String key, T fallback, Function<String, T> parse, Function<T, String> format) {
-			this.key = key;
-			this.fallback = fallback;
-			this.parse = parse;
-			this.format = format;
-		}
-
-		static Pref<Boolean> bool(String key, boolean fallback) {
-			return new Pref<>(key, fallback, Boolean::parseBoolean, String::valueOf);
-		}
-
-		static Pref<String> string(String key, String fallback) {
-			return new Pref<>(key, fallback, text -> text, text -> text);
-		}
-
-		static Pref<Integer> integer(String key, int fallback) {
-			return new Pref<>(key, fallback, Integer::parseInt, String::valueOf);
-		}
-
-		static Pref<List<String>> strings(String key) {
-			return new Pref<>(key, List.of(), text -> {
-				String[] read = GSON.fromJson(text, String[].class);
-				return read == null ? List.of() : List.of(read);
-			}, GSON::toJson);
-		}
-
-		T get() {
-			if (value == null) {
-				try {
-					value = parse.apply(ClientPrefs.get(key, format.apply(fallback)));
-				} catch (RuntimeException e) {
-					value = fallback;
-				}
-			}
-			return value;
-		}
-
-		void set(T next) {
-			value = next;
-			ClientPrefs.set(key, format.apply(next));
-		}
-	}
 }

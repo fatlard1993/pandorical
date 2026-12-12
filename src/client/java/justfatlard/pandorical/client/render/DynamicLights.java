@@ -1,5 +1,6 @@
 package justfatlard.pandorical.client.render;
 
+import justfatlard.pandorical.client.settings.Pref;
 import justfatlard.pandorical.client.settings.ClientPrefs;
 import justfatlard.pandorical.client.settings.ClientSettings;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -435,41 +436,4 @@ public final class DynamicLights {
 		return FabricLoader.getInstance().isModLoaded("lambdynlights");
 	}
 
-	/** One setting, read from {@link ClientPrefs} once and kept, since that rereads its file on every call. */
-	private static final class Pref<T> {
-		final String key;
-		final T fallback;
-		private final Function<String, T> parse;
-		private T value;
-
-		private Pref(String key, T fallback, Function<String, T> parse) {
-			this.key = key;
-			this.fallback = fallback;
-			this.parse = parse;
-		}
-
-		static Pref<Boolean> bool(String key, boolean fallback) {
-			return new Pref<>(key, fallback, Boolean::parseBoolean);
-		}
-
-		static Pref<String> string(String key, String fallback) {
-			return new Pref<>(key, fallback, text -> text);
-		}
-
-		T get() {
-			if (value == null) {
-				try {
-					value = parse.apply(ClientPrefs.get(key, String.valueOf(fallback)));
-				} catch (RuntimeException e) {
-					value = fallback;
-				}
-			}
-			return value;
-		}
-
-		void set(T next) {
-			value = next;
-			ClientPrefs.set(key, String.valueOf(next));
-		}
-	}
 }
