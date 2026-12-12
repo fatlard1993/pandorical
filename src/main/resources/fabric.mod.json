@@ -41,7 +41,6 @@
 		"custom_shield_scale": "*",
 		"lambdynlights": "*",
 		"modmenu": "*",
-		"overlaytweaks": "*",
 		"shieldscaler": "*"
 	},
 	"breaks": {
@@ -56,6 +55,7 @@
 		"sleepwarp": "*",
 		"status-effect-bars": "*",
 		"statuseffecttimer": "*"
+		"overlaytweaks": "*",
 	},
 	"custom": {
 		"modmenu": {

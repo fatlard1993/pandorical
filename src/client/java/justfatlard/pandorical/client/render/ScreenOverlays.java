@@ -1,0 +1,226 @@
+package justfatlard.pandorical.client.render;
+
+import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.settings.Pref;
+import justfatlard.pandorical.settings.Colors;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * How the game's screen overlays are drawn: fire, water and the inside of a block over the view;
+ * a carved pumpkin, a spyglass, powdered snow and a nether portal over the HUD; an elder guardian's
+ * curse, the cooldown over a hotbar item, and the hand while the HUD is hidden or you are invisible.
+ * Every setting defaults to the game's own look.
+ */
+public final class ScreenOverlays {
+	private ScreenOverlays() {}
+
+	private static final Pref<Integer> FIRE_LOWERED = Pref.integer("overlay_fire_lowered", 0);
+	private static final Pref<Integer> FIRE_OPACITY = Pref.integer("overlay_fire_opacity", 90);
+	private static final Pref<Boolean> FIRE_IMMUNE = Pref.bool("overlay_fire_hidden_when_immune", false);
+	private static final Pref<Boolean> WATER = Pref.bool("overlay_water", true);
+	private static final Pref<Integer> IN_BLOCK = Pref.integer("overlay_in_block_brightness", 10);
+	private static final Pref<Integer> WORN = Pref.integer("overlay_worn_opacity", 100);
+	private static final Pref<List<String>> WORN_BY_ITEM = Pref.strings("overlay_worn_by_item", glassTints());
+	private static final Pref<Integer> SPYGLASS = Pref.integer("overlay_spyglass_opacity", 100);
+	private static final Pref<Integer> SPYGLASS_BACKGROUND = Pref.color("overlay_spyglass_background", 0xFF000000);
+	private static final Pref<Integer> FREEZING = Pref.integer("overlay_freezing_opacity", 100);
+	private static final Pref<Integer> PORTAL = Pref.integer("overlay_portal_opacity", 100);
+	private static final Pref<Integer> ELDER_OPACITY = Pref.integer("overlay_elder_guardian_opacity", 100);
+	private static final Pref<Integer> ELDER_SCALE = Pref.integer("overlay_elder_guardian_scale", 100);
+	private static final Pref<Integer> COOLDOWN = Pref.color("overlay_cooldown_color", 0x7FFFFFFF);
+	private static final Pref<Boolean> HAND_HUD_HIDDEN = Pref.bool("overlay_hand_with_hud_hidden", false);
+	private static final Pref<Integer> HAND_INVISIBLE = Pref.integer("overlay_hand_while_invisible", 0);
+
+	/** The fire overlay lowered all the way: its top a little under the middle of the screen. */
+	private static final float FIRE_FULL_DROP = 0.6F;
+
+	public static void register() {
+		ClientSettings.INSTANCE.group("pandorical", "Pandorical")
+			.section("Screen overlays", "How fire, water, worn pumpkins, the spyglass and the rest are drawn over your view; each starts as the game draws it", true)
+			.number(FIRE_LOWERED.key, "Fire lowered", "How far down the flames over your view sit while you burn, in percent; 0 is vanilla's",
+				0, 100, 5, FIRE_LOWERED::get, FIRE_LOWERED::set)
+			.defaultsTo(0)
+			.number(FIRE_OPACITY.key, "Fire opacity", "Percent; vanilla's is 90", 0, 100, 5, FIRE_OPACITY::get, FIRE_OPACITY::set)
+			.defaultsTo(90)
+			.toggle(FIRE_IMMUNE.key, "No fire when it can't hurt you", "No flames over your view with fire resistance, in creative, or anything else that keeps fire off you",
+				FIRE_IMMUNE::get, FIRE_IMMUNE::set)
+			.defaultsTo(false)
+			.toggle(WATER.key, "Underwater overlay", "The dark, rippling texture over your view under water", WATER::get, WATER::set)
+			.defaultsTo(true)
+			.number(IN_BLOCK.key, "Inside a block", "How bright the block's texture is when your head is inside one, in percent; vanilla's is 10",
+				0, 100, 5, IN_BLOCK::get, IN_BLOCK::set)
+			.defaultsTo(10)
+			.number(WORN.key, "Worn overlay opacity", "A carved pumpkin, or anything else worn that covers your view, in percent",
+				0, 100, 5, WORN::get, WORN::set)
+			.defaultsTo(100)
+			.strings(WORN_BY_ITEM.key, "Worn overlays", "What covers your view while something is on your head, each written as item -> a colour (#AARRGGBB) or a texture (minecraft:misc/pumpkinblur); this replaces the item's own",
+				200, WORN_BY_ITEM::get, WORN_BY_ITEM::set)
+			.defaultsTo(glassTints())
+			.<List<String>>check(entries -> entries.stream().allMatch(entry -> parse(entry) != null)
+				? null : "Write each as item -> #AARRGGBB, or item -> a texture such as minecraft:misc/pumpkinblur")
+			.number(SPYGLASS.key, "Spyglass opacity", "The scope's ring and what is around it, in percent", 0, 100, 5, SPYGLASS::get, SPYGLASS::set)
+			.defaultsTo(100)
+			.color(SPYGLASS_BACKGROUND.key, "Spyglass surround", "The colour around the scope", true, SPYGLASS_BACKGROUND::get, SPYGLASS_BACKGROUND::set)
+			.defaultsTo(0xFF000000)
+			.number(FREEZING.key, "Freezing opacity", "The frost around your view in powdered snow, at its strongest, in percent; it still takes as long to get there",
+				0, 100, 5, FREEZING::get, FREEZING::set)
+			.defaultsTo(100)
+			.number(PORTAL.key, "Nether portal opacity", "The purple swirl while a nether portal takes you, at its strongest, in percent",
+				0, 100, 5, PORTAL::get, PORTAL::set)
+			.defaultsTo(100)
+			.number(ELDER_OPACITY.key, "Elder guardian opacity", "The elder guardian's face when it curses you with mining fatigue, in percent",
+				0, 100, 5, ELDER_OPACITY::get, ELDER_OPACITY::set)
+			.defaultsTo(100)
+			.number(ELDER_SCALE.key, "Elder guardian size", "Percent", 10, 100, 5, ELDER_SCALE::get, ELDER_SCALE::set)
+			.defaultsTo(100)
+			.color(COOLDOWN.key, "Cooldown colour", "The shade over a hotbar item that cannot be used again yet", true, COOLDOWN::get, COOLDOWN::set)
+			.defaultsTo(0x7FFFFFFF)
+			.toggle(HAND_HUD_HIDDEN.key, "Hand with the HUD hidden", "Your hand and what it holds stay in view when F1 hides the HUD",
+				HAND_HUD_HIDDEN::get, HAND_HUD_HIDDEN::set)
+			.defaultsTo(false)
+			.number(HAND_INVISIBLE.key, "Hand while invisible", "How much of your own hand shows while you are invisible, in percent; vanilla shows none",
+				0, 100, 5, HAND_INVISIBLE::get, HAND_INVISIBLE::set)
+			.defaultsTo(0);
+	}
+
+	private static float percent(Pref<Integer> pref) {
+		return Math.clamp(pref.get(), 0, 100) / 100F;
+	}
+
+	/** Whether to draw the flames over the view of someone burning. */
+	public static boolean showFire() {
+		if (!FIRE_IMMUNE.get()) return true;
+		LocalPlayer player = Minecraft.getInstance().player;
+		return player == null || !(player.hasEffect(MobEffects.FIRE_RESISTANCE) || player.isCreative() || player.fireImmune());
+	}
+
+	/** How far down to draw the fire overlay, in the overlay's own units. */
+	public static float fireDrop() {
+		return percent(FIRE_LOWERED) * FIRE_FULL_DROP;
+	}
+
+	/** The fire overlay's colour, vanilla's white at the chosen opacity. */
+	public static int fireColor() {
+		return ARGB.white(percent(FIRE_OPACITY));
+	}
+
+	public static boolean showWater() {
+		return WATER.get();
+	}
+
+	/** The colour the inside of a block is drawn in over the view: grey, opaque, as bright as chosen. */
+	public static int inBlockColor() {
+		return ARGB.colorFromFloat(1F, percent(IN_BLOCK), percent(IN_BLOCK), percent(IN_BLOCK));
+	}
+
+	public static float wornOpacity() {
+		return percent(WORN);
+	}
+
+	/** What one item worn on the head lays over the view: a colour across the screen, or a texture stretched over it. */
+	public record WornOverlay(@Nullable Integer color, @Nullable Identifier texture) {}
+
+	/**
+	 * Stained glass tints the view its own colour, a little, and tinted glass darkens it: vanilla's
+	 * dye colours, white to black in the game's own order, kept here since dyes no longer carry them.
+	 */
+	private static List<String> glassTints() {
+		String[] dyes = {"F9FFFE", "F9801D", "C74EBD", "3AB3DA", "FED83D", "80C71F", "F38BAA", "474F52",
+			"9D9D97", "169C9C", "8932B8", "3C44AA", "835432", "5E7C16", "B02E26", "1D1D21"};
+		List<Item> glass = Items.STAINED_GLASS.asList();
+		List<String> tints = new ArrayList<>();
+		for (int i = 0; i < glass.size(); i++) {
+			tints.add(BuiltInRegistries.ITEM.getKey(glass.get(i)) + " -> #60" + dyes[i]);
+		}
+		tints.add(BuiltInRegistries.ITEM.getKey(Items.TINTED_GLASS) + " -> #B0161219");
+		return List.copyOf(tints);
+	}
+
+	private record Entry(Identifier item, WornOverlay overlay) {}
+
+	private static @Nullable Entry parse(String entry) {
+		int arrow = entry.indexOf("->");
+		if (arrow < 0) return null;
+		Identifier item = Identifier.tryParse(entry.substring(0, arrow).strip());
+		String overlay = entry.substring(arrow + 2).strip();
+		if (item == null || overlay.isEmpty()) return null;
+		if (overlay.startsWith("#")) {
+			Integer color = Colors.parse(overlay, true);
+			return color == null ? null : new Entry(item, new WornOverlay(color, null));
+		}
+		Identifier texture = Identifier.tryParse(overlay);
+		return texture == null ? null : new Entry(item, new WornOverlay(null, texture.withPath(path -> "textures/" + path + ".png")));
+	}
+
+	private static List<String> parsedFrom = List.of();
+	private static Map<Identifier, WornOverlay> byItem = Map.of();
+
+	/** What {@code worn} lays over the view by the player's own list, or null to leave it to the item. */
+	public static @Nullable WornOverlay wornOverlay(ItemStack worn) {
+		if (worn.isEmpty()) return null;
+		List<String> entries = WORN_BY_ITEM.get();
+		if (entries != parsedFrom) {
+			Map<Identifier, WornOverlay> parsed = new HashMap<>();
+			for (String entry : entries) {
+				Entry read = parse(entry);
+				if (read != null) parsed.put(read.item, read.overlay);
+			}
+			byItem = parsed;
+			parsedFrom = entries;
+		}
+		return byItem.get(BuiltInRegistries.ITEM.getKey(worn.getItem()));
+	}
+
+	public static float spyglassOpacity() {
+		return percent(SPYGLASS);
+	}
+
+	/** The colour around the scope, its own alpha times the scope's opacity. */
+	public static int spyglassBackground() {
+		int argb = SPYGLASS_BACKGROUND.get();
+		return ARGB.color(Math.round(ARGB.alpha(argb) * spyglassOpacity()), argb);
+	}
+
+	public static float freezingOpacity() {
+		return percent(FREEZING);
+	}
+
+	public static float portalOpacity() {
+		return percent(PORTAL);
+	}
+
+	public static float elderGuardianOpacity() {
+		return percent(ELDER_OPACITY);
+	}
+
+	public static float elderGuardianScale() {
+		return Math.clamp(ELDER_SCALE.get(), 10, 100) / 100F;
+	}
+
+	public static int cooldownColor() {
+		return COOLDOWN.get();
+	}
+
+	public static boolean handWithHudHidden() {
+		return HAND_HUD_HIDDEN.get();
+	}
+
+	/** How much of your hand shows while invisible; 0 is none, as vanilla draws it. */
+	public static float handWhileInvisible() {
+		return percent(HAND_INVISIBLE);
+	}
+}
