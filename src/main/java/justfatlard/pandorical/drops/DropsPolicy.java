@@ -50,7 +50,7 @@ public final class DropsPolicy implements DropsApi {
 
 	/** Never merges: in the tag, or on the op's list. */
 	public static boolean neverMerges(MinecraftServer server, ItemStack stack) {
-		return in(stack, NEVER_MERGE) || Listed.of(Choices.get(server).never).matches(stack);
+		return in(stack, NEVER_MERGE) || justfatlard.pandorical.rules.ItemList.of(Choices.get(server).never).matches(stack);
 	}
 
 	/**
@@ -60,44 +60,7 @@ public final class DropsPolicy implements DropsApi {
 	public static boolean mergesAsVanilla(MinecraftServer server, ItemStack stack) {
 		if (in(stack, MERGE_AS_VANILLA)) return true;
 		List<String> afar = Choices.get(server).afar;
-		return !afar.isEmpty() && !Listed.of(afar).matches(stack);
-	}
-
-	/** Item ids and #tags as an op typed them, parsed once per change of the list. */
-	private record Listed(List<String> source, java.util.Set<Identifier> items, List<TagKey<Item>> tags) {
-		private static volatile Listed last;
-
-		static Listed of(List<String> source) {
-			Listed cached = last;
-			if (cached != null && cached.source == source) return cached;
-			java.util.Set<Identifier> items = new java.util.HashSet<>();
-			List<TagKey<Item>> tags = new java.util.ArrayList<>();
-			for (String entry : source) {
-				Identifier id = Identifier.tryParse(entry.startsWith("#") ? entry.substring(1) : entry);
-				if (id == null) continue;
-				if (entry.startsWith("#")) tags.add(TagKey.create(Registries.ITEM, id));
-				else items.add(id);
-			}
-			Listed made = new Listed(source, items, tags);
-			last = made;
-			return made;
-		}
-
-		boolean matches(ItemStack stack) {
-			if (source.isEmpty()) return false;
-			if (items.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()))) return true;
-			return in(stack, tags);
-		}
-	}
-
-	/** Why an entry for an item list will not do, or null: an item id, or a tag after #. */
-	public static String listProblem(List<String> entries) {
-		for (String entry : entries) {
-			if (Identifier.tryParse(entry.startsWith("#") ? entry.substring(1) : entry) == null) {
-				return entry + " is not an item id or a #tag";
-			}
-		}
-		return null;
+		return !afar.isEmpty() && !justfatlard.pandorical.rules.ItemList.of(afar).matches(stack);
 	}
 
 	private static volatile boolean clumpByDefault = false;

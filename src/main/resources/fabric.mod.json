@@ -38,6 +38,7 @@
 		"fabric-api": "${fabricApiVersion}"
 	},
 	"conflicts": {
+		"advanced-accessory-system": "*",
 		"custom_shield_scale": "*",
 		"lambdynlights": "*",
 		"modmenu": "*",
@@ -51,11 +52,13 @@
 		"dark-loading-screen": "*",
 		"drop-stacker": "*",
 		"getittogetherdrops": "*",
+		"hats": "*",
 		"minimal-effect-hud": "*",
+		"overlaytweaks": "*",
+		"server-hats": "*",
 		"sleepwarp": "*",
 		"status-effect-bars": "*",
 		"statuseffecttimer": "*"
-		"overlaytweaks": "*",
 	},
 	"custom": {
 		"modmenu": {

@@ -20,4 +20,11 @@ public interface WorldRulesApi {
      * left to vanilla.
      */
     void unattendedKillXp(boolean byDefault);
+
+    /**
+     * Whether a player may put anything at all on their head, a block, a tool, a fish, when no op has
+     * chosen, by placing it in the helmet slot of their inventory. Shift-clicking still sends only
+     * what is made to be worn there.
+     */
+    void wearAnything(boolean byDefault);
 }

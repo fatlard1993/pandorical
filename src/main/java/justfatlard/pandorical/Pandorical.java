@@ -189,6 +189,34 @@ public class Pandorical implements ModInitializer {
                 justfatlard.pandorical.rules.WorldRules.DEFAULT_UNATTENDED_PERCENT)
             .backedBy(player -> justfatlard.pandorical.rules.WorldRules.unattendedPercent(player.level().getServer()),
                 (player, percent) -> justfatlard.pandorical.rules.WorldRules.chooseUnattendedPercent(player.level().getServer(), percent));
+        var wearAnything = settings.toggle("wearAnything", "Anything can be worn on the head", false)
+            .describe("A block, a tool, a fish: put in the helmet slot, swapped on with /hat, used on an armour stand's head, or dispensed onto a bare head; an anvil gives it a helmet's enchantments")
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.wearAnything(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseWearAnything(player.level().getServer(), on));
+        var hatListNames = new java.util.LinkedHashMap<String, String>();
+        hatListNames.put("blocks", "What may not be worn");
+        hatListNames.put("allows", "The only things that may be worn");
+        settings.choice("hatListAllows", "The hat list names", hatListNames, "blocks")
+            .describe("With what may not be worn, an empty list lets anything on the head")
+            .enabledWhen(wearAnything, true)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatListAllows(player.level().getServer()) ? "allows" : "blocks",
+                (player, mode) -> justfatlard.pandorical.rules.WorldRules.chooseHatListAllows(player.level().getServer(), mode.equals("allows")));
+        settings.strings("hatList", "Hat list", 128, java.util.List.of())
+            .describe("Item ids, or #tags of items or blocks, such as #minecraft:wool")
+            .enabledWhen(wearAnything, true)
+            .check(justfatlard.pandorical.rules.ItemList::problem)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatList(player.level().getServer()),
+                (player, entries) -> justfatlard.pandorical.rules.WorldRules.chooseHatList(player.level().getServer(), entries));
+        settings.toggle("hatShiftClick", "Shift-clicking puts it on the head", false)
+            .describe("Shift-clicking something that may be worn sends it to a bare head, the way it sends a helmet")
+            .enabledWhen(wearAnything, true)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatShiftClick(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseHatShiftClick(player.level().getServer(), on));
+        settings.toggle("hatMobs", "Mobs wear what they pick up", false)
+            .describe("A mob that picks up loot puts something that may be worn on its bare head rather than in its hand")
+            .enabledWhen(wearAnything, true)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatMobs(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseHatMobs(player.level().getServer(), on));
         settings.number("requestSeconds", "Requests between players last, seconds",
                 justfatlard.pandorical.rules.WorldRules.FEWEST_REQUEST_SECONDS, justfatlard.pandorical.rules.WorldRules.MOST_REQUEST_SECONDS, 10,
                 justfatlard.pandorical.rules.WorldRules.DEFAULT_REQUEST_SECONDS)
@@ -214,13 +242,13 @@ public class Pandorical implements ModInitializer {
             .backedBy(player -> DropsPolicy.mergeOnDrop(player.level().getServer()),
                 (player, on) -> DropsPolicy.chooseMergeOnDrop(player.level().getServer(), on));
         settings.strings("itemsNeverMerge", "Items that never merge", 128, java.util.List.of())
-            .describe("Item ids, or #tags; the tag #pandorical:drops_never_merge counts too")
-            .check(DropsPolicy::listProblem)
+            .describe("Item ids, or #tags of items or blocks; the tag #pandorical:drops_never_merge counts too")
+            .check(justfatlard.pandorical.rules.ItemList::problem)
             .backedBy(player -> DropsPolicy.neverList(player.level().getServer()),
                 (player, entries) -> DropsPolicy.chooseNeverList(player.level().getServer(), entries));
         settings.strings("itemsMergeFromAfar", "Only these merge from further than vanilla", 128, java.util.List.of())
-            .describe("Item ids, or #tags; empty lets everything merge as far as set above")
-            .check(DropsPolicy::listProblem)
+            .describe("Item ids, or #tags of items or blocks; empty lets everything merge as far as set above")
+            .check(justfatlard.pandorical.rules.ItemList::problem)
             .backedBy(player -> DropsPolicy.afarList(player.level().getServer()),
                 (player, entries) -> DropsPolicy.chooseAfarList(player.level().getServer(), entries));
         settings.number("itemTrackingRange", "Players see dropped items and XP orbs this far off, in blocks",
@@ -907,6 +935,8 @@ public class Pandorical implements ModInitializer {
             (dispatcher, registry, environment) -> TrustCommand.register(dispatcher));
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
             justfatlard.pandorical.settings.ClientVersions.register(dispatcher));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
+            justfatlard.pandorical.rules.HatCommand.register(dispatcher));
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> ModCommands.remember(dispatcher));
         TrustRules.register();
         TrustScreen.register();

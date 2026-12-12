@@ -1,0 +1,178 @@
+package justfatlard.pandorical.gametest;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import justfatlard.pandorical.rules.HatCommand;
+import justfatlard.pandorical.rules.WorldRules;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/**
+ * With the world rule off the helmet slot takes only what is made to be worn there and {@code /hat}
+ * refuses; with it on the slot takes a block, the chest slot still only a chestplate, and {@code /hat}
+ * swaps the held item with the hat both ways. The hat list works as a block list and as an allow list,
+ * with item and block tags; shift-clicking, an armour stand, a mob, an anvil and a dispenser each put
+ * what may be worn on a head, the optional ones only when asked.
+ */
+public final class WearAnything implements FabricClientGameTest {
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!Smoke.full()) return;
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			TestServerContext server = world.getServer();
+			TestServerConnection connection = world.getConnection();
+			connection.waitForChunksRender();
+			List<String> wrong = new ArrayList<>();
+
+			server.runOnServer(s -> WorldRules.chooseWearAnything(s, false));
+			if (server.computeOnServer(s -> headTakes(connection, new ItemStack(Items.DIRT)))) wrong.add("the helmet slot took dirt with the rule off");
+			if (!server.computeOnServer(s -> headTakes(connection, new ItemStack(Items.IRON_HELMET)))) wrong.add("the helmet slot refused a helmet with the rule off");
+			server.runOnServer(s -> connection.getServerPlayer().setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIRT)));
+			server.runCommand("execute as @a run hat");
+			if (!server.computeOnServer(s -> connection.getServerPlayer().getItemBySlot(EquipmentSlot.HEAD).isEmpty())) {
+				wrong.add("/hat put something on the head with the rule off");
+			}
+
+			server.runOnServer(s -> WorldRules.chooseWearAnything(s, true));
+			if (!server.computeOnServer(s -> headTakes(connection, new ItemStack(Items.DIRT)))) wrong.add("the helmet slot refused dirt with the rule on");
+			if (server.computeOnServer(s -> connection.getServerPlayer().inventoryMenu
+					.getSlot(InventoryMenu.ARMOR_SLOT_START + 1).mayPlace(new ItemStack(Items.DIRT)))) {
+				wrong.add("the chest slot took dirt with the rule on");
+			}
+			server.runCommand("execute as @a run hat");
+			if (!server.computeOnServer(s -> connection.getServerPlayer().getItemBySlot(EquipmentSlot.HEAD).is(Items.DIRT)
+					&& connection.getServerPlayer().getMainHandItem().isEmpty())) {
+				wrong.add("/hat did not put the dirt on the head");
+			}
+			context.waitFor(client -> client.player.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIRT));
+			server.runCommand("execute as @a run hat");
+			if (!server.computeOnServer(s -> connection.getServerPlayer().getMainHandItem().is(Items.DIRT)
+					&& connection.getServerPlayer().getItemBySlot(EquipmentSlot.HEAD).isEmpty())) {
+				wrong.add("/hat did not take the dirt back off");
+			}
+
+			wrong.addAll(server.computeOnServer(s -> lists(s, connection.getServerPlayer())));
+			wrong.addAll(server.computeOnServer(s -> elsewhere(s, connection.getServerPlayer())));
+
+			server.runOnServer(s -> {
+				ServerPlayer player = connection.getServerPlayer();
+				player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+				BlockPos front = player.blockPosition().offset(3, 0, 0);
+				s.overworld().setBlockAndUpdate(front, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.EAST));
+				((DispenserBlockEntity) s.overworld().getBlockEntity(front)).setItem(0, new ItemStack(Items.DIRT));
+				ArmorStand stand = new ArmorStand(s.overworld(), front.getX() + 1.5, front.getY(), front.getZ() + 0.5);
+				stand.addTag("pandorical_hat_stand");
+				s.overworld().addFreshEntity(stand);
+				s.overworld().setBlockAndUpdate(front.below(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+			});
+			context.waitTicks(10);
+			if (!server.computeOnServer(s -> s.overworld().getEntities(EntityTypes.ARMOR_STAND, stand -> stand.entityTags().contains("pandorical_hat_stand"))
+					.stream().anyMatch(stand -> stand.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIRT)))) {
+				wrong.add("a dispenser did not put dirt on the armour stand in front of it");
+			}
+
+			server.runOnServer(s -> WorldRules.chooseWearAnything(s, false));
+			if (!wrong.isEmpty()) throw new AssertionError(String.join("; ", wrong));
+		}
+		System.out.println("[pandorical test] PASSED WearAnything");
+	}
+
+	/** The hat list as a block list, as an allow list, and with a tag only blocks carry. */
+	private static List<String> lists(MinecraftServer server, ServerPlayer player) {
+		List<String> wrong = new ArrayList<>();
+		InventoryMenu menu = player.inventoryMenu;
+		WorldRules.chooseHatList(server, List.of("dirt"));
+		WorldRules.chooseHatListAllows(server, false);
+		if (menu.getSlot(InventoryMenu.ARMOR_SLOT_START).mayPlace(new ItemStack(Items.DIRT))) wrong.add("the helmet slot took dirt the list blocks");
+		if (!menu.getSlot(InventoryMenu.ARMOR_SLOT_START).mayPlace(new ItemStack(Items.STONE))) wrong.add("the helmet slot refused stone the list does not block");
+		WorldRules.chooseHatList(server, List.of("#minecraft:mineable/pickaxe", "#minecraft:wool"));
+		WorldRules.chooseHatListAllows(server, true);
+		if (!menu.getSlot(InventoryMenu.ARMOR_SLOT_START).mayPlace(new ItemStack(Items.STONE))) wrong.add("the helmet slot refused stone, in a block tag the list allows");
+		if (!menu.getSlot(InventoryMenu.ARMOR_SLOT_START).mayPlace(new ItemStack(Items.WOOL.white()))) wrong.add("the helmet slot refused wool, in an item tag the list allows");
+		if (menu.getSlot(InventoryMenu.ARMOR_SLOT_START).mayPlace(new ItemStack(Items.DIRT))) wrong.add("the helmet slot took dirt the list does not allow");
+		player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIRT));
+		player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+		if (HatCommand.swap(player) == null) wrong.add("/hat put on dirt the list does not allow");
+		player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		WorldRules.chooseHatList(server, List.of());
+		WorldRules.chooseHatListAllows(server, false);
+		return wrong;
+	}
+
+	/** Shift-clicking, an armour stand, a mob picking up loot, and an anvil. */
+	private static List<String> elsewhere(MinecraftServer server, ServerPlayer player) {
+		List<String> wrong = new ArrayList<>();
+		ServerLevel level = server.overworld();
+		player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+		player.getInventory().setItem(InventoryMenu.INV_SLOT_START, new ItemStack(Items.DIRT));
+		player.inventoryMenu.quickMoveStack(player, InventoryMenu.INV_SLOT_START);
+		if (!player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) wrong.add("shift-clicking put dirt on the head with that off");
+		WorldRules.chooseHatShiftClick(server, true);
+		player.getInventory().setItem(InventoryMenu.INV_SLOT_START, new ItemStack(Items.DIRT));
+		player.inventoryMenu.quickMoveStack(player, InventoryMenu.INV_SLOT_START);
+		if (!player.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIRT)) wrong.add("shift-clicking did not put dirt on the head with that on");
+		WorldRules.chooseHatShiftClick(server, false);
+		player.getInventory().clearContent();
+
+		ArmorStand stand = new ArmorStand(level, player.getX(), player.getY(), player.getZ());
+		player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIRT));
+		stand.interact(player, InteractionHand.MAIN_HAND, new Vec3(0, 1.8, 0));
+		if (!stand.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIRT)) wrong.add("using dirt on an armour stand's head did not put it there");
+
+		Zombie bare = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+		bare.equipItemIfPossible(level, new ItemStack(Items.DIRT));
+		if (!bare.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) wrong.add("a mob wore dirt with that off");
+		WorldRules.chooseHatMobs(server, true);
+		Zombie wearer = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+		wearer.equipItemIfPossible(level, new ItemStack(Items.DIRT));
+		if (!wearer.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIRT)) wrong.add("a mob did not wear dirt with that on");
+		WorldRules.chooseHatMobs(server, false);
+
+		player.setGameMode(GameType.SURVIVAL);
+		player.experienceLevel = 30;
+		Holder<Enchantment> binding = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.BINDING_CURSE);
+		AnvilMenu anvil = new AnvilMenu(0, player.getInventory());
+		anvil.getSlot(0).set(new ItemStack(Items.DIRT));
+		anvil.getSlot(1).set(EnchantmentHelper.createBook(new EnchantmentInstance(binding, 1)));
+		anvil.createResult();
+		if (EnchantmentHelper.getItemEnchantmentLevel(binding, anvil.getSlot(2).getItem()) != 1) wrong.add("an anvil did not put binding on dirt");
+		player.setGameMode(GameType.CREATIVE);
+		player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		return wrong;
+	}
+
+	private static boolean headTakes(TestServerConnection connection, ItemStack stack) {
+		return connection.getServerPlayer().inventoryMenu.getSlot(InventoryMenu.ARMOR_SLOT_START).mayPlace(stack);
+	}
+}
