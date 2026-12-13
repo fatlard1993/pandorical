@@ -31,10 +31,19 @@ public final class PlayerListShowsFaces implements FabricClientGameTest {
 			server.runCommand("scoreboard objectives add listed dummy");
 			server.runCommand("scoreboard objectives setdisplay list listed");
 
+			// The list is part of the HUD: a test before this one may have left it hidden.
+			boolean wasHidden = context.computeOnClient(client -> client.gui.hud.isHidden());
+			if (wasHidden) {
+				System.out.println("[pandorical-test] player list: the HUD was left hidden; shown again");
+				context.runOnClient(client -> client.gui.hud.toggle());
+			}
 			int before = context.computeOnClient(client -> ListedPlayers.faces());
 			context.getInput().holdKey(options -> options.keyPlayerList);
-			context.waitTicks(5);
-			int after = context.computeOnClient(client -> ListedPlayers.faces());
+			int after = before;
+			for (int waited = 0; waited < 40 && after <= before; waited++) {
+				context.waitTicks(1);
+				after = context.computeOnClient(client -> ListedPlayers.faces());
+			}
 			context.getInput().releaseKey(options -> options.keyPlayerList);
 			if (after <= before) wrong.add("the player list drew no faces on a server that does not check accounts");
 
