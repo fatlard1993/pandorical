@@ -2030,7 +2030,9 @@ it what it has after the hello, the mod appears in the same menu marked *this cl
 change made there is handed back to the client to apply, where its check runs; a refused value
 is said under the setting. `changed()` tells the server the values moved some other way. A
 setting given no `defaultsTo` has no reset, since whatever it held when declared need not be its
-default.
+default. A server takes up to 256 of a client mod's settings and 64 of its headings and notes,
+each setting under the heading it was declared under. A page with so many headings open that it
+would be too big to send folds the ones the player opened longest ago, keeping the one just opened.
 
 ### Config files
 

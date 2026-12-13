@@ -6,7 +6,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import justfatlard.pandorical.protocol.EntityOrientationS2C;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -54,10 +54,13 @@ public final class ClientOrientations {
 			ticks++;
 			takeUpDue();
 		});
-		ClientSettings.INSTANCE.group("pandorical", "Pandorical")
-			.toggle(ROLL_KEY, "Riders' view turns",
-				"Riding something turned upside down or on end, the view turns with it; off keeps it level",
-				ClientOrientations::viewTurns, ClientOrientations::setViewTurns);
+	}
+
+	/** On Pandorical's page, under the heading {@link justfatlard.pandorical.client.settings.PandoricalPage} has open. */
+	public static void settings(ClientSettingsApi.Group group) {
+		group.toggle(ROLL_KEY, "Riders' view turns",
+			"Riding something turned upside down or on end, the view turns with it; off keeps it level",
+			ClientOrientations::viewTurns, ClientOrientations::setViewTurns);
 	}
 
 	public static boolean viewTurns() {

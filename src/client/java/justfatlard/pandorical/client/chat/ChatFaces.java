@@ -9,7 +9,6 @@ import com.mojang.authlib.GameProfile;
 import justfatlard.pandorical.client.api.ClientSettingsApi;
 import justfatlard.pandorical.client.component.PlayerFaceComponent;
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -95,7 +94,16 @@ public final class ChatFaces {
 
 	public static void register() {
 		takeChatHeadsSettings();
-		ClientSettingsApi.Group group = ClientSettings.INSTANCE.group("pandorical", "Pandorical")
+		ClientPlayConnectionEvents.INIT.register((handler, client) -> serverNamesSenders = false);
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			serverNamesSenders = false;
+			showing = null;
+		});
+	}
+
+	/** On Pandorical's page, in a section of their own with the switch at its top. */
+	public static void settings(ClientSettingsApi.Group group) {
+		group.section("Faces in chat", "Where faces go, how they look, and how chat works out who sent a message", true)
 			.toggle(ON.key, "Faces in chat", "The sender's face beside each message a player sends", ON::get, relaid(ON::set))
 			.defaultsTo(true);
 
@@ -107,8 +115,7 @@ public final class ChatFaces {
 		detections.put("uuid", "Only the server's word");
 		detections.put("text", "Only the text");
 
-		group.section("Faces in chat", "Where faces go, how they look, and how chat works out who sent a message", true)
-			.choice(POSITION.key, "Where the face goes", "Before the name finds the sender's name in the message", positions, POSITION::get, relaid(POSITION::set))
+		group.choice(POSITION.key, "Where the face goes", "Before the name finds the sender's name in the message", positions, POSITION::get, relaid(POSITION::set))
 			.defaultsTo("name").enabledWhen(ON::get)
 			.toggle(OFFSET.key, "Line up other text", "Every other line moves over to match the lines with a face", OFFSET::get, relaid(OFFSET::set))
 			.defaultsTo(true).enabledWhen(() -> ON.get() && POSITION.get().equals("line"))
@@ -132,12 +139,6 @@ public final class ChatFaces {
 			.defaultsTo(true).enabledWhen(ON::get)
 			.toggle(SUGGESTIONS.key, "Faces in name suggestions", "Beside each online player's name in the command suggestions list", SUGGESTIONS::get, SUGGESTIONS::set)
 			.defaultsTo(true).enabledWhen(ON::get);
-
-		ClientPlayConnectionEvents.INIT.register((handler, client) -> serverNamesSenders = false);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-			serverNamesSenders = false;
-			showing = null;
-		});
 	}
 
 	/** A setter that lays chat out again afterwards, for settings that change where text sits. */

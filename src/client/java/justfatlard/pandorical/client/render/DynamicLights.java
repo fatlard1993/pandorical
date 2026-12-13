@@ -2,7 +2,6 @@ package justfatlard.pandorical.client.render;
 
 import justfatlard.pandorical.client.settings.Pref;
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -128,7 +127,13 @@ public final class DynamicLights {
 	private static int[] levels = new int[16];
 
 	public static void register() {
-		ClientSettingsApi.Group group = ClientSettings.INSTANCE.group("pandorical", "Pandorical")
+		ClientTickEvents.END_CLIENT_TICK.register(DynamicLights::tick);
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
+	}
+
+	/** On Pandorical's page, in a section of their own with the switch at its top. */
+	public static void settings(ClientSettingsApi.Group group) {
+		group.section("Dynamic lights", "Which things give light, and how often it follows them", true)
 			.toggle(ON.key, "Dynamic lights",
 				lambDynamicLightsInstalled()
 					? "Left to LambDynamicLights, which is installed"
@@ -145,8 +150,7 @@ public final class DynamicLights {
 		creeper.put("off", "Off");
 		creeper.put("simple", "Simple");
 		creeper.put("fancy", "Fancy");
-		group.section("Dynamic lights", "Which things give light, and how often it follows them", true)
-			.choice(RATE.key, "How often lights move", "Less often is lighter on a slow computer, but a light trails what carries it",
+		group.choice(RATE.key, "How often lights move", "Less often is lighter on a slow computer, but a light trails what carries it",
 				rates, RATE::get, RATE::set)
 			.defaultsTo("1").enabledWhen(ON::get)
 			.toggle(WATER.key, "Water puts out flames", "Torches, campfires, lava buckets and fire charges give no light underwater",
@@ -167,9 +171,6 @@ public final class DynamicLights {
 			.choice(TNT.key, "Lit TNT", "Simple is one steady light; fancy brightens as the fuse burns down",
 				new LinkedHashMap<>(creeper), TNT::get, TNT::set)
 			.defaultsTo("off").enabledWhen(ON::get);
-
-		ClientTickEvents.END_CLIENT_TICK.register(DynamicLights::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
 	}
 
 	public static boolean active() {

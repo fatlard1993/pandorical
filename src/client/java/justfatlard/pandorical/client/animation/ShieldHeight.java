@@ -1,6 +1,6 @@
 package justfatlard.pandorical.client.animation;
 
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import justfatlard.pandorical.client.settings.Pref;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.component.DataComponents;
@@ -26,8 +26,9 @@ public final class ShieldHeight {
 	private static final boolean LEFT_TO_ANOTHER =
 		OWNERS.stream().anyMatch(FabricLoader.getInstance()::isModLoaded);
 
-	public static void register() {
-		ClientSettings.INSTANCE.group("pandorical", "Pandorical")
+	/** On Pandorical's page, in a section of their own. */
+	public static void settings(ClientSettingsApi.Group group) {
+		group.section("Shield", "Where a shield is held in first person, so it hides less of the view", true)
 			.number(OFF_HAND.key, "Shield lowered, off hand",
 				"How far below its usual place a shield in your off hand is held in first person, in percent, so it hides less of the view; 0 is vanilla's",
 				0, 100, 5, OFF_HAND::get, OFF_HAND::set)

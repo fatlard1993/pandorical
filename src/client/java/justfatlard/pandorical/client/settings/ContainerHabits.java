@@ -1,5 +1,6 @@
 package justfatlard.pandorical.client.settings;
 
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 /** The container habits switch, in the client's config so it holds across servers. */
 public final class ContainerHabits {
     private ContainerHabits() {}
@@ -17,8 +18,9 @@ public final class ContainerHabits {
         save();
     }
 
-    public static void register() {
-        ClientSettings.INSTANCE.group("pandorical", "Pandorical")
+    /** On Pandorical's page, under the heading {@link PandoricalPage} has open. */
+    public static void settings(ClientSettingsApi.Group group) {
+        group
             .toggle(KEY, "Drag moves items",
                 "Drag with an empty hand to move every stack you cross: left moves each stack, right one item from each; a crafting or furnace output only with shift held",
                 ContainerHabits::enabled, ContainerHabits::set);

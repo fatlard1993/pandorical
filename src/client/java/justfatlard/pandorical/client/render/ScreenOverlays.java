@@ -1,6 +1,6 @@
 package justfatlard.pandorical.client.render;
 
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import justfatlard.pandorical.client.settings.Pref;
 import justfatlard.pandorical.settings.Colors;
 import net.minecraft.client.Minecraft;
@@ -77,9 +77,9 @@ public final class ScreenOverlays {
 	/** The fire overlay lowered all the way: its top a little under the middle of the screen. */
 	private static final float FIRE_FULL_DROP = 0.6F;
 
-	public static void register() {
-		ClientSettings.INSTANCE.group("pandorical", "Pandorical")
-			.section("Screen overlays", "How fire, water, worn pumpkins, the spyglass and the rest are drawn over your view; each starts as the game draws it", true)
+	/** On Pandorical's page: three sections, by what the overlay is over. */
+	public static void settings(ClientSettingsApi.Group group) {
+		group.section("Overlays over your view", "Fire, water, frost and what you wear, drawn over the view; each starts as the game draws it", true)
 			.number(FIRE_LOWERED.key, "Fire lowered", "How far down the flames over your view sit while you burn, in percent; 0 is vanilla's",
 				0, 100, 5, FIRE_LOWERED::get, FIRE_LOWERED::set)
 			.defaultsTo(0)
@@ -93,18 +93,6 @@ public final class ScreenOverlays {
 			.number(IN_BLOCK.key, "Inside a block", "How bright the block's texture is when your head is inside one, in percent; vanilla's is 10",
 				0, 100, 5, IN_BLOCK::get, IN_BLOCK::set)
 			.defaultsTo(10)
-			.number(WORN.key, "Worn overlay opacity", "A carved pumpkin, or anything else worn that covers your view, in percent",
-				0, 100, 5, WORN::get, WORN::set)
-			.defaultsTo(100)
-			.strings(WORN_BY_ITEM.key, "Worn overlays", "What covers your view while something is on your head, each written as item -> a colour (#AARRGGBB) or a texture (minecraft:misc/pumpkinblur); this replaces the item's own",
-				200, WORN_BY_ITEM::get, WORN_BY_ITEM::set)
-			.defaultsTo(glassTints())
-			.<List<String>>check(entries -> entries.stream().allMatch(entry -> parse(entry) != null)
-				? null : "Write each as item -> #AARRGGBB, or item -> a texture such as minecraft:misc/pumpkinblur")
-			.number(SPYGLASS.key, "Spyglass opacity", "The scope's ring and what is around it, in percent", 0, 100, 5, SPYGLASS::get, SPYGLASS::set)
-			.defaultsTo(100)
-			.color(SPYGLASS_BACKGROUND.key, "Spyglass surround", "The colour around the scope", true, SPYGLASS_BACKGROUND::get, SPYGLASS_BACKGROUND::set)
-			.defaultsTo(0xFF000000)
 			.number(FREEZING.key, "Freezing opacity", "The frost around your view in powdered snow, at its strongest, in percent; it still takes as long to get there",
 				0, 100, 5, FREEZING::get, FREEZING::set)
 			.defaultsTo(100)
@@ -116,22 +104,15 @@ public final class ScreenOverlays {
 			.defaultsTo(100)
 			.number(ELDER_SCALE.key, "Elder guardian size", "Percent", 10, 100, 5, ELDER_SCALE::get, ELDER_SCALE::set)
 			.defaultsTo(100)
-			.color(COOLDOWN.key, "Cooldown colour", "The shade over a hotbar item that cannot be used again yet", true, COOLDOWN::get, COOLDOWN::set)
-			.defaultsTo(0x7FFFFFFF)
-			.toggle(HAND_HUD_HIDDEN.key, "Hand with the HUD hidden", "Your hand and what it holds stay in view when F1 hides the HUD",
-				HAND_HUD_HIDDEN::get, HAND_HUD_HIDDEN::set)
-			.defaultsTo(false)
-			.number(HAND_INVISIBLE.key, "Hand while invisible", "How much of your own hand shows while you are invisible, in percent; vanilla shows none",
-				0, 100, 5, HAND_INVISIBLE::get, HAND_INVISIBLE::set)
-			.defaultsTo(0)
-			.number(TOTEM.key, "Totem pop size", "The totem of undying that spins up your view when it saves you, in percent; 0 hides it",
-				0, 100, 5, TOTEM::get, TOTEM::set)
+			.number(WORN.key, "Worn overlay opacity", "A carved pumpkin, or anything else worn that covers your view, in percent",
+				0, 100, 5, WORN::get, WORN::set)
 			.defaultsTo(100)
-			.enabledWhen(() -> !TOTEM_LEFT_TO_ANOTHER)
-			.number(HELD_TOTEM.key, "Held totem size", "A totem of undying in your hand in first person, in percent; 0 hides it",
-				0, 100, 5, HELD_TOTEM::get, HELD_TOTEM::set)
-			.defaultsTo(100)
-			.enabledWhen(() -> !TOTEM_LEFT_TO_ANOTHER)
+			.strings(WORN_BY_ITEM.key, "Worn overlays", "What covers your view while something is on your head, each written as item -> a colour (#AARRGGBB) or a texture (minecraft:misc/pumpkinblur); this replaces the item's own",
+				200, WORN_BY_ITEM::get, WORN_BY_ITEM::set)
+			.defaultsTo(glassTints())
+			.<List<String>>check(entries -> entries.stream().allMatch(entry -> parse(entry) != null)
+				? null : "Write each as item -> #AARRGGBB, or item -> a texture such as minecraft:misc/pumpkinblur");
+		group.section("Sight in lava, water and snow", "How far you see in them, and how far blindness and darkness close in", true)
 			.number(LAVA_SIGHT.key, "Sight in lava", "In blocks; 0 is vanilla's, which sees 5 with fire resistance and 1 otherwise",
 				0, MOST_SIGHT, 1, LAVA_SIGHT::get, LAVA_SIGHT::set)
 			.defaultsTo(0)
@@ -156,6 +137,27 @@ public final class ScreenOverlays {
 				0, 100, 5, DARKNESS::get, DARKNESS::set)
 			.defaultsTo(100)
 			.enabledWhen(() -> !FOG_LEFT_TO_ANOTHER);
+		group.section("Hand, totems and spyglass", "Your hand and what it holds, a totem's pop, the spyglass and the hotbar's cooldown", true)
+			.toggle(HAND_HUD_HIDDEN.key, "Hand with the HUD hidden", "Your hand and what it holds stay in view when F1 hides the HUD",
+				HAND_HUD_HIDDEN::get, HAND_HUD_HIDDEN::set)
+			.defaultsTo(false)
+			.number(HAND_INVISIBLE.key, "Hand while invisible", "How much of your own hand shows while you are invisible, in percent; vanilla shows none",
+				0, 100, 5, HAND_INVISIBLE::get, HAND_INVISIBLE::set)
+			.defaultsTo(0)
+			.number(TOTEM.key, "Totem pop size", "The totem of undying that spins up your view when it saves you, in percent; 0 hides it",
+				0, 100, 5, TOTEM::get, TOTEM::set)
+			.defaultsTo(100)
+			.enabledWhen(() -> !TOTEM_LEFT_TO_ANOTHER)
+			.number(HELD_TOTEM.key, "Held totem size", "A totem of undying in your hand in first person, in percent; 0 hides it",
+				0, 100, 5, HELD_TOTEM::get, HELD_TOTEM::set)
+			.defaultsTo(100)
+			.enabledWhen(() -> !TOTEM_LEFT_TO_ANOTHER)
+			.number(SPYGLASS.key, "Spyglass opacity", "The scope's ring and what is around it, in percent", 0, 100, 5, SPYGLASS::get, SPYGLASS::set)
+			.defaultsTo(100)
+			.color(SPYGLASS_BACKGROUND.key, "Spyglass surround", "The colour around the scope", true, SPYGLASS_BACKGROUND::get, SPYGLASS_BACKGROUND::set)
+			.defaultsTo(0xFF000000)
+			.color(COOLDOWN.key, "Cooldown colour", "The shade over a hotbar item that cannot be used again yet", true, COOLDOWN::get, COOLDOWN::set)
+			.defaultsTo(0x7FFFFFFF);
 	}
 
 	private static boolean anyLoaded(List<String> mods) {

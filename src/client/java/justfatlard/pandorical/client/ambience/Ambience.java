@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -88,14 +88,13 @@ public final class Ambience {
     private static boolean wet;
     private static final float[] gustPhase = {random.nextFloat() * 6.3F, random.nextFloat() * 6.3F, random.nextFloat() * 6.3F};
 
-    public static void register() {
-        var group = ClientSettings.INSTANCE.group("pandorical", "Pandorical")
-            .toggle(KEY, "Richer ambience",
+    /** On Pandorical's page, under the Sounds heading {@link justfatlard.pandorical.client.settings.PandoricalPage} has open: the switch, then what it plays. */
+    public static void settings(ClientSettingsApi.Group group) {
+        group.toggle(KEY, "Richer ambience",
                 "Vanilla's own sounds layered by where you are, the hour and the weather: wind up high, birds in the woods, insects at night, drips underground",
                 Ambience::on, Ambience::setOn)
             .defaultsTo(false)
-            .section("Richer ambience", "What plays, and how loud; vanilla's Ambient/Environment slider applies on top", true)
-            .decimal(VOLUME, "Volume", "", 0.0, 2.0, 0.05, Ambience::volume, Ambience::setVolume)
+            .decimal(VOLUME, "Ambience volume", "Vanilla's Ambient/Environment slider applies on top", 0.0, 2.0, 0.05, Ambience::volume, Ambience::setVolume)
             .defaultsTo(1.0).enabledWhen(Ambience::on);
         for (Strand.Family family : Strand.Family.values()) {
             group.toggle(KEY + "_" + family.key, family.label, family.description,
@@ -139,7 +138,9 @@ public final class Ambience {
         group.toggle(READOUT, "Show what's playing", "A list in the corner of the screen of where you are and each sound's share, for tuning",
                 Ambience::readout, Ambience::setReadout)
             .defaultsTo(false).enabledWhen(Ambience::on);
+    }
 
+    public static void register() {
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new Strands());
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.AmbienceValueS2C.TYPE,
             (payload, context) -> {

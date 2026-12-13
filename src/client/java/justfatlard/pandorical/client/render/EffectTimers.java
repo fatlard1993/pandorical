@@ -5,7 +5,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import justfatlard.pandorical.client.api.ClientSettingsApi;
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -100,7 +99,13 @@ public final class EffectTimers {
 
 	public static void register() {
 		takeStatusEffectBarsSettings();
-		ClientSettingsApi.Group group = ClientSettings.INSTANCE.group("pandorical", "Pandorical")
+		ClientTickEvents.END_CLIENT_TICK.register(EffectTimers::tick);
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> seen.clear());
+	}
+
+	/** On Pandorical's page: the bars, where they go, and the text, each a section, the switch at the top of the first. */
+	public static void settings(ClientSettingsApi.Group group) {
+		group.section("Effect timers", "How the bars look and which effects get one", true)
 			.toggle(ON.key, "Effect timers", "A bar on each effect icon showing how long it has left", ON::get, ON::set)
 			.defaultsTo(true);
 
@@ -109,8 +114,7 @@ public final class EffectTimers {
 		colors.put("category", "Good, bad or neutral");
 		colors.put("custom", "Your own");
 		colors.put("time", "By time left: green to red");
-		group.section("Effect timers", "How the bars look and which effects get one", true)
-			.choice(COLORS.key, "Bar colour", "Good, bad or neutral is green, red or blue, as the effect's tooltip", colors, COLORS::get, COLORS::set)
+		group.choice(COLORS.key, "Bar colour", "Good, bad or neutral is green, red or blue, as the effect's tooltip", colors, COLORS::get, COLORS::set)
 			.defaultsTo("effect").enabledWhen(ON::get);
 		color(group, GOOD, "Good effects' colour");
 		color(group, BAD, "Bad effects' colour");
@@ -119,7 +123,7 @@ public final class EffectTimers {
 			.defaultsTo(TRACK.fallback).enabledWhen(ON::get)
 			.number(HIDE_ABOVE.key, "Hide with more left than", "Seconds; 0 shows every bar", 0, 3600, 5, HIDE_ABOVE::get, HIDE_ABOVE::set)
 			.defaultsTo(0).enabledWhen(ON::get)
-			.choice(BEACON.key, "Beacon effects", "A beacon renews its effects every four seconds while you are in its range", beaconModes(), BEACON::get, BEACON::set)
+			.choice(BEACON.key, "Beacon effects get a bar", "A beacon renews its effects every four seconds while you are in its range", beaconModes(), BEACON::get, BEACON::set)
 			.defaultsTo("left").enabledWhen(ON::get);
 
 		layout(group, HUD, "Effect timers on the HUD", "Beside the hotbar's effect icons, in their 24 pixel frames");
@@ -137,7 +141,7 @@ public final class EffectTimers {
 			.defaultsTo("compact").enabledWhen(text)
 			.toggle(TEXT_INFINITE.key, "Infinite effects", "Written as \u221E; bars never show on them", TEXT_INFINITE::get, TEXT_INFINITE::set)
 			.defaultsTo(true).enabledWhen(text)
-			.choice(TEXT_BEACON.key, "Beacon effects", "Which beacon effects get text, apart from the bars' choice", beaconModes(), TEXT_BEACON::get, TEXT_BEACON::set)
+			.choice(TEXT_BEACON.key, "Beacon effects get text", "Which beacon effects get text, apart from the bars' choice", beaconModes(), TEXT_BEACON::get, TEXT_BEACON::set)
 			.defaultsTo("always").enabledWhen(text)
 			.toggle(TEXT_LEVEL.key, "Level as a numeral", "II to X in the icon's top corner, ** above X; shown even with the time off", TEXT_LEVEL::get, TEXT_LEVEL::set)
 			.defaultsTo(true)
@@ -145,9 +149,6 @@ public final class EffectTimers {
 			.defaultsTo(TEXT_COLOR.fallback).enabledWhen(() -> TEXT.get() || TEXT_LEVEL.get())
 			.toggle(TEXT_SHADOW.key, "Text shadow", "", TEXT_SHADOW::get, TEXT_SHADOW::set)
 			.defaultsTo(true).enabledWhen(() -> TEXT.get() || TEXT_LEVEL.get());
-
-		ClientTickEvents.END_CLIENT_TICK.register(EffectTimers::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> seen.clear());
 	}
 
 	private static Map<String, String> beaconModes() {

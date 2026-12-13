@@ -81,6 +81,8 @@
 			"justfatlard.pandorical.gametest.DynamicLightsSources",
 			"justfatlard.pandorical.gametest.SettingsVocabulary",
 			"justfatlard.pandorical.gametest.ClientSettingsReachServer",
+			"justfatlard.pandorical.gametest.SettingsPageGrouped",
+			"justfatlard.pandorical.gametest.SettingsPagePictured",
 			"justfatlard.pandorical.gametest.SleepKeepsPace",
 			"justfatlard.pandorical.gametest.RealmsHold",
 			"justfatlard.pandorical.gametest.LeavingAsked",

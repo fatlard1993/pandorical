@@ -8,7 +8,6 @@ import justfatlard.pandorical.api.Capabilities;
 import justfatlard.pandorical.api.NotUnderstood;
 import justfatlard.pandorical.client.animation.AnimationLibrary;
 import justfatlard.pandorical.client.animation.EntityAnimations;
-import justfatlard.pandorical.client.api.PandoricalClientApi;
 import justfatlard.pandorical.client.camera.CameraManager;
 import justfatlard.pandorical.client.component.ComponentRegistry;
 import justfatlard.pandorical.client.content.ContentManager;
@@ -141,14 +140,7 @@ public class PandoricalClient implements ClientModInitializer {
             Diagnostics.guardFor(Diagnostics.JOIN_WINDOW_MILLIS);
             StackSampler.start();
         });
-        if (Diagnostics.windowsClient()) {
-            PandoricalClientApi.settings().group(Pandorical.MOD_ID, "Pandorical")
-                .toggle("loadGuard", "Load guard",
-                    "Loads a little slower on Windows, to dodge a crash some Windows players get while loading",
-                    Diagnostics::guarding, Diagnostics::setGuarding);
-        }
         BlockMarkLookup.client = ClientBlockMarks::has;
-        ContainerHabits.register();
         justfatlard.pandorical.client.actions.ActionMenus.register();
         ComponentRegistry.registerDefaults();
 
@@ -536,8 +528,8 @@ public class PandoricalClient implements ClientModInitializer {
         justfatlard.pandorical.push.EntityOrientations.client = justfatlard.pandorical.client.animation.ClientOrientations::now;
         justfatlard.pandorical.client.animation.ClientOrientations.register();
         justfatlard.pandorical.client.animation.RiderView.register();
-        justfatlard.pandorical.client.animation.ShieldHeight.register();
-        justfatlard.pandorical.client.render.ScreenOverlays.register();
+        // Every feature's settings, once, in the order the page shows them.
+        justfatlard.pandorical.client.settings.PandoricalPage.declare();
 
         ClientPlayNetworking.registerGlobalReceiver(
             RenderPolicyS2C.TYPE, (payload, context) -> {

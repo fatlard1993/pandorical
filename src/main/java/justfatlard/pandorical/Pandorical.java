@@ -151,7 +151,40 @@ public class Pandorical implements ModInitializer {
         DiagnosticMixinPlugin.reportUnmatched();
         // First, so the settings exist however far the rest of init gets.
         SettingsApi.Group settings = PandoricalApi.settings().serverGroup(MOD_ID, "Pandorical");
+        // In sections by what they are about, each folded, so the page reads as a list of topics;
+        // a number that only matters with a switch on is greyed while it is off.
+        settings.section("Players and requests", "Pointing at things, requests between players, and what everyone may do unless set otherwise", true);
         justfatlard.pandorical.point.Pointing.register(settings);
+        settings.number("requestSeconds", "Requests between players last, seconds",
+                justfatlard.pandorical.rules.WorldRules.FEWEST_REQUEST_SECONDS, justfatlard.pandorical.rules.WorldRules.MOST_REQUEST_SECONDS, 10,
+                justfatlard.pandorical.rules.WorldRules.DEFAULT_REQUEST_SECONDS)
+            .describe("A teleport, a follow or any other request a mod sends, before it withdraws itself")
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.requestSeconds(player.level().getServer()),
+                (player, seconds) -> justfatlard.pandorical.rules.WorldRules.chooseRequestSeconds(player.level().getServer(), seconds));
+        // Trust's defaults, for the three that are Pandorical's; PvP's is the pvp gamerule. Per
+        // player, on the trust page: /pandorical trust.
+        for (Trust what : new Trust[] {Trust.FIRE, Trust.EXPLOSIVES, Trust.ANIMALS}) {
+            settings.toggle("trust." + what.id(), "Everyone may: " + what.description.toLowerCase(java.util.Locale.ROOT), true)
+                .describe("Unless set otherwise for a player, on the page /pandorical trust opens")
+                .backedBy(player -> TrustBook.get(player.level().getServer()).byDefault(what),
+                    (player, on) -> TrustBook.get(player.level().getServer()).chooseDefault(what, on));
+        }
+
+        settings.section("Sleeping", "Sleeping through the night faster instead of skipping it", true);
+        var sleepSpeedsNight = settings.toggle("sleepSpeedsNight", "Sleeping speeds the night up instead of skipping it", false)
+            .describe("The more players asleep the faster; a thunderstorm is still slept through the vanilla way")
+            .backedBy(player -> justfatlard.pandorical.sleep.SleepSpeed.enabled(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.sleep.SleepSpeed.choose(player.level().getServer(), on));
+        settings.number("sleepSpeed", "How many times faster the night runs with everyone asleep",
+                2, justfatlard.pandorical.sleep.SleepSpeed.MOST_FASTEST, 2, justfatlard.pandorical.sleep.SleepSpeed.DEFAULT_FASTEST)
+            .describe("With some players asleep it runs part of the way there")
+            .enabledWhen(sleepSpeedsNight, true)
+            .backedBy(player -> justfatlard.pandorical.sleep.SleepSpeed.fastest(player.level().getServer()),
+                (player, fastest) -> justfatlard.pandorical.sleep.SleepSpeed.chooseFastest(player.level().getServer(), fastest));
+        // Its finer choices just after, under a heading of their own, from a fresh handle so the
+        // heading takes nothing declared above.
+        justfatlard.pandorical.sleep.SleepSettings.declare(PandoricalApi.settings().serverGroup(MOD_ID, "Pandorical"));
+        settings.section("Portals", "Where nether portals lead, and seeing through them", true);
         settings.toggle("pairNetherPortals", "Nether portals go back the way they came", false)
             .describe("Each portal remembers the one its first traveller came out of, both ways round")
             .backedBy(player -> PortalPairing.enabled(player.level().getServer()),
@@ -160,73 +193,7 @@ public class Pandorical implements ModInitializer {
             .describe("The far side shows through the swirl, and a portal takes half a second, not four")
             .backedBy(player -> ImmersivePortals.enabled(player.level().getServer()),
                 (player, on) -> ImmersivePortals.choose(player.level().getServer(), on));
-        settings.toggle("clumpExperience", "XP orbs clump and are taken at once", false)
-            .describe("Nearby orbs of any value merge into one, and a touch takes all of it")
-            .backedBy(player -> DropsPolicy.clumping(player.level().getServer()),
-                (player, on) -> DropsPolicy.chooseClumping(player.level().getServer(), on));
-        settings.toggle("sleepSpeedsNight", "Sleeping speeds the night up instead of skipping it", false)
-            .describe("The more players asleep the faster; a thunderstorm is still slept through the vanilla way")
-            .backedBy(player -> justfatlard.pandorical.sleep.SleepSpeed.enabled(player.level().getServer()),
-                (player, on) -> justfatlard.pandorical.sleep.SleepSpeed.choose(player.level().getServer(), on));
-        settings.number("sleepSpeed", "How many times faster the night runs with everyone asleep",
-                2, justfatlard.pandorical.sleep.SleepSpeed.MOST_FASTEST, 2, justfatlard.pandorical.sleep.SleepSpeed.DEFAULT_FASTEST)
-            .describe("With some players asleep it runs part of the way there")
-            .backedBy(player -> justfatlard.pandorical.sleep.SleepSpeed.fastest(player.level().getServer()),
-                (player, fastest) -> justfatlard.pandorical.sleep.SleepSpeed.chooseFastest(player.level().getServer(), fastest));
-        settings.toggle("rainGrowth", "Rain grows crops", false)
-            .describe("A crop under open sky in the rain gets extra growth ticks; light and moisture still decide")
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.rainGrowth(player.level().getServer()),
-                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseRainGrowth(player.level().getServer(), on));
-        settings.number("rainGrowthTicks", "Extra growth ticks in the rain", 0, justfatlard.pandorical.rules.WorldRules.MOST_RAIN_TICKS, 1,
-                justfatlard.pandorical.rules.WorldRules.DEFAULT_RAIN_TICKS)
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.rainTicks(player.level().getServer()),
-                (player, ticks) -> justfatlard.pandorical.rules.WorldRules.chooseRainTicks(player.level().getServer(), ticks));
-        settings.toggle("unattendedKillXp", "Mobs dying on their own drop XP", false)
-            .describe("To a fall, lava, a golem or a trapdoor: a share of what a player's kill would drop")
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.unattendedKillXp(player.level().getServer()),
-                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseUnattendedKillXp(player.level().getServer(), on));
-        settings.number("unattendedKillPercent", "Of a player kill's XP, percent", 0, 100, 5,
-                justfatlard.pandorical.rules.WorldRules.DEFAULT_UNATTENDED_PERCENT)
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.unattendedPercent(player.level().getServer()),
-                (player, percent) -> justfatlard.pandorical.rules.WorldRules.chooseUnattendedPercent(player.level().getServer(), percent));
-        var wearAnything = settings.toggle("wearAnything", "Anything can be worn on the head", false)
-            .describe("A block, a tool, a fish: put in the helmet slot, swapped on with /hat, used on an armour stand's head, or dispensed onto a bare head; an anvil gives it a helmet's enchantments")
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.wearAnything(player.level().getServer()),
-                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseWearAnything(player.level().getServer(), on));
-        var hatListNames = new java.util.LinkedHashMap<String, String>();
-        hatListNames.put("blocks", "What may not be worn");
-        hatListNames.put("allows", "The only things that may be worn");
-        settings.choice("hatListAllows", "The hat list names", hatListNames, "blocks")
-            .describe("With what may not be worn, an empty list lets anything on the head")
-            .enabledWhen(wearAnything, true)
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatListAllows(player.level().getServer()) ? "allows" : "blocks",
-                (player, mode) -> justfatlard.pandorical.rules.WorldRules.chooseHatListAllows(player.level().getServer(), mode.equals("allows")));
-        settings.strings("hatList", "Hat list", 128, java.util.List.of())
-            .describe("Item ids, or #tags of items or blocks, such as #minecraft:wool")
-            .enabledWhen(wearAnything, true)
-            .check(justfatlard.pandorical.rules.ItemList::problem)
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatList(player.level().getServer()),
-                (player, entries) -> justfatlard.pandorical.rules.WorldRules.chooseHatList(player.level().getServer(), entries));
-        settings.toggle("hatShiftClick", "Shift-clicking puts it on the head", false)
-            .describe("Shift-clicking something that may be worn sends it to a bare head, the way it sends a helmet")
-            .enabledWhen(wearAnything, true)
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatShiftClick(player.level().getServer()),
-                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseHatShiftClick(player.level().getServer(), on));
-        settings.toggle("hatMobs", "Mobs wear what they pick up", false)
-            .describe("A mob that picks up loot puts something that may be worn on its bare head rather than in its hand")
-            .enabledWhen(wearAnything, true)
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatMobs(player.level().getServer()),
-                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseHatMobs(player.level().getServer(), on));
-        settings.number("requestSeconds", "Requests between players last, seconds",
-                justfatlard.pandorical.rules.WorldRules.FEWEST_REQUEST_SECONDS, justfatlard.pandorical.rules.WorldRules.MOST_REQUEST_SECONDS, 10,
-                justfatlard.pandorical.rules.WorldRules.DEFAULT_REQUEST_SECONDS)
-            .describe("A teleport, a follow or any other request a mod sends, before it withdraws itself")
-            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.requestSeconds(player.level().getServer()),
-                (player, seconds) -> justfatlard.pandorical.rules.WorldRules.chooseRequestSeconds(player.level().getServer(), seconds));
-        PandoricalApi.settings().group(MOD_ID, "Pandorical")
-            .toggle("showOnMaps", "Show me on maps", true)
-            .describe("Where you are and where your home is, on the minimap, the web map and any other map")
-            .backedBy(justfatlard.pandorical.maps.MapVisibility::shown, justfatlard.pandorical.maps.MapVisibility::show);
+        settings.section("Items and XP", "How dropped items and XP orbs merge, how far off they are seen, and XP from mobs nobody killed", true);
         settings.number("itemMergeRadius", "Dropped stacks merge this far apart, in tenths of a block",
                 DropsPolicy.VANILLA_MERGE_TENTHS, DropsPolicy.MOST_MERGE_TENTHS, 5, DropsPolicy.VANILLA_MERGE_TENTHS)
             .describe("5 is vanilla's. Stacks never merge through a block, or past a full stack")
@@ -256,19 +223,63 @@ public class Pandorical implements ModInitializer {
             .describe("0 is vanilla's 96. A change reaches the items and orbs tracked after it")
             .backedBy(player -> DropsPolicy.trackingRange(player.level().getServer()),
                 (player, blocks) -> DropsPolicy.chooseTrackingRange(player.level().getServer(), blocks));
-        // Trust's defaults, for the three that are Pandorical's; PvP's is the pvp gamerule. Per
-        // player, on the trust page: /pandorical trust.
-        for (Trust what : new Trust[] {Trust.FIRE, Trust.EXPLOSIVES, Trust.ANIMALS}) {
-            settings.toggle("trust." + what.id(), "Everyone may: " + what.description.toLowerCase(java.util.Locale.ROOT), true)
-                .describe("Unless set otherwise for a player, on the page /pandorical trust opens")
-                .backedBy(player -> TrustBook.get(player.level().getServer()).byDefault(what),
-                    (player, on) -> TrustBook.get(player.level().getServer()).chooseDefault(what, on));
-        }
-
-        // Last on the page, under a heading of their own, from a fresh handle so the heading takes
-        // nothing declared above.
-        justfatlard.pandorical.sleep.SleepSettings.declare(PandoricalApi.settings().serverGroup(MOD_ID, "Pandorical"));
-        // Dreams beside sleeping, in their own section; each dream's own settings join it as it registers.
+        settings.toggle("clumpExperience", "XP orbs clump and are taken at once", false)
+            .describe("Nearby orbs of any value merge into one, and a touch takes all of it")
+            .backedBy(player -> DropsPolicy.clumping(player.level().getServer()),
+                (player, on) -> DropsPolicy.chooseClumping(player.level().getServer(), on));
+        var unattendedKillXp = settings.toggle("unattendedKillXp", "Mobs dying on their own drop XP", false)
+            .describe("To a fall, lava, a golem or a trapdoor: a share of what a player's kill would drop")
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.unattendedKillXp(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseUnattendedKillXp(player.level().getServer(), on));
+        settings.number("unattendedKillPercent", "Of a player kill's XP, percent", 0, 100, 5,
+                justfatlard.pandorical.rules.WorldRules.DEFAULT_UNATTENDED_PERCENT)
+            .enabledWhen(unattendedKillXp, true)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.unattendedPercent(player.level().getServer()),
+                (player, percent) -> justfatlard.pandorical.rules.WorldRules.chooseUnattendedPercent(player.level().getServer(), percent));
+        settings.section("Rain growth", "Crops in the rain", true);
+        var rainGrowth = settings.toggle("rainGrowth", "Rain grows crops", false)
+            .describe("A crop under open sky in the rain gets extra growth ticks; light and moisture still decide")
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.rainGrowth(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseRainGrowth(player.level().getServer(), on));
+        settings.number("rainGrowthTicks", "Extra growth ticks in the rain", 0, justfatlard.pandorical.rules.WorldRules.MOST_RAIN_TICKS, 1,
+                justfatlard.pandorical.rules.WorldRules.DEFAULT_RAIN_TICKS)
+            .enabledWhen(rainGrowth, true)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.rainTicks(player.level().getServer()),
+                (player, ticks) -> justfatlard.pandorical.rules.WorldRules.chooseRainTicks(player.level().getServer(), ticks));
+        settings.section("Hats", "Wearing anything on the head", true);
+        var wearAnything = settings.toggle("wearAnything", "Anything can be worn on the head", false)
+            .describe("A block, a tool, a fish: put in the helmet slot, swapped on with /hat, used on an armour stand's head, or dispensed onto a bare head; an anvil gives it a helmet's enchantments")
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.wearAnything(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseWearAnything(player.level().getServer(), on));
+        var hatListNames = new java.util.LinkedHashMap<String, String>();
+        hatListNames.put("blocks", "What may not be worn");
+        hatListNames.put("allows", "The only things that may be worn");
+        settings.choice("hatListAllows", "The hat list names", hatListNames, "blocks")
+            .describe("With what may not be worn, an empty list lets anything on the head")
+            .enabledWhen(wearAnything, true)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatListAllows(player.level().getServer()) ? "allows" : "blocks",
+                (player, mode) -> justfatlard.pandorical.rules.WorldRules.chooseHatListAllows(player.level().getServer(), mode.equals("allows")));
+        settings.strings("hatList", "Hat list", 128, java.util.List.of())
+            .describe("Item ids, or #tags of items or blocks, such as #minecraft:wool")
+            .enabledWhen(wearAnything, true)
+            .check(justfatlard.pandorical.rules.ItemList::problem)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatList(player.level().getServer()),
+                (player, entries) -> justfatlard.pandorical.rules.WorldRules.chooseHatList(player.level().getServer(), entries));
+        settings.toggle("hatShiftClick", "Shift-clicking puts it on the head", false)
+            .describe("Shift-clicking something that may be worn sends it to a bare head, the way it sends a helmet")
+            .enabledWhen(wearAnything, true)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatShiftClick(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseHatShiftClick(player.level().getServer(), on));
+        settings.toggle("hatMobs", "Mobs wear what they pick up", false)
+            .describe("A mob that picks up loot puts something that may be worn on its bare head rather than in its hand")
+            .enabledWhen(wearAnything, true)
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.hatMobs(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseHatMobs(player.level().getServer(), on));
+        PandoricalApi.settings().group(MOD_ID, "Pandorical")
+            .toggle("showOnMaps", "Show me on maps", true)
+            .describe("Where you are and where your home is, on the minimap, the web map and any other map")
+            .backedBy(justfatlard.pandorical.maps.MapVisibility::shown, justfatlard.pandorical.maps.MapVisibility::show);
+        // Dreams last, in their own section; each dream's own settings join it as it registers.
         justfatlard.pandorical.dream.Dreams.INSTANCE.declare(PandoricalApi.settings().serverGroup(MOD_ID, "Pandorical"));
 
         // Dedicated server only: on a client this would filter every namespace.

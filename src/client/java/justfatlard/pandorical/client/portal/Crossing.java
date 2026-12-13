@@ -1,7 +1,7 @@
 package justfatlard.pandorical.client.portal;
 
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import justfatlard.pandorical.portal.ImmersivePortals;
 import justfatlard.pandorical.protocol.ImmersivePortalsS2C;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -25,11 +25,14 @@ public final class Crossing {
     private static Boolean wanted;
     private static volatile boolean serverOn;
 
+    /** On Pandorical's page, under the heading {@link justfatlard.pandorical.client.settings.PandoricalPage} has open. */
+    public static void settings(ClientSettingsApi.Group group) {
+        group.toggle(KEY, "Immersive portals",
+            "On servers that have them: see through portals, and step through as one swirl instead of a loading screen",
+            Crossing::wanted, Crossing::want);
+    }
+
     public static void register() {
-        ClientSettings.INSTANCE.group("pandorical", "Pandorical")
-            .toggle(KEY, "Immersive portals",
-                "On servers that have them: see through portals, and step through as one swirl instead of a loading screen",
-                Crossing::wanted, Crossing::want);
         ClientPlayNetworking.registerGlobalReceiver(ImmersivePortalsS2C.TYPE,
             (payload, context) -> serverOn = payload.on());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> serverOn = false);

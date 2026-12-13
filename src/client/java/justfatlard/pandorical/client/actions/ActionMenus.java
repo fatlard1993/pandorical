@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.blaze3d.platform.InputConstants;
 import justfatlard.pandorical.client.mixin.KeyMappingAccessor;
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -169,11 +169,14 @@ public final class ActionMenus {
 		menusKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.pandorical.menus",
 			InputConstants.KEY_J, justfatlard.pandorical.client.keybind.KeybindManager.category()));
 
-		ClientSettings.INSTANCE.group("pandorical", "Pandorical")
-			.choice("actionMenus", "Action menus",
-				"Grids of buttons you open with a key: each presses a key or runs a command",
-				Map.of("edit", "Edit..."), () -> "edit", ActionMenus::asked);
 		ClientTickEvents.END_CLIENT_TICK.register(ActionMenus::tick);
+	}
+
+	/** On Pandorical's page, under the heading {@link justfatlard.pandorical.client.settings.PandoricalPage} has open. */
+	public static void settings(ClientSettingsApi.Group group) {
+		group.choice("actionMenus", "Action menus",
+			"Grids of buttons you open with a key: each presses a key or runs a command",
+			Map.of("edit", "Edit..."), () -> "edit", ActionMenus::asked);
 	}
 
 	/** The menus of whoever is signed in. Changes to the list are kept by {@link #save}. */

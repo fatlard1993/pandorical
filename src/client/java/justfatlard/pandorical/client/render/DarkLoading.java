@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.util.function.Consumer;
 import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
@@ -36,12 +36,15 @@ public final class DarkLoading {
 
     public static void register() {
         takeDarkLoadingScreenSettings();
-        ClientSettings.INSTANCE.group("pandorical", "Pandorical")
+    }
+
+    /** On Pandorical's page, in a section of their own with the switch at its top. */
+    public static void settings(ClientSettingsApi.Group group) {
+        group.section("Dark loading screens", "The colours of the splash; the world screens share its background", true)
             .toggle(KEY, "Dark loading screens",
                 "The Mojang splash and the screens shown while joining, loading or saving a world in the colours below, instead of red or the panorama",
                 DarkLoading::on, DarkLoading::set)
             .defaultsTo(false)
-            .section("Dark loading screens", "The colours of the splash; the world screens share its background", true)
             .color(BACKGROUND.key, "Background", "", false, BACKGROUND::get, BACKGROUND::set)
             .defaultsTo(BACKGROUND.fallback).enabledWhen(DarkLoading::on)
             .color(BAR.key, "Progress bar", "", false, BAR::get, BAR::set)

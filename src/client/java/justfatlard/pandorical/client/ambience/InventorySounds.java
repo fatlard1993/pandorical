@@ -1,7 +1,7 @@
 package justfatlard.pandorical.client.ambience;
 
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -51,12 +51,15 @@ public final class InventorySounds {
     private static int[] slotCounts = new int[0];
     private static Item[] slotItems = new Item[0];
 
-    public static void register() {
-        ClientSettings.INSTANCE.group("pandorical", "Pandorical")
-            .toggle(KEY, "Inventory sounds",
+    /** On Pandorical's page, under the heading {@link justfatlard.pandorical.client.settings.PandoricalPage} has open. */
+    public static void settings(ClientSettingsApi.Group group) {
+        group.toggle(KEY, "Inventory sounds",
                 "Items tap with what they are made of as you pick them up, move them about and take them in hand, in vanilla's own sounds",
                 InventorySounds::on, InventorySounds::setOn)
             .defaultsTo(false);
+    }
+
+    public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(InventorySounds::tick);
     }
 

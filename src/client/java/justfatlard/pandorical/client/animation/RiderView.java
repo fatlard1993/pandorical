@@ -1,7 +1,7 @@
 package justfatlard.pandorical.client.animation;
 
 import justfatlard.pandorical.client.settings.ClientPrefs;
-import justfatlard.pandorical.client.settings.ClientSettings;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
 import justfatlard.pandorical.push.EntityOrientations;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -59,11 +59,14 @@ public final class RiderView {
 	private static float lastYaw = Float.NaN;
 	private static float owed;
 
+	/** On Pandorical's page, under the heading {@link justfatlard.pandorical.client.settings.PandoricalPage} has open. */
+	public static void settings(ClientSettingsApi.Group group) {
+		group.toggle(FOLLOW_KEY, "Riders' view follows the track",
+			"Riding a minecart, the view is carried round its turns and still looks wherever the mouse puts it; off leaves the turning to you",
+			RiderView::follows, RiderView::setFollows);
+	}
+
 	public static void register() {
-		ClientSettings.INSTANCE.group("pandorical", "Pandorical")
-			.toggle(FOLLOW_KEY, "Riders' view follows the track",
-				"Riding a minecart, the view is carried round its turns and still looks wherever the mouse puts it; off leaves the turning to you",
-				RiderView::follows, RiderView::setFollows);
 		ClientTickEvents.END_CLIENT_TICK.register(RiderView::tick);
 	}
 
