@@ -253,6 +253,14 @@ public final class StructureManager {
             return poses.next();
         }
 
+        /**
+         * The newest pose the server sent, which the blend is heading for: the pose that what the
+         * server moves along with it, sent in the same pass, was placed against.
+         */
+        public StructurePoseSnapshot newest() {
+            return targetPose;
+        }
+
         /** The pose drawn at the end of the previous tick. */
         public StructurePoseSnapshot lastTick() {
             return lastTick;

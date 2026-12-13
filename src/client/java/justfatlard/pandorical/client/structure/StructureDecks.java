@@ -92,8 +92,9 @@ public final class StructureDecks {
 	/**
 	 * How far a moving deck carried this entity this tick, for its walk animation, or null if none
 	 * did. The local player's is the step {@link #carry} took. Anyone else, another player or a mob,
-	 * is drawn where the server last had them, moving at the deck's speed, so theirs is how far the
-	 * deck under where they stood at the start of the tick moved over it.
+	 * is drawn on the deck and carried with it between updates
+	 * ({@code DeckRiderInterpolationHandler}), so theirs is how far the deck under where they stood
+	 * at the start of the tick moved over it.
 	 */
 	public static @org.jspecify.annotations.Nullable Vec3 deckStep(net.minecraft.world.entity.LivingEntity entity) {
 		if (entity instanceof LocalPlayer) return carried;
@@ -113,15 +114,16 @@ public final class StructureDecks {
 	}
 
 	/**
-	 * The walkable deck under this point at the pose drawn {@code ticksAgo}, or null. The deck
+	 * The walkable deck under this point, each structure at the pose given, or null. The deck
 	 * already being stood on is held to the looser reach, so a jump on it stays on it.
 	 */
-	public static @org.jspecify.annotations.Nullable ClientStructure deckUnder(Vec3 at, double halfWidth, int ticksAgo,
+	public static @org.jspecify.annotations.Nullable ClientStructure deckUnder(Vec3 at, double halfWidth,
+			java.util.function.Function<ClientStructure, StructurePoseSnapshot> pose,
 			@org.jspecify.annotations.Nullable ClientStructure current) {
 		for (ClientStructure structure : StructureManager.getActive()) {
 			if (!structure.walkable || !structure.visible) continue;
 			double reach = structure == current ? AIRBORNE_REACH : SUPPORT_REACH;
-			if (hasDeckBeneath(structure, structure.drawnAgo(ticksAgo), at.x, at.y, at.z, halfWidth, reach)) {
+			if (hasDeckBeneath(structure, pose.apply(structure), at.x, at.y, at.z, halfWidth, reach)) {
 				return structure;
 			}
 		}

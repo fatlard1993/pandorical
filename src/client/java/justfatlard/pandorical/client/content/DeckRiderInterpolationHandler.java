@@ -13,19 +13,32 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.InterpolationTracker;
 import net.minecraft.world.entity.PositionPath;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Another player standing on a walkable deck, drawn on the deck as this client draws it.
+ * Anyone else standing on a walkable deck - another player, a mob - drawn on the deck as this
+ * client draws it. Each position the server sends is taken into the deck's frame at the pose it was
+ * measured against, blended there, and carried with the deck between updates, so between updates
+ * they move exactly as the deck under them is drawn moving: their legs, worked out from how far
+ * they moved ({@link StructureDecks#deckStep}), stay still unless they cross it. Off a deck, or
+ * seated where a vehicle places them, the vanilla handler does everything.
  *
- * <p>Where they say they stand was measured against the deck as their own client drew it, and
+ * <p>A player says where they stand measured against the deck as their own client drew it, which
  * reaches here a round trip of theirs later, plus up to a tracker interval waiting on the server.
  * Both clients draw a deck by the same rule, so that delay is the whole gap: placed in the world
- * as sent, a rider falls behind the deck by its speed times their ping. So the position is taken
- * into the deck's frame at the pose drawn that long ago, blended there, and carried with the deck
- * between updates. Off a deck, or seated where the vehicle places them, the vanilla handler does
- * everything.
+ * as sent, a rider falls behind the deck by its speed times their ping. So theirs is taken into
+ * the deck's frame at the pose drawn that long ago.
+ *
+ * <p>Anything else is where the server put it, carrying it with the deck as its owning mod does,
+ * and the server sends a structure's pose in the same pass as the positions of what stands on it,
+ * pose first ({@code StructureRegistry.flushPoses}), so its position belongs with the newest pose
+ * received. Drawn by vanilla's own interpolation instead, it moved on its own schedule, a tracker
+ * interval of steps played out against a deck blended every tick, and every tick the two parted
+ * the difference was read as walking. A mob the server is not carrying sends no updates while the
+ * deck moves on under it; one heard nothing of for longer than its updates come is let go to
+ * where the server last had it.
  */
 public final class DeckRiderInterpolationHandler implements InterpolationHandler {
 	private static final int TICKS = StructureManager.INTERPOLATION_TICKS;
@@ -35,6 +48,10 @@ public final class DeckRiderInterpolationHandler implements InterpolationHandler
 
 	private final Entity entity;
 	private final InterpolationHandler vanilla;
+	/** Whether its position is its own client's, measured against the deck it drew, rather than the server's. */
+	private final boolean player;
+	/** Ticks without an update after which a mob the deck has moved on under is not being carried. */
+	private final int carriedTicks;
 
 	private @Nullable ClientStructure deck;
 	/** In the deck's frame. */
@@ -45,10 +62,16 @@ public final class DeckRiderInterpolationHandler implements InterpolationHandler
 	private float fromPitch;
 	private float toPitch;
 	private int ticks = TICKS;
+	/** Where the server last had it, in the world, the deck's pose then, and ticks since. */
+	private Vec3 heard = Vec3.ZERO;
+	private @Nullable StructurePoseSnapshot heardAt;
+	private int sinceHeard;
 
 	public DeckRiderInterpolationHandler(Entity entity, InterpolationHandler vanilla) {
 		this.entity = entity;
 		this.vanilla = vanilla;
+		this.player = entity instanceof Player;
+		this.carriedTicks = 2 * Math.max(1, entity.getType().updateInterval()) + TICKS;
 	}
 
 	@Override
@@ -67,8 +90,10 @@ public final class DeckRiderInterpolationHandler implements InterpolationHandler
 		ClientStructure aboard = null;
 		int lag = 0;
 		if (path != null && !entity.isPassenger()) {
-			lag = lagTicks();
-			aboard = StructureDecks.deckUnder(path.endPosition(), entity.getBbWidth() / 2, lag, deck);
+			lag = player ? lagTicks() : 0;
+			int ago = lag;
+			aboard = StructureDecks.deckUnder(path.endPosition(), entity.getBbWidth() / 2,
+				structure -> measuredAgainst(structure, ago), deck);
 		} else if (path == null) {
 			aboard = deck;
 		}
@@ -81,13 +106,18 @@ public final class DeckRiderInterpolationHandler implements InterpolationHandler
 		if (deck == null) vanilla.cancel();
 
 		StructurePoseSnapshot now = aboard.thisTick();
-		StructurePoseSnapshot then = aboard.drawnAgo(lag);
+		StructurePoseSnapshot then = measuredAgainst(aboard, lag);
 		float turn = Mth.wrapDegrees(now.yaw() - then.yaw());
 
 		from = StructureDecks.toLocal(entity.position(), now);
 		fromYaw = entity.getYRot();
 		fromPitch = entity.getXRot();
-		if (path != null) to = StructureDecks.toLocal(path.endPosition(), then);
+		if (path != null) {
+			to = StructureDecks.toLocal(path.endPosition(), then);
+			heard = path.endPosition();
+			heardAt = aboard.newest();
+			sinceHeard = 0;
+		}
 		toYaw = withRotation ? yaw + turn : fromYaw;
 		toPitch = withRotation ? pitch : fromPitch;
 		deck = aboard;
@@ -104,6 +134,14 @@ public final class DeckRiderInterpolationHandler implements InterpolationHandler
 		if (!deck.visible || !deck.walkable || !StructureManager.getActive().contains(deck)) {
 			deck = null;
 			ticks = TICKS;
+			return;
+		}
+		if (!player && ++sinceHeard > carriedTicks && !deck.newest().equals(heardAt)) {
+			// The deck sailed on and the server never moved it: it is not being carried.
+			deck = null;
+			ticks = TICKS;
+			vanilla.interpolateTo(PositionPath.of(heard), entity.getYRot(), entity.getXRot(), false);
+			vanilla.interpolate();
 			return;
 		}
 
@@ -132,6 +170,14 @@ public final class DeckRiderInterpolationHandler implements InterpolationHandler
 		deck = null;
 		ticks = TICKS;
 		vanilla.cancel();
+	}
+
+	/**
+	 * The pose of this deck that a position just received was measured against: for a player, the
+	 * one drawn their lag ago; for anything the server moves, the newest the server sent.
+	 */
+	private StructurePoseSnapshot measuredAgainst(ClientStructure structure, int lag) {
+		return player ? structure.drawnAgo(lag) : structure.newest();
 	}
 
 	/** How many ticks behind this client's drawn deck the rider's reported position is. */

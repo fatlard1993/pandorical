@@ -122,7 +122,7 @@
     "PlayerTabOverlayAccessor",
     "ProjectionFovMixin",
     "ReliefCullingMixin",
-    "RemotePlayerDeckMixin",
+    "DeckRidersMixin",
     "SingleQuadParticleAccessor",
     "StackValidationMixin",
     "StructureDeckCarryMixin",
