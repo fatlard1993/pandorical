@@ -102,10 +102,34 @@ public final class WearAnything implements FabricClientGameTest {
 				wrong.add("a dispenser did not put dirt on the armour stand in front of it");
 			}
 
+			wrong.addAll(server.computeOnServer(s -> gold(connection.getServerPlayer())));
 			server.runOnServer(s -> WorldRules.chooseWearAnything(s, false));
 			if (!wrong.isEmpty()) throw new AssertionError(String.join("; ", wrong));
 		}
 		System.out.println("[pandorical test] PASSED WearAnything");
+	}
+
+	/** Gold worn on the head that is not gold armour, to a piglin: a block of it, an ingot, and what a mod says holds gold. */
+	private static List<String> gold(ServerPlayer player) {
+		List<String> wrong = new ArrayList<>();
+		justfatlard.pandorical.api.PandoricalApi.rules().wornAsGold(stack -> stack.is(Items.NAME_TAG) && stack.getHoverName().getString().equals("gilded"));
+		ItemStack gilded = new ItemStack(Items.NAME_TAG);
+		gilded.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("gilded"));
+		Object[][] worn = {
+			{new ItemStack(Items.GOLD_BLOCK), true, "a block of gold"},
+			{new ItemStack(Items.GOLD_INGOT), true, "a gold ingot"},
+			{gilded, true, "a name tag a mod says is gold"},
+			{new ItemStack(Items.GOLDEN_HELMET), true, "a golden helmet"},
+			{new ItemStack(Items.DIRT), false, "dirt"},
+			{new ItemStack(Items.NAME_TAG), false, "a name tag no mod says is gold"},
+		};
+		for (Object[] each : worn) {
+			player.setItemSlot(EquipmentSlot.HEAD, (ItemStack) each[0]);
+			boolean safe = net.minecraft.world.entity.monster.piglin.PiglinAi.isWearingSafeArmor(player);
+			if (safe != (Boolean) each[1]) wrong.add(each[2] + " worn on the head is " + (safe ? "" : "not ") + "gold to a piglin");
+		}
+		player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+		return wrong;
 	}
 
 	/** The hat list as a block list, as an allow list, and with a tag only blocks carry. */

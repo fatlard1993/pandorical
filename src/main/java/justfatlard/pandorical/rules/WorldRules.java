@@ -42,6 +42,11 @@ public final class WorldRules implements WorldRulesApi {
 	}
 
 	@Override
+	public void wornAsGold(java.util.function.Predicate<ItemStack> isGold) {
+		WornGold.add(isGold);
+	}
+
+	@Override
 	public void wearAnything(boolean byDefault) {
 		wearAnythingByDefault = byDefault;
 	}

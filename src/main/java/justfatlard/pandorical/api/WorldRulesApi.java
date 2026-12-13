@@ -27,4 +27,12 @@ public interface WorldRulesApi {
      * what is made to be worn there.
      */
     void wearAnything(boolean byDefault);
+
+    /**
+     * Something worn that a piglin should take for gold, as it does gold armour, though it is not in
+     * {@code #pandorical:worn_as_gold}: for an item whose gold is in what it holds rather than what it
+     * is. That tag already has everything piglins love, an ingot or a block of gold among them, and a
+     * mod adds a plain item to it with a tag file and no dependency. Not a rule ops turn: always on.
+     */
+    void wornAsGold(java.util.function.Predicate<net.minecraft.world.item.ItemStack> isGold);
 }
