@@ -53,6 +53,7 @@ public final class DropsFixes implements FabricClientGameTest {
 
 			orbsOfTwoValuesStayApartWhenOff(context, server, pit);
 			orbsClumpAndOneTouchTakesTheLot(context, server, connection, pit);
+			aBurstInTheAirShowers(context, server, spawn.east(12).above(40));
 			server.runCommand("tp @a " + spawn.getX() + " " + spawn.getY() + " " + spawn.getZ());
 
 			BlockPos floor = spawn.west(12);
@@ -169,6 +170,21 @@ public final class DropsFixes implements FabricClientGameTest {
 			check(damage == 0, "Mending left the pick at " + damage + " damage");
 			check(gained == total - PICK_DAMAGE / 2, "the player gained " + gained + " XP from " + total + ", not " + (total - PICK_DAMAGE / 2));
 			player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+			DropsPolicy.chooseClumping(s, false);
+		});
+	}
+
+	/** A dragon's death awards its XP in bursts high up; each should still spray many orbs. */
+	private static void aBurstInTheAirShowers(ClientGameTestContext context, TestServerContext server, BlockPos sky) {
+		server.runOnServer(s -> {
+			DropsPolicy.chooseClumping(s, true);
+			ExperienceOrb.award(s.overworld(), Vec3.atCenterOf(sky), 960);
+		});
+		context.waitTicks(3);
+		server.runOnServer(s -> {
+			List<ExperienceOrb> orbs = s.overworld().getEntitiesOfClass(ExperienceOrb.class, new AABB(sky).inflate(4));
+			check(orbs.size() >= 4, "a burst of 960 XP in the air came to " + orbs.size() + " orbs");
+			orbs.forEach(Entity::discard);
 			DropsPolicy.chooseClumping(s, false);
 		});
 	}

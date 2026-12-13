@@ -20,6 +20,9 @@ import java.util.List;
 /**
  * XP orbs of any value clump into one, and a touch takes a whole orb. See DropsPolicy.
  *
+ * <p>Only orbs on the ground clump, so a burst in the air, a dragon's death among them, showers
+ * as vanilla's does and clumps where it lands.
+ *
  * <p>A clump is an ordinary orb whose value is the sum and whose count is 1, so a world saved with
  * clumps loads as vanilla orbs without Pandorical.
  */
@@ -46,7 +49,7 @@ public abstract class ExperienceOrbClumpMixin {
 	@Inject(method = "canMerge(Lnet/minecraft/world/entity/ExperienceOrb;)Z", at = @At("HEAD"), cancellable = true)
 	private void pandorical$anyValue(ExperienceOrb other, CallbackInfoReturnable<Boolean> cir) {
 		ExperienceOrb self = (ExperienceOrb) (Object) this;
-		if (!pandorical$clumping(self)) return;
+		if (!pandorical$clumping(self) || !self.onGround() || !other.onGround()) return;
 		cir.setReturnValue(other != self && !other.isRemoved() && pandorical$total(self) + pandorical$total(other) <= MOST_VALUE);
 	}
 
@@ -67,11 +70,8 @@ public abstract class ExperienceOrbClumpMixin {
 	private static void pandorical$clumpNew(ServerLevel level, Vec3 pos, int value, CallbackInfoReturnable<Boolean> cir) {
 		if (!DropsPolicy.clumping(level.getServer())) return;
 		List<ExperienceOrb> near = level.getEntities(EntityTypeTest.forClass(ExperienceOrb.class), AABB.ofSize(pos, 1, 1, 1),
-			orb -> !orb.isRemoved() && pandorical$total(orb) + value <= MOST_VALUE);
-		if (near.isEmpty()) {
-			cir.setReturnValue(false);
-			return;
-		}
+			orb -> !orb.isRemoved() && orb.onGround() && pandorical$total(orb) + value <= MOST_VALUE);
+		if (near.isEmpty()) return;
 		ExperienceOrb orb = near.getFirst();
 		ExperienceOrbClumpMixin into = (ExperienceOrbClumpMixin) (Object) orb;
 		into.setValue((int) (pandorical$total(orb) + value));
