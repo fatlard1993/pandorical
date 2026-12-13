@@ -2156,6 +2156,11 @@ renderers work the same way, through `PandoricalApi`; read the javadoc on `Struc
   `added` replaces it (or clears it, passed without one), a block in `changed` keeps it, and a
   removed block takes it along. So a drawing that changes is sent again as that one entry. New in
   15.31.
+  A drawing's optional `textureSpan` (the seventh argument; the six-argument constructor leaves it
+  at 1) cuts one copy of each texture across that many of its cells to a side, as `setTextureSpan`
+  does for a whole structure: a build at `textureSpan = n` reads as one block carved to its shape,
+  as a full-scale miniature does aboard a ship. It goes on its own channel, so a client too old to
+  read it draws the cells with their own textures. New after 15.49.0.
 - **Anything drawn on a moving structure blends by the structure's own rule**
   (`StructureInterpolationHandler`, over `StructureManager.INTERPOLATION_TICKS`). A vanilla blend
   sits a different distance behind the server, and the gap is what a rider sees. Server-only

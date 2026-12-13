@@ -112,7 +112,19 @@ public final class StructureManager {
         if (structure == null) return;
         for (justfatlard.pandorical.protocol.SetStructureDrawingsS2C.Entry entry : payload.entries()) {
             RelPosKey key = new RelPosKey(entry.x(), entry.y(), entry.z());
-            if (structure.blocks.containsKey(key)) structure.drawings.put(key, StructureDrawing.of(entry));
+            if (structure.blocks.containsKey(key)) structure.drawings.put(key, StructureDrawing.of(entry, 1));
+        }
+        structure.revision++;
+    }
+
+    /** As {@link #handleSetDrawings(justfatlard.pandorical.protocol.SetStructureDrawingsS2C)}, each with its texture span. */
+    public static void handleSetDrawings(justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C payload) {
+        ClientStructure structure = structures.get(payload.structureId());
+        if (structure == null) return;
+        for (justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C.Entry spanned : payload.entries()) {
+            justfatlard.pandorical.protocol.SetStructureDrawingsS2C.Entry entry = spanned.drawing();
+            RelPosKey key = new RelPosKey(entry.x(), entry.y(), entry.z());
+            if (structure.blocks.containsKey(key)) structure.drawings.put(key, StructureDrawing.of(entry, spanned.textureSpan()));
         }
         structure.revision++;
     }

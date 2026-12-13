@@ -198,6 +198,11 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 			new justfatlard.pandorical.protocol.SetStructureDrawingsS2C("mymod:ship", List.of(
 				new justfatlard.pandorical.protocol.SetStructureDrawingsS2C.Entry(1, -2, 3, 2, 1,
 					List.of(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()), new byte[] {1, 0, 0, 1}, 0.5F, 3)))));
+		out.put("structure_drawings_v2", encode(justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C("mymod:ship", List.of(
+				new justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C.Entry(
+					new justfatlard.pandorical.protocol.SetStructureDrawingsS2C.Entry(1, -2, 3, 2, 1,
+						List.of(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()), new byte[] {1, 0, 0, 1}, 0.5F, 3), 2)))));
 		out.put("key_press", encode(KeyPressC2S.STREAM_CODEC, new KeyPressC2S(3)));
 		out.put("keybind_rebind", encode(KeybindRebindS2C.STREAM_CODEC, new KeybindRebindS2C(3)));
 		out.put("keybind_declarations", encode(KeybindDeclarationsS2C.STREAM_CODEC,

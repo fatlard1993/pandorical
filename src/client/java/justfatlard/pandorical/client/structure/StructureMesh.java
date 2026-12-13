@@ -376,7 +376,8 @@ public final class StructureMesh implements AutoCloseable {
 
 	/**
 	 * A block drawn as a build: each showing cell at 1/n of the block, lit and tinted where the
-	 * block stands in the world, as {@link StructureRenderer} draws it block by block.
+	 * block stands in the world, as {@link StructureRenderer} draws it block by block, its textures
+	 * cut across the drawing's own span.
 	 */
 	private static void bakeCells(Sink sink, ModelBlockRenderer renderer, BlockStateModelSet models, ClientLevel level,
 			RelPosKey rel, StructureDrawing drawing, BlockPos world, boolean cutoutLeaves) {
@@ -394,7 +395,7 @@ public final class StructureMesh implements AutoCloseable {
 			poseStack.translate(rel.x(), rel.y() + drawing.lift(), rel.z());
 			poseStack.scale(cell, cell, cell);
 			poseStack.translate(at.x(), at.y(), at.z());
-			sink.cell(poseStack, ModelBlockRenderer.forceOpaque(cutoutLeaves, state));
+			sink.cell(poseStack, ModelBlockRenderer.forceOpaque(cutoutLeaves, state), state, at, drawing.textureSpan());
 			BlockPos seed = new BlockPos(rel.x() * 16 + at.x(), rel.y() * 16 + at.y(), rel.z() * 16 + at.z());
 			renderer.tesselateBlock(sink, 0.0F, 0.0F, 0.0F, alone, world, state, models.get(state), state.getSeed(seed));
 		}
@@ -420,6 +421,8 @@ public final class StructureMesh implements AutoCloseable {
 		private final float scale;
 		/** How many blocks one copy of a texture spans; 1 leaves every quad as it is. */
 		private final int textureSpan;
+		/** For a cell's quads: the cell's place in its drawing's grid, and how many cells of it one copy of a texture spans. */
+		private int cellX, cellY, cellZ, cellSpan = 1;
 		int quads;
 		/** Whether any quad takes a tint, so the biome under the structure matters to it. */
 		boolean tinted;
@@ -442,9 +445,15 @@ public final class StructureMesh implements AutoCloseable {
 			this.within = textureSpan > 1 ? TextureSpan.bounds(state) : null;
 		}
 
-		void cell(PoseStack pose, boolean forceOpaque) {
+		/** A cell of a drawing, at {@code at} in the drawing's own grid: its textures span the drawing's span, not the structure's. */
+		void cell(PoseStack pose, boolean forceOpaque, BlockState state, CellsItemRenderer.Cell at, int span) {
 			this.opaque = forceOpaque;
 			this.cellPose = pose.last();
+			this.cellX = at.x();
+			this.cellY = at.y();
+			this.cellZ = at.z();
+			this.cellSpan = span;
+			this.within = span > 1 ? TextureSpan.bounds(state) : null;
 		}
 
 		@Override
@@ -457,9 +466,12 @@ public final class StructureMesh implements AutoCloseable {
 			};
 			quads++;
 			if (quad.materialInfo().isTinted()) tinted = true;
-			// A block's quads arrive at its whole-number place; a cell's at nought, under its own pose.
-			if (textureSpan > 1 && cellPose == null) {
-				quad = TextureSpan.project(quad, within, Math.round(x), Math.round(y), Math.round(z), textureSpan);
+			// A block's quads arrive at its whole-number place; a cell's at nought, under its own pose, so
+			// a cell is cut by its place in its drawing, across the drawing's span.
+			if (cellPose == null) {
+				if (textureSpan > 1) quad = TextureSpan.project(quad, within, Math.round(x), Math.round(y), Math.round(z), textureSpan);
+			} else if (cellSpan > 1) {
+				quad = TextureSpan.project(quad, within, cellX, cellY, cellZ, cellSpan);
 			}
 			placed.setIdentity();
 			if (scale != 1.0F) placed.scale(scale, scale, scale);

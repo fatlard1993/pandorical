@@ -10,6 +10,7 @@ import justfatlard.pandorical.api.StructureDrawings;
 import justfatlard.pandorical.api.StructurePose;
 import justfatlard.pandorical.protocol.DespawnStructureS2C;
 import justfatlard.pandorical.protocol.SetStructureDrawingsS2C;
+import justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C;
 import justfatlard.pandorical.protocol.SetStructureDryS2C;
 import justfatlard.pandorical.protocol.SetStructureTextureSpanS2C;
 import justfatlard.pandorical.protocol.SetStructureVisibleS2C;
@@ -320,32 +321,58 @@ public final class StructureRegistry implements StructureApi {
 	/** These drawings to every tracker that draws them, split so no one payload is too large to send. */
 	private void sendDrawings(Entity anchorEntity, String structureId, Map<RelPos, CellsDrawing> drawn) {
 		if (drawn.isEmpty()) return;
-		List<ServerPlayer> drawers = new java.util.ArrayList<>();
+		DrawingPackets packets = new DrawingPackets(structureId, drawn);
 		for (ServerPlayer player : PlayerLookup.tracking(anchorEntity)) {
-			if (PandoricalApi.hasCapability(player, Capabilities.STRUCTURES) && PandoricalApi.hasCapability(player, Capabilities.STRUCTURE_CELLS)) drawers.add(player);
-		}
-		if (drawers.isEmpty()) return;
-		for (SetStructureDrawingsS2C packet : drawingPackets(structureId, drawn)) {
-			for (ServerPlayer player : drawers) ServerPlayNetworking.send(player, packet);
+			if (PandoricalApi.hasCapability(player, Capabilities.STRUCTURES) && PandoricalApi.hasCapability(player, Capabilities.STRUCTURE_CELLS)) packets.send(player);
 		}
 	}
 
-	private static List<SetStructureDrawingsS2C> drawingPackets(String structureId, Map<RelPos, CellsDrawing> drawn) {
-		List<SetStructureDrawingsS2C> out = new java.util.ArrayList<>();
-		List<SetStructureDrawingsS2C.Entry> batch = new java.util.ArrayList<>();
+	/**
+	 * A batch of drawings as each channel carries it, made once for however many players it goes
+	 * to: with their texture spans to a client that reads {@link SetStructureDrawingsV2S2C}, and on
+	 * the old channel, without, to one that has only that.
+	 */
+	private static final class DrawingPackets {
+		private final String structureId;
+		private final Map<RelPos, CellsDrawing> drawn;
+		private List<SetStructureDrawingsV2S2C> spanned;
+		private List<SetStructureDrawingsS2C> plain;
+
+		DrawingPackets(String structureId, Map<RelPos, CellsDrawing> drawn) {
+			this.structureId = structureId;
+			this.drawn = drawn;
+		}
+
+		void send(ServerPlayer player) {
+			if (ServerPlayNetworking.canSend(player, SetStructureDrawingsV2S2C.TYPE)) {
+				if (spanned == null) spanned = batches(drawn, (pos, drawing) -> SetStructureDrawingsV2S2C.Entry.of(pos.x(), pos.y(), pos.z(), drawing),
+					batch -> new SetStructureDrawingsV2S2C(structureId, batch));
+				for (SetStructureDrawingsV2S2C packet : spanned) ServerPlayNetworking.send(player, packet);
+			} else {
+				if (plain == null) plain = batches(drawn, (pos, drawing) -> SetStructureDrawingsS2C.Entry.of(pos.x(), pos.y(), pos.z(), drawing),
+					batch -> new SetStructureDrawingsS2C(structureId, batch));
+				for (SetStructureDrawingsS2C packet : plain) ServerPlayNetworking.send(player, packet);
+			}
+		}
+	}
+
+	/** The drawings as entries, split into payloads so no one is too large to send. */
+	private static <E, P> List<P> batches(Map<RelPos, CellsDrawing> drawn, java.util.function.BiFunction<RelPos, CellsDrawing, E> entry,
+			java.util.function.Function<List<E>, P> payload) {
+		List<P> out = new java.util.ArrayList<>();
+		List<E> batch = new java.util.ArrayList<>();
 		int weight = 0;
-		for (Map.Entry<RelPos, CellsDrawing> entry : drawn.entrySet()) {
-			int next = entry.getValue().weight();
+		for (Map.Entry<RelPos, CellsDrawing> drawing : drawn.entrySet()) {
+			int next = drawing.getValue().weight();
 			if (!batch.isEmpty() && weight + next > DRAWINGS_PER_PAYLOAD) {
-				out.add(new SetStructureDrawingsS2C(structureId, batch));
+				out.add(payload.apply(batch));
 				batch = new java.util.ArrayList<>();
 				weight = 0;
 			}
-			RelPos pos = entry.getKey();
-			batch.add(SetStructureDrawingsS2C.Entry.of(pos.x(), pos.y(), pos.z(), entry.getValue()));
+			batch.add(entry.apply(drawing.getKey(), drawing.getValue()));
 			weight += next;
 		}
-		if (!batch.isEmpty()) out.add(new SetStructureDrawingsS2C(structureId, batch));
+		if (!batch.isEmpty()) out.add(payload.apply(batch));
 		return out;
 	}
 
@@ -553,7 +580,7 @@ public final class StructureRegistry implements StructureApi {
 			if (entry.getValue().anchorEntity == entity) {
 				ServerPlayNetworking.send(player, buildSpawnPacket(entry.getKey(), entry.getValue()));
 				if (!entry.getValue().drawings.isEmpty() && PandoricalApi.hasCapability(player, Capabilities.STRUCTURE_CELLS)) {
-					for (SetStructureDrawingsS2C packet : drawingPackets(entry.getKey(), entry.getValue().drawings)) ServerPlayNetworking.send(player, packet);
+					new DrawingPackets(entry.getKey(), entry.getValue().drawings).send(player);
 				}
 				if (entry.getValue().walkable && PandoricalApi.hasCapability(player, Capabilities.WALKABLE_STRUCTURES)) {
 					ServerPlayNetworking.send(player, new SetStructureWalkableS2C(entry.getKey(), true));
