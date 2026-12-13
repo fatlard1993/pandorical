@@ -141,16 +141,20 @@ public final class SleepSpeed {
 				choices.setDirty();
 			}
 		}
+		SleepWorld.startTick();
 		for (ServerLevel level : server.getAllLevels()) {
 			SleepWorld.tick(level, wantedRate(level, fastest));
 		}
 	}
 
-	/** Whether any player anywhere has slept long enough to count: the only way a clock is wanted faster. */
+	/**
+	 * Whether any player anywhere is in bed: the only way a clock comes to be wanted faster, and the
+	 * moment the sleepers are told their count, before the few seconds the speed-up waits for.
+	 */
 	private static boolean anyoneAsleep(MinecraftServer server) {
 		if (justfatlard.pandorical.dream.Dreams.anyDreaming(server)) return true;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			if (!player.isSpectator() && player.isSleepingLongEnough()) return true;
+			if (!player.isSpectator() && player.isSleeping()) return true;
 		}
 		return false;
 	}

@@ -1,6 +1,7 @@
 package justfatlard.pandorical.gametest;
 
 import justfatlard.pandorical.sleep.SleepSpeed;
+import justfatlard.pandorical.sleep.SleepWorld;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
@@ -20,7 +21,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 /**
  * Sleeping with the option on speeds the overworld's clock up to the chosen speed instead of skipping
  * the night, and puts it back once the sleeper wakes at morning; with it off, the night is skipped as
- * vanilla skips it; and a clock left sped up is put back.
+ * vanilla skips it; and a clock left sped up is put back. Lying down is counted at once in the action
+ * bar, and a night sped up on a world with a lot to tick does not leave the server behind.
  */
 public final class SleepSpeeds implements FabricClientGameTest {
 	private static final int FASTEST = 20;
@@ -43,9 +45,24 @@ public final class SleepSpeeds implements FabricClientGameTest {
 				SleepSpeed.chooseFastest(s, FASTEST);
 			});
 			server.runCommand("time set midnight");
+			// Another player in the world and awake: the sleeper is counted the moment they lie down, one
+			// of two, not left out for the seconds before the night may speed up for them
+			ServerPlayer ann = server.computeOnServer(s -> join(s, "Ann"));
 			sleep(server, connection, bed);
-			context.waitTicks(110);
+			String told = "";
+			for (int i = 0; i < 80 && told.isEmpty(); i++) {
+				context.waitTick();
+				told = context.computeOnClient(SleepSpeeds::actionBar);
+			}
+			java.util.List<String> failed = new java.util.ArrayList<>();
+			if (!(told.contains("1 of 2 asleep") && !told.contains("needed"))) failed.add("lain down beside a player awake, the sleeper was told \"" + told + "\"");
+			server.runOnServer(s -> leave(ann));
+			// The speed-up waits for the five seconds vanilla wants in bed; the count above did not
+			for (int i = 0; i < 200 && server.computeOnServer(s -> rate(s)) != FASTEST; i++) context.waitTick();
 			check(server.computeOnServer(s -> rate(s)) == FASTEST, "with everyone asleep, the clock runs " + FASTEST + " times faster");
+			// The same action bar, read the same way, counts down to dawn: the check above read something
+			String counting = context.computeOnClient(SleepSpeeds::actionBar);
+			check(counting.contains("dawn in"), "a sped night's action bar does not count down to dawn: \"" + counting + "\"");
 			check(server.computeOnServer(s -> connection.getServerPlayer().isSleeping()), "the night was skipped rather than sped up");
 			check(awake(context, server, connection, 2400), "the sleeper never woke");
 			context.waitTicks(5);
@@ -67,6 +84,48 @@ public final class SleepSpeeds implements FabricClientGameTest {
 				SleepSpeed.restoreLeftOver(s);
 			});
 			check(server.computeOnServer(s -> rate(s)) == 1.0F, "a clock left sped up was put back at start");
+
+			// More night than a server tick has room for: each extra tick costing 10 ms on a stand-in clock,
+			// only what fits the sped night's 20 ms is done, and the rest dropped rather than run over
+			int rounds = server.computeOnServer(s -> {
+				long[] now = {0};
+				SleepWorld.clock = () -> now[0] += 10_000_000L;
+				try {
+					SleepWorld.startTick();
+					return SleepWorld.simulate(s.overworld(), 39);
+				} finally {
+					SleepWorld.clock = System::nanoTime;
+				}
+			});
+			if (rounds > 3) failed.add("a sped night with 39 extra ticks of 10 ms each to do did " + rounds + " in one server tick");
+			if (!failed.isEmpty()) throw new AssertionError(String.join("; ", failed));
+		}
+	}
+
+	/** A player joined to the server's list as a connection would be, as Pandorical's ServerSmoke does. */
+	private static ServerPlayer join(MinecraftServer server, String name) {
+		com.mojang.authlib.GameProfile profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name);
+		ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, net.minecraft.server.level.ClientInformation.createDefault());
+		net.minecraft.network.Connection link = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(link);
+		server.getPlayerList().placeNewPlayer(link, player, net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
+		return player;
+	}
+
+	private static void leave(ServerPlayer player) {
+		if (player.level().getServer().getPlayerList().getPlayer(player.getUUID()) == null) return;
+		player.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("the test is over")));
+	}
+
+	/** What the action bar says now, or nothing. */
+	private static String actionBar(net.minecraft.client.Minecraft client) {
+		try {
+			java.lang.reflect.Field field = net.minecraft.client.gui.Hud.class.getDeclaredField("overlayMessageString");
+			field.setAccessible(true);
+			Object message = field.get(client.gui.hud);
+			return message == null ? "" : ((net.minecraft.network.chat.Component) message).getString();
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError("cannot read the action bar", e);
 		}
 	}
 

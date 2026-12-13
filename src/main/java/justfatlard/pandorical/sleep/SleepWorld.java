@@ -50,6 +50,10 @@ import java.util.Map;
  * <p>The clock already runs faster by its rate; each server tick here the level gets the extra
  * ticks of that rate's worth of the world, a fraction carried to the next tick so a rate of 2.5
  * gets three extra ticks every two. Only what ticks near players is sped, as vanilla ticks it.
+ *
+ * <p>All of it shares {@link #BUDGET_NANOS} of each server tick; what does not fit is dropped, not
+ * owed. A server that ran over its fifty milliseconds would drop whole ticks of its own, and each
+ * one dropped at a fast clock sends every client's sun back by the clock's rate in ticks.
  */
 public final class SleepWorld {
 	private SleepWorld() {}
@@ -76,6 +80,23 @@ public final class SleepWorld {
 	/** A sped night is a few hundred extra ticks at most; past this a server is being asked to fall over. */
 	private static final int MOST_EXTRA_TICKS = 100;
 	private static final int MESSAGE_EVERY = 10;
+	/** How much of a server tick's fifty milliseconds the sped night may take, across every level. */
+	private static final long BUDGET_NANOS = 20_000_000L;
+
+	/** The time, in nanoseconds: the system's, or a stand-in a test hands it. */
+	public static java.util.function.LongSupplier clock = System::nanoTime;
+
+	/** When this server tick's share of sped-night work runs out. */
+	private static long deadline;
+
+	/** The start of a server tick's sped-night work: the budget is the whole tick's, not each level's. */
+	public static void startTick() {
+		deadline = clock.getAsLong() + BUDGET_NANOS;
+	}
+
+	private static boolean outOfTime() {
+		return clock.getAsLong() - deadline > 0;
+	}
 
 	/** Per level: the fraction of an extra tick, and of a mob tick, carried to the next server tick. */
 	private static final class Carry {
@@ -147,7 +168,8 @@ public final class SleepWorld {
 		if (animalTicks > 0 || monsterTicks > 0) tickMobs(level, animalTicks, monsterTicks);
 	}
 
-	private static void simulate(ServerLevel level, int extra) {
+	/** Up to {@code extra} ticks of the world beyond the clock's own; how many were done. */
+	public static int simulate(ServerLevel level, int extra) {
 		MinecraftServer server = level.getServer();
 		boolean randomTicks = on(server, RANDOM_TICKS);
 		boolean snow = on(server, SNOW);
@@ -161,7 +183,8 @@ public final class SleepWorld {
 		level.getChunkSource().chunkMap.forEachBlockTickingChunk(chunks::add);
 		RandomSource random = level.getRandom();
 
-		for (int tick = 0; tick < extra; tick++) {
+		int tick = 0;
+		for (; tick < extra && !outOfTime(); tick++) {
 			if (gameTime) level.tickTime();
 			for (LevelChunk chunk : chunks) {
 				if (randomTicks) randomTicks(level, chunk, tickSpeed, random);
@@ -183,6 +206,7 @@ public final class SleepWorld {
 				}
 			}
 		}
+		return tick;
 	}
 
 	/** Vanilla's random ticks for one chunk, without the ice and snow pass it folds in. */
@@ -249,7 +273,7 @@ public final class SleepWorld {
 	}
 
 	private static void tickAll(ServerLevel level, List<Entity> entities, int ticks) {
-		for (int tick = 0; tick < ticks; tick++) {
+		for (int tick = 0; tick < ticks && !outOfTime(); tick++) {
 			for (Entity entity : entities) {
 				if (!entity.isRemoved() && !entity.isPassenger() && level.isPositionEntityTicking(entity.blockPosition())) {
 					level.tickNonPassenger(entity);
@@ -258,15 +282,19 @@ public final class SleepWorld {
 		}
 	}
 
-	/** In each sleeper's action bar: how many are asleep, and how long till dawn or how many more are needed. */
+	/**
+	 * In each player's action bar: how many are asleep, and how long till dawn or how many more are
+	 * needed. Asleep here is in bed, counted the moment they lie down, though the night only speeds up
+	 * for them once they have lain there the few seconds vanilla wants before skipping one.
+	 */
 	private static void tellSleepers(ServerLevel level, float rate) {
 		int players = SleepSpeed.playersIn(level);
-		int asleep = SleepSpeed.asleepIn(level);
 		int inBed = 0;
 		for (ServerPlayer player : level.players()) {
 			if (!player.isSpectator() && player.isSleeping()) inBed++;
 		}
 		if (inBed == 0) return;
+		int asleep = inBed + justfatlard.pandorical.dream.Dreams.dreamersFrom(level);
 
 		Component message;
 		int needed = needed(level, players);
@@ -279,6 +307,8 @@ public final class SleepWorld {
 			if (left <= 0) return;
 			long seconds = Math.max(1, Math.round(left / (rate * 20.0)));
 			message = Component.literal("⌛ " + (tally.isEmpty() ? "" : tally + ", ") + "dawn in " + seconds + "s").withStyle(ChatFormatting.GOLD);
+		} else if (!tally.isEmpty()) {
+			message = Component.literal("⌛ " + tally).withStyle(ChatFormatting.GOLD);
 		} else {
 			return;
 		}
