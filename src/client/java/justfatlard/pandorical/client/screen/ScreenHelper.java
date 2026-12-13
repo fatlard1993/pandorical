@@ -180,6 +180,8 @@ public final class ScreenHelper {
 
     public static void sendAction(String screenId, String componentId, Map<String, String> data) {
         justfatlard.pandorical.client.settings.ModsScreenActions.pressed(componentId);
+        // A button pressed, not a field typed in or a list scrolled: its moves are the player's, and are heard
+        if (data.containsKey("button")) justfatlard.pandorical.client.ambience.InventorySounds.pressed();
         ClientPlayNetworking.send(new ScreenActionC2S(
             screenId, componentId,
             componentId.equals("_screen") ? "close" : "click",

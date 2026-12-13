@@ -4,6 +4,8 @@ import justfatlard.pandorical.client.settings.ClientPrefs;
 import justfatlard.pandorical.client.settings.ClientSettings;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -12,6 +14,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +25,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * Vanilla's own sounds for the inventory, which is silent: each item taps with what it is made of
  * as it is picked up, moved between slots, or taken in hand from the hotbar. Ingots clink, wool
- * thumps, glass rings, armor sounds as it does going on, books riffle.
+ * thumps, glass rings, armor sounds as it does going on, books riffle. Items moved by a button
+ * pressed on a screen, as a sort or dump button moves them, are heard too; a furnace finishing, a hopper
+ * filling, another player at the same chest are not, since nobody here moved anything.
  */
 public final class InventorySounds {
     private InventorySounds() {}
@@ -37,6 +42,14 @@ public final class InventorySounds {
     private static int selected = -1;
     private static int[] counts = new int[0];
     private static Item[] items = new Item[0];
+    private static int taps;
+
+    /** Ticks a button's moves are waited for after it is pressed: the server's answer is a round trip away. */
+    private static final int ANSWER = 20;
+    private static int menuId = -1;
+    private static int pressed;
+    private static int[] slotCounts = new int[0];
+    private static Item[] slotItems = new Item[0];
 
     public static void register() {
         ClientSettings.INSTANCE.group("pandorical", "Pandorical")
@@ -76,6 +89,50 @@ public final class InventorySounds {
             counts[i] = stack.getCount();
             items[i] = item;
         }
+        screenMoves(client);
+    }
+
+    /**
+     * Items moved in an open screen by a button just pressed: a mod's sort, dump or empty, done on the
+     * server. One tap for the lot, in the item that moved most. Every other change goes unheard, and the
+     * creative screen is left out: its grid changes as it scrolls.
+     */
+    private static void screenMoves(Minecraft client) {
+        if (!(client.gui.screen() instanceof AbstractContainerScreen<?>) || client.gui.screen() instanceof CreativeModeInventoryScreen) {
+            menuId = -1;
+            pressed = 0;
+            return;
+        }
+        AbstractContainerMenu menu = client.player.containerMenu;
+        int size = menu.slots.size();
+        if (menu.containerId != menuId || slotCounts.length != size) {
+            menuId = menu.containerId;
+            slotCounts = new int[size];
+            slotItems = new Item[size];
+        }
+        ItemStack moved = null;
+        int most = 0;
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = menu.slots.get(i).getItem();
+            Item item = stack.isEmpty() ? null : stack.getItem();
+            int change = item != slotItems[i] ? stack.getCount() : Math.abs(stack.getCount() - slotCounts[i]);
+            if (item != null && change > most) {
+                most = change;
+                moved = stack;
+            }
+            slotCounts[i] = stack.getCount();
+            slotItems[i] = item;
+        }
+        if (pressed > 0) pressed--;
+        if (pressed > 0 && moved != null) {
+            tap(moved, 0.35F, 1.0F);
+            pressed = 0;
+        }
+    }
+
+    /** A button on a screen pressed, whose moves the server will answer with. */
+    public static void pressed() {
+        pressed = ANSWER;
     }
 
     /** A slot clicked in any screen: the item picked up, or the one put down. */
@@ -83,6 +140,7 @@ public final class InventorySounds {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || !on()) return;
         ItemStack carried = client.player.containerMenu.getCarried();
+        pressed = 0;
         tap(carried.isEmpty() ? inSlot : carried, 0.3F, 1.1F);
     }
 
@@ -128,6 +186,7 @@ public final class InventorySounds {
         if (sound == null) sound = vanilla("item.bundle.insert");
         client.getSoundManager().play(AmbienceSound.Voice.plain(null, sound, SoundSource.PLAYERS, loud,
             high * (0.95F + client.player.getRandom().nextFloat() * 0.1F), 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true));
+        taps++;
     }
 
     private static Identifier vanilla(String path) {
@@ -136,6 +195,11 @@ public final class InventorySounds {
 
     private static TagKey<Item> tag(String namespace, String path) {
         return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(namespace, path));
+    }
+
+    /** How many taps have played: for the tests. */
+    public static int taps() {
+        return taps;
     }
 
     public static boolean on() {

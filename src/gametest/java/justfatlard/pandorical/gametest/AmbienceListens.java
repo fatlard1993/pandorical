@@ -7,6 +7,12 @@ import justfatlard.pandorical.client.ambience.Strand;
 import justfatlard.pandorical.client.ambience.Strands;
 import justfatlard.pandorical.client.ambience.Surroundings;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 /**
@@ -153,6 +159,8 @@ public final class AmbienceListens implements FabricClientGameTest {
 			theEnd(context, session);
 
 			context.runOnClient(client -> offer("ambience", "false"));
+
+			inventoryMoves(context, session);
 			session.waitTicks(5);
 			if (context.computeOnClient(client -> Ambience.surroundings()) != Surroundings.NOWHERE) {
 				throw new AssertionError("turned off, the ambience still keeps its surroundings");
@@ -368,6 +376,71 @@ public final class AmbienceListens implements FabricClientGameTest {
 
 	private static void run(net.minecraft.server.MinecraftServer server, String command) {
 		server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
+	}
+
+	/**
+	 * Items a screen's button moves, as Chest Utils' sort and dump move them with no slot clicked, tap;
+	 * items moved by nobody here (a furnace smelting, a hopper draining the chest, anything the server
+	 * changes unasked) do not, nor does a screen opening.
+	 */
+	private static void inventoryMoves(ClientGameTestContext context, Smoke.Session session) {
+		context.runOnClient(client -> offer("inventory_sounds", "true"));
+		int start = context.computeOnClient(client -> InventorySounds.taps());
+		session.onServer(server -> {
+			var player = server.getPlayerList().getPlayers().getFirst();
+			var level = player.level();
+			BlockPos at = player.blockPosition().offset(3, 0, 0);
+			level.setBlockAndUpdate(at, Blocks.BLAST_FURNACE.defaultBlockState());
+			var furnace = (AbstractFurnaceBlockEntity) level.getBlockEntity(at);
+			furnace.setItem(0, new ItemStack(Items.RAW_IRON, 4));
+			furnace.setItem(1, new ItemStack(Items.COAL, 4));
+			player.openMenu(furnace);
+		});
+		// A blast furnace takes five seconds an ingot: one smelted, with its fuel lit, and the screen open
+		session.waitTicks(130);
+		int smelted = context.computeOnClient(client -> InventorySounds.taps());
+		if (smelted != start) throw new AssertionError("a furnace smelting with its screen open made " + (smelted - start) + " inventory sounds");
+
+		session.onServer(server -> {
+			var player = server.getPlayerList().getPlayers().getFirst();
+			var level = player.level();
+			BlockPos at = player.blockPosition().offset(3, 0, 0);
+			level.setBlockAndUpdate(at, Blocks.HOPPER.defaultBlockState());
+			level.setBlockAndUpdate(at.above(), Blocks.CHEST.defaultBlockState());
+			var chest = (ChestBlockEntity) level.getBlockEntity(at.above());
+			chest.setItem(0, new ItemStack(Items.DIRT, 16));
+			player.openMenu(chest);
+		});
+		session.waitTicks(40);
+		int drained = context.computeOnClient(client -> InventorySounds.taps());
+		if (drained != smelted) throw new AssertionError("a hopper draining an open chest made " + (drained - smelted) + " inventory sounds");
+
+		// The hopper gone, a button pressed: its move, done on the server, taps
+		session.onServer(server -> {
+			var player = server.getPlayerList().getPlayers().getFirst();
+			player.level().setBlockAndUpdate(player.blockPosition().offset(3, 0, 0), Blocks.STONE.defaultBlockState());
+		});
+		session.waitTicks(5);
+		int before = context.computeOnClient(client -> InventorySounds.taps());
+		context.runOnClient(client -> InventorySounds.pressed());
+		session.onServer(server -> {
+			var player = server.getPlayerList().getPlayers().getFirst();
+			var chest = (ChestBlockEntity) player.level().getBlockEntity(player.blockPosition().offset(3, 1, 0));
+			chest.setItem(5, new ItemStack(Items.IRON_INGOT, 12));
+		});
+		session.waitTicks(10);
+		if (context.computeOnClient(client -> InventorySounds.taps()) == before) {
+			throw new AssertionError("ingots a pressed button moved into the open chest made no inventory sound");
+		}
+
+		session.onServer(server -> {
+			var player = server.getPlayerList().getPlayers().getFirst();
+			player.closeContainer();
+			BlockPos at = player.blockPosition().offset(3, 0, 0);
+			player.level().setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState());
+			player.level().setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+		});
+		context.runOnClient(client -> offer("inventory_sounds", "false"));
 	}
 
 	private static void offer(String key, String value) {

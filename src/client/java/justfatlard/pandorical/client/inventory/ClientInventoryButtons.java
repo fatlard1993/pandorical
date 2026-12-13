@@ -28,6 +28,7 @@ public final class ClientInventoryButtons {
     }
 
     public static void press(InventoryButtonsS2C.Button button) {
+        justfatlard.pandorical.client.ambience.InventorySounds.pressed();
         ClientPlayNetworking.send(new InventoryButtonC2S(button.namespace(), button.id()));
     }
 }
