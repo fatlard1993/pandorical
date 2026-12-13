@@ -27,9 +27,15 @@ public final class ClientMods {
         new ConcurrentHashMap<>();
     private static final Map<UUID, Map<String, String>> values = new ConcurrentHashMap<>();
 
-    /** A registered setting lasts the server's life, so what clients may add to it is capped. */
+    /**
+     * A registered setting lasts the server's life, so what clients may add to it is capped:
+     * {@link #MOST_REGISTERED} in all, and per mod enough for a real one. Pandorical alone declares
+     * over a hundred client settings, so 64 cut off everything past its first screens. Headings
+     * and notes are counted apart, so a well laid out page costs none of its settings.
+     */
     private static final int MOST_MODS = 256;
-    private static final int MOST_SETTINGS_PER_MOD = 64;
+    private static final int MOST_SETTINGS_PER_MOD = 256;
+    private static final int MOST_MARKS_PER_MOD = 64;
     private static final int MOST_REGISTERED = 1024;
     private static final Pattern MOD_ID = Pattern.compile("[a-z][a-z0-9_-]{1,63}");
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
@@ -83,8 +89,12 @@ public final class ClientMods {
         declare(player, payload.mods());
     }
 
-    /** Page markers already added to a group, so a client declaring again does not add them twice. */
-    private static final java.util.Set<String> marked = ConcurrentHashMap.newKeySet();
+    /**
+     * Page markers already added to a group, so a client declaring again does not add them twice:
+     * by mod:key, each section's mark, so the settings after it are placed under it, and a note's
+     * empty.
+     */
+    private static final Map<String, java.util.Optional<SettingsRegistry.SectionMark>> marked = new ConcurrentHashMap<>();
 
     /** Whether each of this player's client settings may be changed now, by mod:key; absent is yes. */
     private static final Map<UUID, Map<String, Boolean>> enabledByPlayer = new ConcurrentHashMap<>();
@@ -100,18 +110,33 @@ public final class ClientMods {
         boolean enablingMoved = false;
         for (ClientSettingsC2S.Mod mod : mods) {
             int settings = 0;
+            int marks = 0;
+            // The heading the client's page has open, so what follows it lands under it here too.
+            SettingsRegistry.SectionMark open = null;
             for (ClientSettingsC2S.Setting setting : mod.settings()) {
                 if (!KEY.matcher(setting.key()).matches()) continue;
-                if (++settings > MOST_SETTINGS_PER_MOD) break;
                 if (setting.kind().equals("section") || setting.kind().equals("note")) {
-                    if (marked.add(mod.id() + ":" + setting.key()) && registered.incrementAndGet() <= MOST_REGISTERED) {
-                        SettingsApi.Group group = registry.clientGroup(mod.id(), mod.name());
-                        if (setting.kind().equals("note")) group.note(setting.label());
-                        else group.section(setting.label(), blank(setting.description()),
-                            Boolean.parseBoolean(setting.attr("collapsed", "false")));
+                    if (++marks > MOST_MARKS_PER_MOD) continue;
+                    boolean section = setting.kind().equals("section");
+                    String id = mod.id() + ":" + setting.key();
+                    var known = marked.get(id);
+                    if (known == null && registered.incrementAndGet() > MOST_REGISTERED) {
+                        registered.decrementAndGet();
+                    } else if (known == null) {
+                        SettingsRegistry.GroupImpl group = placed(registry, mod, open);
+                        if (section) {
+                            group.section(setting.label(), blank(setting.description()),
+                                Boolean.parseBoolean(setting.attr("collapsed", "false")));
+                        } else {
+                            group.note(setting.label());
+                        }
+                        known = java.util.Optional.ofNullable(section ? group.openSection() : null);
+                        marked.put(id, known);
                     }
+                    if (section) open = known == null ? null : known.orElse(null);
                     continue;
                 }
+                if (++settings > MOST_SETTINGS_PER_MOD) break;
                 Boolean was = enabledByPlayer.computeIfAbsent(player.getUUID(), id -> new ConcurrentHashMap<>())
                     .put(mod.id() + ":" + setting.key(), Boolean.parseBoolean(setting.attr("enabled", "true")));
                 if (was != null && was != Boolean.parseBoolean(setting.attr("enabled", "true"))) enablingMoved = true;
@@ -121,7 +146,7 @@ public final class ClientMods {
                         registered.decrementAndGet();
                         continue;
                     }
-                    register(registry, mod, setting);
+                    register(placed(registry, mod, open), mod, setting);
                 }
             }
         }
@@ -196,9 +221,20 @@ public final class ClientMods {
         return out;
     }
 
+    /**
+     * The mod's client group, declaring under {@code section}, or above its first heading with none.
+     * Fetching a group closes whatever section it had open, so without this every client setting
+     * stood above every heading on the server's page, whatever the client's page put it under.
+     */
+    private static SettingsRegistry.GroupImpl placed(SettingsRegistry registry, ClientSettingsC2S.Mod mod,
+            SettingsRegistry.SectionMark section) {
+        SettingsRegistry.GroupImpl group = (SettingsRegistry.GroupImpl) registry.clientGroup(mod.id(), mod.name());
+        if (section != null) group.resume(section);
+        return group;
+    }
+
     /** Once per key, from the first client that declares it: the schema is the mod's, not the player's. */
-    private static void register(SettingsRegistry registry, ClientSettingsC2S.Mod mod, ClientSettingsC2S.Setting setting) {
-        SettingsApi.Group group = registry.clientGroup(mod.id(), mod.name());
+    private static void register(SettingsApi.Group group, ClientSettingsC2S.Mod mod, ClientSettingsC2S.Setting setting) {
         String id = mod.id() + ":" + setting.key();
         SettingsApi.Setting<?> made = switch (setting.kind()) {
             case "decimal" -> {

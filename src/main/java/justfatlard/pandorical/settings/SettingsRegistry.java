@@ -486,6 +486,7 @@ public final class SettingsRegistry implements SettingsApi {
                     ComponentType.PROP_STYLE, name.equals(at_tab) ? "pressed" : "default"));
             }
 
+            if (at_tab.equals("settings")) makeRoom(player, selected.id(), null);
             List<ComponentDef> about = new ArrayList<>();
             int height = switch (at_tab) {
                 case "settings" -> settingsPane(player, selected, about, at);
@@ -741,6 +742,39 @@ public final class SettingsRegistry implements SettingsApi {
             y += 6;
         }
         return y;
+    }
+
+    /**
+     * The most the settings pane may hold: what a client takes in one component, {@link ComponentDef}'s
+     * 1024 children, with room to spare. A page over it is not sent at all.
+     */
+    private static final int MOST_PANE_COMPONENTS = 1000;
+
+    /**
+     * Fold open sections until the page fits what a client will take, keeping {@code keep}: those the
+     * player opened first, top down, then any that start open. Pandorical's own page, every heading
+     * opened, came to more than a client takes, and a page over it never opened at all.
+     */
+    private void makeRoom(ServerPlayer player, String modId, @Nullable String keep) {
+        if (paneSize(player, modId) <= MOST_PANE_COMPONENTS) return;
+        List<SectionMark> open = new ArrayList<>();
+        for (GroupImpl group : groupsFor(modId, player)) {
+            for (Object item : group.items) {
+                if (item instanceof SectionMark mark && !mark.id().equals(keep) && !folded(player, mark)) open.add(mark);
+            }
+        }
+        open.sort(Comparator.comparing(mark -> !mark.collapsed()));
+        java.util.Set<String> mine = flipped.computeIfAbsent(player.getUUID(), u -> ConcurrentHashMap.newKeySet());
+        for (SectionMark mark : open) {
+            if (!mine.remove(mark.id())) mine.add(mark.id());
+            if (paneSize(player, modId) <= MOST_PANE_COMPONENTS) return;
+        }
+    }
+
+    private int paneSize(ServerPlayer player, String modId) {
+        List<ComponentDef> out = new ArrayList<>();
+        settingsPane(player, new ModCatalog.ModInfo(modId, modId, "", "", "", List.of()), out, Layout.fit(Viewports.of(player)));
+        return out.size();
     }
 
     private static final int RESET_W = 20;
@@ -1142,6 +1176,8 @@ public final class SettingsRegistry implements SettingsApi {
             String section = componentId.substring(colon + 1);
             java.util.Set<String> mine = flipped.computeIfAbsent(player.getUUID(), u -> ConcurrentHashMap.newKeySet());
             if (!mine.remove(section)) mine.add(section);
+            Shown was = shown.get(player.getUUID());
+            if (was != null && was.mod() != null) makeRoom(player, was.mod(), section);
             reopen(player);
             return;
         }
