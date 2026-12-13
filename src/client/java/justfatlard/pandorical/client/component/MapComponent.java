@@ -120,7 +120,8 @@ public class MapComponent extends AbstractComponent {
         selfDecY = parseByte("self_dec_y");
         compassDecX = parseByte("compass_dec_x");
         compassDecY = parseByte("compass_dec_y");
-        needleTexture = Identifier.tryParse(props.getOrDefault("needle", ""));
+        String needle = props.getOrDefault("needle", "");
+        needleTexture = needle.isEmpty() ? null : Identifier.tryParse(needle);
         compassOffMap = parseBool("compass_off_map", false);
         zoom = parseFloat("zoom", 1.0f);
         showCoords = parseBool("show_coords", true);
@@ -240,8 +241,7 @@ public class MapComponent extends AbstractComponent {
             originY = mapY;
         }
 
-        // Places marked by mods, those with an icon drawn as vanilla draws a banner on a map. Before the
-        // player's own arrow, so the arrow is drawn over them.
+        // Places marked by mods, those with an icon drawn as vanilla draws a banner on a map.
         List<Marker> squares = new ArrayList<>();
         for (Marker marker : markers) {
             TextureAtlasSprite sprite = marker.icon() == null ? null : mapSprite(mc, marker.icon());
@@ -256,15 +256,6 @@ public class MapComponent extends AbstractComponent {
             mark.renderOnFrame = true;
             renderState.decorations.add(mark);
         }
-
-        // The player marker goes through vanilla's map renderer, to match the in-hand map.
-        MapRenderState.MapDecorationRenderState self = new MapRenderState.MapDecorationRenderState();
-        self.atlasSprite = mapSprite(mc, "player");
-        self.x = (byte) clampedSelfDecX;
-        self.y = (byte) clampedSelfDecY;
-        self.rot = (byte) Math.round(mc.player.getYRot() * 16.0F / 360.0F);
-        self.renderOnFrame = true;
-        renderState.decorations.add(self);
 
         // Where the compass points, as a marker of the same kind. Off the map the server has
         // moved the point to the border along its bearing, and it turns to face outward there.
@@ -337,6 +328,14 @@ public class MapComponent extends AbstractComponent {
             npose.popMatrix();
         }
 
+        // The wearer's own arrow goes over everything else on the map: the one mark that must never be lost.
+        Matrix3x2fStack selfPose = graphics.pose();
+        selfPose.pushMatrix();
+        selfPose.translate(originX, originY);
+        selfPose.scale(zoomScale, zoomScale);
+        selfArrow(graphics, mapSprite(mc, "player"), clampedSelfDecX, clampedSelfDecY, mc.player.getYRot());
+        selfPose.popMatrix();
+
         graphics.disableScissor();
 
         if (!showCoords) return;
@@ -346,13 +345,20 @@ public class MapComponent extends AbstractComponent {
         String[] dirs = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
         String facing = dirs[(int)((fromNorth + 22.5f) / 45f) % 8];
         int bx = mc.player.getBlockX(), by = mc.player.getBlockY(), bz = mc.player.getBlockZ();
-        String coords = facing + "  " + bx + " / " + by + " / " + bz;
+        // How far the compass's place is, with a compass that has one, beside which way is faced.
+        String heading = facing;
+        if (hasCompassTarget) {
+            double dx = compassTargetX - mc.player.getX(), dz = compassTargetZ - mc.player.getZ();
+            heading += "  " + Math.round(Math.sqrt(dx * dx + dz * dz)) + "m";
+        }
+        String coords = heading + "  " + bx + " / " + by + " / " + bz;
         // Height beyond the square map is room for the readout below it; otherwise it goes over.
         int spare = height - footprint;
         boolean below = spare >= mc.font.lineHeight + 1;
         int room = below ? footprint : mapSize;
 
-        if (mc.font.width(coords) > room) coords = facing + " " + bx + "/" + by + "/" + bz;
+        if (mc.font.width(coords) > room) coords = heading.replace("  ", " ") + " " + bx + "/" + by + "/" + bz;
+        if (mc.font.width(coords) > room) coords = heading;
         if (mc.font.width(coords) > room) coords = facing;
         if (mc.font.width(coords) > room) return;
 
@@ -361,6 +367,23 @@ public class MapComponent extends AbstractComponent {
             ? y + footprint + (spare - mc.font.lineHeight) / 2
             : mapY + mapSize - mc.font.lineHeight - 1;
         graphics.text(mc.font, coords, textX, textY, 0xFFFFFFFF, true);
+    }
+
+    /**
+     * A map decoration drawn as {@link GuiGraphicsExtractor#map} draws one, in map pixels from the
+     * map's corner, but on its own, so it can go over what is drawn after the map.
+     */
+    private static void selfArrow(GuiGraphicsExtractor graphics, TextureAtlasSprite sprite, int decX, int decY, float yaw) {
+        if (sprite == null) return;
+        byte rot = (byte) Math.round(yaw * 16.0F / 360.0F);
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(decX / 2.0F + 64.0F, decY / 2.0F + 64.0F);
+        pose.rotate((float) Math.toRadians(rot * 360.0F / 16.0F));
+        pose.scale(4.0F, 4.0F);
+        pose.translate(-0.125F, 0.125F);
+        graphics.blit(sprite.atlasLocation(), -1, 1, -1, 1, sprite.getU0(), sprite.getU1(), sprite.getV1(), sprite.getV0());
+        pose.popMatrix();
     }
 
     /** A player: a diamond, since a locator bar colour can match a mob category's colour. */
