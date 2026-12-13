@@ -740,6 +740,12 @@ substitute: it takes the short way round, so one glide can never pass half a tur
 translation in a straight line, so anything turning about a point off the display's origin cuts the
 corner between poses.
 
+A block display on a Pandorical client is coloured as its block would be standing where the
+display stands (its block position), not in the plain colour the game gives a block that stands
+nowhere: oak leaves, grass and water take the biome's colour there, so a felled tree's falling
+leaves keep the colour they had standing. Fixed colours (birch, spruce) and untinted blocks are
+unchanged. The colour follows the display's own position, not where its transformation carries it.
+
 ## Swing styles
 
 A held tool can swing heavy: the arm drawn back and held, then snapped through the blow, then
