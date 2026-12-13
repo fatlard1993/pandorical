@@ -2048,6 +2048,16 @@ that will not parse is set aside beside itself and the defaults used. The JSON i
 name, so a file Cloth Config's AutoConfig wrote with its Gson serializer reads as it is; see
 [MIGRATING-FROM-CLOTH.md](MIGRATING-FROM-CLOTH.md).
 
+The file holds only the fields that differ from their defaults, so a field nobody changed follows
+the mod's default when a new version changes it. Files written by a Pandorical older than that hold
+every field, each at the default of its day; to carry those servers over to a new default, name the
+old ones on the field, as JSON text, and a file holding one reads as the new default:
+
+```java
+@Entry(label = "Blocks at level I", was = "8")
+public int blocksAtFirstLevel = 4;
+```
+
 `serverGroup` declares a mod's **server settings**: one value for everyone, shown to ops alone
 under their own heading on the mod's page, and refused to anyone else from the command too. They
 are for what a mod would otherwise keep in a config file - rates, cooldowns, world-shaping
