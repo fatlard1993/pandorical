@@ -8,6 +8,7 @@ import justfatlard.pandorical.api.ScreenApi;
 import justfatlard.pandorical.api.Viewport;
 import justfatlard.pandorical.protocol.CloseScreenS2C;
 import justfatlard.pandorical.protocol.ComponentUpdate;
+import justfatlard.pandorical.protocol.HushScreenS2C;
 import justfatlard.pandorical.protocol.OpenScreenS2C;
 import justfatlard.pandorical.protocol.ScreenActionC2S;
 import justfatlard.pandorical.protocol.UpdateScreenS2C;
@@ -105,6 +106,17 @@ public final class ScreenRegistry implements ScreenApi {
 		if (refusedToSend(player, screen)) return;
 		setPlayerScreen(player.getUUID(), screen.screenType(), screen.screenId());
 		ServerPlayNetworking.send(player, screen);
+		hush(player, screen);
+	}
+
+	/**
+	 * After the screen, so the client has it by the time it hears which one hushes. Never on the
+	 * screen's own payload: a client from before the hush would be disconnected by the field.
+	 */
+	private static void hush(ServerPlayer player, OpenScreenS2C screen) {
+		if (screen.hushOtherSounds() && ServerPlayNetworking.canSend(player, HushScreenS2C.TYPE)) {
+			ServerPlayNetworking.send(player, new HushScreenS2C(screen.screenId()));
+		}
 	}
 
 	@Override
@@ -126,6 +138,7 @@ public final class ScreenRegistry implements ScreenApi {
 
 		// Before openMenu: the client matches the incoming menu against this definition.
 		ServerPlayNetworking.send(player, screen);
+		hush(player, screen);
 
 		String screenType = screen.screenType();
 		String openedScreenId = screen.screenId();

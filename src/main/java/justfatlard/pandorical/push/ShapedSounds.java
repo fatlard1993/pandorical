@@ -2,6 +2,7 @@ package justfatlard.pandorical.push;
 
 import justfatlard.pandorical.api.ShapedSound;
 import justfatlard.pandorical.protocol.ShapedSoundS2C;
+import justfatlard.pandorical.protocol.ShapedSoundToS2C;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -44,9 +45,18 @@ public final class ShapedSounds {
         }
     }
 
+    /**
+     * To one player, on its own channel where the client has it, so the client knows the sound was
+     * meant for it alone: that is what a screen hushing everything else still lets through.
+     */
     public static void playTo(ServerPlayer player, Vec3 at, ShapedSound sound, double range) {
         if (player == null || at == null || sound == null) return;
-        send(player, at, sound, Math.clamp(range, 1.0, MAX_RANGE));
+        double reach = Math.clamp(range, 1.0, MAX_RANGE);
+        if (ServerPlayNetworking.canSend(player, ShapedSoundToS2C.TYPE)) {
+            ServerPlayNetworking.send(player, new ShapedSoundToS2C(new ShapedSoundS2C(sound, at.x, at.y, at.z, (float) reach)));
+            return;
+        }
+        send(player, at, sound, reach);
     }
 
     private static void send(ServerPlayer player, Vec3 at, ShapedSound sound, double reach) {

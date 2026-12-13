@@ -234,6 +234,14 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 				0.5F, 3.0F, 0.5F, 1.0F, 0.25F, 0.5F, 0.25F, 0.25F, 1.0F, 0.0F, -1.0F, 2.0F, 0.5F,
 				List.of(new justfatlard.pandorical.api.ShapedSound.Layer(net.minecraft.resources.Identifier.withDefaultNamespace("block.note_block.bell"), 0.5F, 2.0F, 2))),
 			100.5, 64.0, -20.25, 48.0F)));
+		out.put("shaped_sound_to", encode(justfatlard.pandorical.protocol.ShapedSoundToS2C.STREAM_CODEC, new justfatlard.pandorical.protocol.ShapedSoundToS2C(
+			new justfatlard.pandorical.protocol.ShapedSoundS2C(
+				new justfatlard.pandorical.api.ShapedSound(net.minecraft.resources.Identifier.withDefaultNamespace("block.amethyst_block.chime"),
+					0.5F, 3.0F, 0.5F, 1.0F, 0.25F, 0.5F, 0.25F, 0.25F, 1.0F, 0.0F, -1.0F, 2.0F, 0.5F,
+					List.of(new justfatlard.pandorical.api.ShapedSound.Layer(net.minecraft.resources.Identifier.withDefaultNamespace("block.note_block.bell"), 0.5F, 2.0F, 2))),
+				100.5, 64.0, -20.25, 48.0F))));
+		out.put("hush_screen", encode(justfatlard.pandorical.protocol.HushScreenS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.HushScreenS2C("mymod:s1")));
 		out.put("camera_hint", encode(CameraHintS2C.STREAM_CODEC, new CameraHintS2C(
 			"perspective", Map.of("mode", "third_person_back"))));
 		out.put("keybind_defaults", encode(KeybindDefaultsS2C.STREAM_CODEC,

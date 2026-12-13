@@ -423,6 +423,8 @@ public class Pandorical implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(justfatlard.pandorical.protocol.AmbienceValueS2C.TYPE, justfatlard.pandorical.protocol.AmbienceValueS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(justfatlard.pandorical.protocol.FarSoundS2C.TYPE, justfatlard.pandorical.protocol.FarSoundS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(justfatlard.pandorical.protocol.ShapedSoundS2C.TYPE, justfatlard.pandorical.protocol.ShapedSoundS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(justfatlard.pandorical.protocol.ShapedSoundToS2C.TYPE, justfatlard.pandorical.protocol.ShapedSoundToS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(justfatlard.pandorical.protocol.HushScreenS2C.TYPE, justfatlard.pandorical.protocol.HushScreenS2C.STREAM_CODEC);
         // Otherwise the playing table only grows, and all of it is re-sent to every joiner.
         ServerEntityEvents.ENTITY_UNLOAD.register(
             (entity, level) -> {

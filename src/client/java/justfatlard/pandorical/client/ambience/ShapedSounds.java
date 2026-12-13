@@ -30,6 +30,11 @@ public final class ShapedSounds {
     private static final int KEEP = 16;
 
     public static void heard(ShapedSoundS2C payload) {
+        heard(payload, false);
+    }
+
+    /** @param addressed played to this player alone, and so heard through a hushing screen */
+    public static void heard(ShapedSoundS2C payload, boolean addressed) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
         long now = client.level.getGameTime();
@@ -38,13 +43,14 @@ public final class ShapedSounds {
             startedThisTick = 0;
         }
         ShapedSound s = payload.sound();
-        voice(client, s, s.sound(), s.volume(), s.pitch(), 0, payload);
+        voice(client, s, s.sound(), s.volume(), s.pitch(), 0, payload, addressed);
         for (ShapedSound.Layer layer : s.layers()) {
-            voice(client, s, layer.sound(), s.volume() * layer.volume(), s.pitch() * layer.pitch(), layer.delay(), payload);
+            voice(client, s, layer.sound(), s.volume() * layer.volume(), s.pitch() * layer.pitch(), layer.delay(), payload, addressed);
         }
     }
 
-    private static void voice(Minecraft client, ShapedSound s, Identifier sound, float volume, float pitch, int delay, ShapedSoundS2C at) {
+    private static void voice(Minecraft client, ShapedSound s, Identifier sound, float volume, float pitch, int delay, ShapedSoundS2C at,
+                              boolean addressed) {
         if (volume <= 0.0F || startedThisTick >= VOICES_A_TICK) return;
         startedThisTick++;
         AmbienceSound.Tone tone = s.treble() < 1.0F || s.bass() < 1.0F || s.start() > 0.0F
@@ -54,7 +60,7 @@ public final class ShapedSounds {
         AmbienceSound.Shape shape = new AmbienceSound.Shape(length, attack, release, s.mx() / 20.0, s.my() / 20.0, s.mz() / 20.0,
             s.orbit(), spin);
         var instance = new AmbienceSound.Voice(null, sound, SoundSource.RECORDS, volume, pitch, 0,
-            SoundInstance.Attenuation.NONE, at.x(), at.y(), at.z(), false, tone, shape).reaching(at.reach());
+            SoundInstance.Attenuation.NONE, at.x(), at.y(), at.z(), false, tone, shape).reaching(at.reach()).addressed(addressed);
         if (delay > 0) client.getSoundManager().playDelayed(instance, delay);
         else client.getSoundManager().play(instance);
         played++;

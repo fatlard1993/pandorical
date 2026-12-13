@@ -58,6 +58,8 @@ public interface AmbienceSound {
         private double cx, cy, cz;
         /** Blocks off it fades to nothing at, heard from the camera; 0 to sound the same anywhere. */
         private double reach;
+        /** Played to this player alone, so still heard while a screen hushes the rest. */
+        private boolean addressed;
 
         Voice(@Nullable Component subtitle, Identifier sound, SoundSource source, float volume, float pitch, int delay,
               Attenuation attenuation, double x, double y, double z, boolean relative, Tone tone, Shape shape) {
@@ -95,6 +97,16 @@ public interface AmbienceSound {
 
         public double reach() {
             return reach;
+        }
+
+        /** Meant for this player alone: see {@link ScreenHush}. */
+        Voice addressed(boolean addressed) {
+            this.addressed = addressed;
+            return this;
+        }
+
+        public boolean addressed() {
+            return addressed;
         }
 
         /** A plain one: vanilla's sound at vanilla's shape, with its own subtitle. */

@@ -21,8 +21,21 @@ public record OpenScreenS2C(
     String title,
     List<ComponentDef> components,
     Optional<ContainerDef> container,
-    Optional<String> recipeStation
+    Optional<String> recipeStation,
+    boolean hushOtherSounds
 ) implements CustomPacketPayload {
+
+    /**
+     * Not hushing. {@code hushOtherSounds} never goes on the wire: a client from before it would
+     * be disconnected by a field it does not read, so the server sends it as its own
+     * {@link HushScreenS2C} to a client that can take one. Always false where a client decoded it.
+     */
+    public OpenScreenS2C(String screenId, String screenType, int width, int height,
+            boolean pauseGame, String title, List<ComponentDef> components,
+            Optional<ContainerDef> container, Optional<String> recipeStation) {
+        this(screenId, screenType, width, height, pauseGame, title, components, container,
+            recipeStation, false);
+    }
 
     /**
      * No recipe station. {@code recipeStation} is a recipe book category id, resolved on the
@@ -32,7 +45,7 @@ public record OpenScreenS2C(
             boolean pauseGame, String title, List<ComponentDef> components,
             Optional<ContainerDef> container) {
         this(screenId, screenType, width, height, pauseGame, title, components, container,
-            Optional.empty());
+            Optional.empty(), false);
     }
     public static final Type<OpenScreenS2C> TYPE =
         new Type<>(Identifier.fromNamespaceAndPath("pandorical", "open_screen"));

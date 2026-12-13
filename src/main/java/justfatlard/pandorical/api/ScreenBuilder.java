@@ -21,6 +21,7 @@ public class ScreenBuilder {
     private ContainerDef containerDef = null;
 
     private String recipeStation = null;
+    private boolean hushOtherSounds = false;
 
     public ScreenBuilder(String screenType) {
         this.screenType = screenType;
@@ -61,6 +62,19 @@ public class ScreenBuilder {
      */
     public ScreenBuilder recipeStation(String categoryId) {
         this.recipeStation = categoryId;
+        return this;
+    }
+
+    /**
+     * Hush every other sound while this screen is open: the world, the weather, mobs, music and
+     * records all go quiet, and come back as they were when the screen goes, however it goes.
+     * Still heard are the sounds played to this player alone with
+     * {@link PandoricalApi#playShapedTo} and the screen's own clicks, so a screen for listening
+     * (a mixing desk, a tuning fork) is heard over nothing else. A client without it gets the
+     * screen unhushed.
+     */
+    public ScreenBuilder hushOtherSounds() {
+        this.hushOtherSounds = true;
         return this;
     }
 
@@ -156,7 +170,8 @@ public class ScreenBuilder {
             screenId, screenType, width, height, pauseGame, title,
             List.copyOf(components),
             Optional.ofNullable(containerDef),
-            Optional.ofNullable(recipeStation)
+            Optional.ofNullable(recipeStation),
+            hushOtherSounds
         );
     }
 }

@@ -430,6 +430,26 @@ moment before the server heard about it still paints in that colour. They came f
 client: `apply` holds the brush to `PixelCanvas.MAX_BRUSH` and gives an ink past the end of the
 supply none, and whether the ink is one your palette offers is yours to check.
 
+### Hushing everything else
+
+A screen for listening asks for quiet. `hushOtherSounds()` silences every other sound while the
+screen is open: the world, weather, mobs, music, records, other players' bands. Still heard are
+the sounds played to this player alone with `PandoricalApi.playShapedTo` (see "Shaped sounds from
+the server") and the interface's own clicks, so what the screen plays is heard over nothing.
+
+```java
+ScreenBuilder screen = new ScreenBuilder(SCREEN_TYPE).title("Mixing Desk").hushOtherSounds();
+screens.open(player, screen.build());
+PandoricalApi.playShapedTo(player, at, preview, 16);   // heard
+PandoricalApi.playShaped(level, at, song, 48);         // hushed for this player, heard by the rest
+```
+
+Nothing is stopped: hushed sounds play on at no volume, a loop begun under the hush included, and
+come back at the volume they would have had the moment the screen is not the one open any more,
+whichever way it went (its own button, Escape, `screens.close`, another screen, leaving). The hush
+is sent as its own message to a client that has it; an older one opens the screen unhushed. New
+after 15.49.0.
+
 ### Handlers
 
 All key on screen type, all registered once at init.
@@ -2356,6 +2376,10 @@ sound, its pitch held to vanilla's half to double, its volume raised past one to
 records category, so the Jukebox/Note Blocks slider governs them: this is for music a player made,
 which may borrow any sound because the player chose it, and not for a sound that claims something is
 there. New after 15.46.0.
+
+One played with `playShapedTo` is known by the client to be for that player alone, which is what a
+screen built with `hushOtherSounds()` lets through (see "Hushing everything else"): play a screen's
+previews that way. New after 15.49.0.
 
 ### Sounds that mean something
 

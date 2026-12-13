@@ -151,6 +151,8 @@ public final class Ambience {
             (payload, context) -> FarSounds.heard(payload));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.ShapedSoundS2C.TYPE,
             (payload, context) -> ShapedSounds.heard(payload));
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.ShapedSoundToS2C.TYPE,
+            (payload, context) -> ShapedSounds.heard(payload.sound(), true));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             sent.clear();
             rule();

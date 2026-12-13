@@ -419,8 +419,10 @@ public class PandoricalClient implements ClientModInitializer {
             });
         });
 
+        justfatlard.pandorical.client.ambience.ScreenHush.register();
         ClientPlayNetworking.registerGlobalReceiver(OpenScreenS2C.TYPE, (payload, context) -> {
             context.client().execute(() -> {
+                justfatlard.pandorical.client.ambience.ScreenHush.opening();
                 if (payload.container().isPresent()) {
                     // The vanilla menu open arrives next.
                     pendingContainerDefs.put(payload.screenId(), payload);
