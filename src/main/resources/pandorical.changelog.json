@@ -4,6 +4,16 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.49.1": [
+      "A shaped sound sent plainly, to a vanilla game or a Pandorical from before shaped sounds, keeps its layers' timing: the server holds each delayed layer back for its delay instead of sending every layer at once.",
+      "A player whose Pandorical is older than the server's is told on joining that it is out of date and some things may look or sound wrong until they update it.",
+      "The end has a sound of its own with richer ambience on: a hum and a void that yawns deeper with no land beneath, endermen murmuring far off, chorus creaking, gateways and the exit portal humming, crystals singing, the void stirring around the dragon, and end cities and their ships heard inside and from afar.",
+      "A sped-up night counts a sleeper the moment they lie down, no longer passes the sun in jumps on a busy server, and vanilla's own sleeping line no longer talks over it.",
+      "What a screen's button moves, a chest's sort or a pack's, makes an inventory sound.",
+      "Piglins take a block of gold, an ingot or anything else of gold worn on the head for gold armour, and a mod can say what of its own counts.",
+      "The player list on Tab shows every player's face on a server that does not check accounts with Mojang, and a name with no team colour in the player's own colour, the one their dot has on the locator bar.",
+      "A mod's settings file keeps only what an op changed, so a better default in a new version reaches every server that left the setting alone."
+    ],
     "15.49.0": [
       "Mods can make a held tool swing heavy: the arm draws back and hangs, snaps through the blow and eases back to rest, seen in first person and on everyone watching. Held down to mine, it settles into a steady chop with only a short draw-back each time. It is only the look: how long the swing lasts, mining and attacks stay as they were."
     ],
