@@ -184,11 +184,15 @@ public class Pandorical implements ModInitializer {
         // Its finer choices just after, under a heading of their own, from a fresh handle so the
         // heading takes nothing declared above.
         justfatlard.pandorical.sleep.SleepSettings.declare(PandoricalApi.settings().serverGroup(MOD_ID, "Pandorical"));
-        settings.section("Portals", "Where nether portals lead, and seeing through them", true);
+        settings.section("Portals", "Where portals lead, and seeing through them", true);
         settings.toggle("pairNetherPortals", "Nether portals go back the way they came", false)
             .describe("Each portal remembers the one its first traveller came out of, both ways round")
             .backedBy(player -> PortalPairing.enabled(player.level().getServer()),
                 (player, on) -> PortalPairing.choose(player.level().getServer(), on));
+        settings.toggle("endReturn", "The End's exit portal goes back the way you came", false)
+            .describe("Out beside the End portal you came in by, not at your bed; to your bed if that portal is gone")
+            .backedBy(player -> justfatlard.pandorical.portal.EndReturn.enabled(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.portal.EndReturn.choose(player.level().getServer(), on));
         settings.toggle("immersivePortals", "Portals show what is past them, and you step through", false)
             .describe("The far side shows through the swirl, and a portal takes half a second, not four")
             .backedBy(player -> ImmersivePortals.enabled(player.level().getServer()),
