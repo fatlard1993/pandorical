@@ -112,14 +112,14 @@ public final class Pointing {
 		return true;
 	}
 
-	/** What the player is looking at, a mob before the block behind it, out to {@link #RANGE}; null for nothing. */
+	/** What the player is looking at, a mob before the block behind it, out to {@link #RANGE}, never what they ride; null for nothing. */
 	public static HitResult trace(ServerPlayer player) {
 		Vec3 eye = player.getEyePosition();
 		Vec3 reach = eye.add(player.getViewVector(1.0F).scale(RANGE));
 		BlockHitResult block = player.level().clip(new ClipContext(eye, reach, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
 		Vec3 end = block.getType() == HitResult.Type.MISS ? reach : block.getLocation();
 		EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, eye, end, new AABB(eye, end).inflate(1.0),
-			other -> other != player && !other.isSpectator() && other.isPickable(), eye.distanceToSqr(end));
+			other -> other != player && other != player.getVehicle() && !other.isSpectator() && other.isPickable(), eye.distanceToSqr(end));
 		if (entity != null) return entity;
 		return block.getType() == HitResult.Type.MISS ? null : block;
 	}
