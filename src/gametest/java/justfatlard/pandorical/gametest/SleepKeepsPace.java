@@ -66,7 +66,17 @@ public final class SleepKeepsPace implements FabricClientGameTest {
 				int ticks = level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
 				level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 4096, server);
 				SleepSpeed.choose(server, true);
-				for (int i = 0; i < 10; i++) SleepWorld.tick(level, 41);
+				// A stopped clock: four hundred ticks at this tick speed is far past a server tick's
+				// budget, and what is checked here is that they grow crops, not how many fit
+				SleepWorld.clock = () -> 0L;
+				try {
+					for (int i = 0; i < 10; i++) {
+						SleepWorld.startTick();
+						SleepWorld.tick(level, 41);
+					}
+				} finally {
+					SleepWorld.clock = System::nanoTime;
+				}
 				level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, ticks, server);
 				SleepSpeed.choose(server, false);
 				age.set(level.getBlockState(at).getValue(CropBlock.AGE));

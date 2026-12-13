@@ -61,7 +61,12 @@ public final class SleepSpeeds implements FabricClientGameTest {
 			for (int i = 0; i < 200 && server.computeOnServer(s -> rate(s)) != FASTEST; i++) context.waitTick();
 			check(server.computeOnServer(s -> rate(s)) == FASTEST, "with everyone asleep, the clock runs " + FASTEST + " times faster");
 			// The same action bar, read the same way, counts down to dawn: the check above read something
+			// The bar is sent every ten ticks, so the one read the tick the speed-up began may be the last count's.
 			String counting = context.computeOnClient(SleepSpeeds::actionBar);
+			for (int i = 0; i < 40 && !counting.contains("dawn in"); i++) {
+				context.waitTick();
+				counting = context.computeOnClient(SleepSpeeds::actionBar);
+			}
 			check(counting.contains("dawn in"), "a sped night's action bar does not count down to dawn: \"" + counting + "\"");
 			check(server.computeOnServer(s -> connection.getServerPlayer().isSleeping()), "the night was skipped rather than sped up");
 			check(awake(context, server, connection, 2400), "the sleeper never woke");
