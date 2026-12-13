@@ -1,0 +1,12 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:block.portal.ambient",
+  "volume": 0.22,
+  "pitch": 0.4,
+  "treble": 0.3,
+  "amount": "end * near(\"minecraft:end_gateway\") * 1.5",
+  "from": "near",
+  "at": "minecraft:end_gateway",
+  "subtitle": "A gateway hums"
+}

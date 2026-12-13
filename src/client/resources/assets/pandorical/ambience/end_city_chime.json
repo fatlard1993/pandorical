@@ -1,0 +1,19 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.note_block.chime",
+  "volume": 0.05,
+  "pitch": [
+    0.5,
+    0.7
+  ],
+  "release": 1.5,
+  "treble": 0.5,
+  "offset": [
+    0.0,
+    10.0,
+    0.0
+  ],
+  "amount": "structure(\"minecraft:end_city\") * 1.2",
+  "subtitle": "A chime, somewhere above"
+}

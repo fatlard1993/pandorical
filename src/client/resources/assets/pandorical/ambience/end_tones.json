@@ -1,0 +1,20 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.amethyst_block.resonate",
+  "volume": 0.06,
+  "pitch": [
+    0.25,
+    0.4
+  ],
+  "attack": 0.5,
+  "release": 2.0,
+  "treble": 0.4,
+  "offset": [
+    0.0,
+    12.0,
+    0.0
+  ],
+  "amount": "end * (1 - 0.5 * structure(\"minecraft:end_city\")) * 0.8",
+  "subtitle": "A far tone rings"
+}

@@ -1,0 +1,10 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.15,
+  "pitch": 0.45,
+  "treble": 0.25,
+  "amount": "structure(\"minecraft:end_city\") * (1 - 0.5 * open)",
+  "subtitle": "Purpur halls stand hollow"
+}

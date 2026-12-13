@@ -1,0 +1,10 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:ambient.underwater.loop",
+  "volume": 0.07,
+  "pitch": 0.3,
+  "treble": 0.1,
+  "amount": "end * (0.5 + 0.5 * open)",
+  "subtitle": "The void hums"
+}

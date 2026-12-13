@@ -1,0 +1,10 @@
+{
+  "family": "wind",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.16,
+  "pitch": 0.22,
+  "treble": 0.2,
+  "amount": "end * open * max(1 - block(\"minecraft:end_stone\"), clamp((40 - altitude) / 40))",
+  "subtitle": "The void yawns below"
+}

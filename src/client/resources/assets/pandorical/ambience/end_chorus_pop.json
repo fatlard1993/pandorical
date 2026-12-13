@@ -1,0 +1,15 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.chorus_flower.grow",
+  "volume": 0.07,
+  "pitch": [
+    0.8,
+    1.2
+  ],
+  "treble": 0.7,
+  "amount": "end * near(\"minecraft:chorus_flower\") * 1.5",
+  "from": "near",
+  "at": "minecraft:chorus_flower",
+  "subtitle": "A chorus flower ticks"
+}

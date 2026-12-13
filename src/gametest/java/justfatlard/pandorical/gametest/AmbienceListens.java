@@ -23,6 +23,13 @@ public final class AmbienceListens implements FabricClientGameTest {
 
 			var strands = context.computeOnClient(client -> Strands.all());
 			if (strands.size() < 20) throw new AssertionError("only " + strands.size() + " ambience strands loaded: " + strands);
+			// A strand naming anything the loader doesn't know is left out with only a line in the log: every file must load.
+			var leftOut = context.computeOnClient(client -> client.getResourceManager()
+				.listResources("ambience", file -> file.getPath().endsWith(".json")).keySet().stream()
+				.map(file -> file.getNamespace() + ":" + file.getPath().substring("ambience/".length(), file.getPath().length() - ".json".length()))
+				.collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new)));
+			for (Strand strand : strands) leftOut.remove(strand.id().toString());
+			if (!leftOut.isEmpty()) throw new AssertionError("ambience strands left out when loading, the log says why: " + leftOut);
 			for (Strand strand : strands) {
 				if (strand.borrows()) continue;
 				for (var named : strand.sounds()) {
@@ -143,6 +150,8 @@ public final class AmbienceListens implements FabricClientGameTest {
 			Surroundings midnight = context.computeOnClient(client -> Ambience.surroundings());
 			if (!(midnight.get("daylight") < 0.3F)) throw new AssertionError("at midnight the ambience reads daylight " + midnight.get("daylight"));
 
+			theEnd(context, session);
+
 			context.runOnClient(client -> offer("ambience", "false"));
 			session.waitTicks(5);
 			if (context.computeOnClient(client -> Ambience.surroundings()) != Surroundings.NOWHERE) {
@@ -245,6 +254,107 @@ public final class AmbienceListens implements FabricClientGameTest {
 			run(server, "difficulty " + difficulty.get());
 		});
 		session.waitTicks(5);
+	}
+
+	/** The End's own strands. */
+	private static final String[] END_EVERYWHERE = {"pandorical:end_drone", "pandorical:end_void_deep", "pandorical:end_void_gusts", "pandorical:end_tones"};
+	/** An end city's, heard only inside one. */
+	private static final String[] END_CITY = {"pandorical:end_city_hollow", "pandorical:end_city_settling", "pandorical:end_city_chime"};
+
+	/**
+	 * The End sounds of itself, the void beneath deeper with no land under foot than on an island;
+	 * endermen, chorus, a gateway, a crystal and the exit portal each from itself; an end city only
+	 * inside one, and its approach only outside it. None of it in the overworld.
+	 */
+	private static void theEnd(ClientGameTestContext context, Smoke.Session session) {
+		for (String id : END_EVERYWHERE) expectAmount(context, id, false, "in the overworld");
+		for (String id : END_CITY) expectAmount(context, id, false, "in the overworld");
+
+		var difficulty = new java.util.concurrent.atomic.AtomicReference<String>();
+		var home = new java.util.concurrent.atomic.AtomicReference<net.minecraft.world.phys.Vec3>();
+		session.onServer(server -> {
+			difficulty.set(server.getWorldData().getDifficulty().getSerializedName());
+			home.set(session.player().position());
+			run(server, "difficulty normal");
+			// Far out over the void between the main island and the outer ones, where nothing generates.
+			run(server, "execute in minecraft:the_end run forceload add -32 568 32 632");
+		});
+		session.waitTicks(40);
+		session.onServer(server -> {
+			run(server, "execute in minecraft:the_end run fill -2 63 598 2 63 602 minecraft:end_stone");
+			run(server, "execute in minecraft:the_end run tp @a 0.5 64 600.5 0 0");
+		});
+		session.waitTicks(100);
+		Surroundings floating = context.computeOnClient(client -> Ambience.surroundings());
+		if (!floating.is("end")) throw new AssertionError("in the End the ambience does not know it");
+		for (String id : END_EVERYWHERE) expectAmount(context, id, true, "in the End");
+		for (String id : END_CITY) expectAmount(context, id, false, "in the End outside any city");
+		if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:end_drone")) {
+			throw new AssertionError("in the End its hum is not sounding: " + context.computeOnClient(client -> Ambience.beds()));
+		}
+		double overVoid = context.computeOnClient(client -> Ambience.amount("pandorical:end_void_deep"));
+		if (!(overVoid > 0.8)) throw new AssertionError("on a ledge over the void, the void beneath is only " + overVoid
+			+ " (altitude " + floating.get("altitude") + ", open " + floating.get("open") + ")");
+
+		// Land beneath: an island quiets the void.
+		session.onServer(server -> run(server, "execute in minecraft:the_end run fill -14 56 586 14 63 614 minecraft:end_stone"));
+		session.waitTicks(60);
+		double onLand = context.computeOnClient(client -> Ambience.amount("pandorical:end_void_deep"));
+		if (!(onLand < 0.2)) throw new AssertionError("on an island the void beneath is still " + onLand);
+
+		// Each thing in the End heard from itself.
+		session.onServer(server -> {
+			run(server, "execute in minecraft:the_end run setblock 3 64 602 minecraft:chorus_plant");
+			run(server, "execute in minecraft:the_end run setblock -3 64 602 minecraft:chorus_flower");
+			run(server, "execute in minecraft:the_end run setblock 0 70 594 minecraft:end_gateway");
+			run(server, "execute in minecraft:the_end run setblock 5 63 596 minecraft:end_portal");
+			run(server, "execute in minecraft:the_end run summon minecraft:end_crystal -5 64 597 {ShowBottom:0b}");
+			for (int i = 0; i < 3; i++) {
+				run(server, "execute in minecraft:the_end run summon minecraft:enderman " + (-6 + i * 6) + " 64 608 {NoAI:1b,Silent:1b,NoGravity:1b,PersistenceRequired:1b}");
+			}
+		});
+		session.waitTicks(80);
+		for (String id : new String[] {"pandorical:end_chorus_creak", "pandorical:end_chorus_pop", "pandorical:end_gateway_hum",
+				"pandorical:end_exit_portal", "pandorical:end_crystal_ring", "pandorical:end_murmur", "pandorical:end_shimmer"}) {
+			expectAmount(context, id, true, "beside what it sounds from in the End");
+		}
+		if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:end_gateway_hum")) {
+			throw new AssertionError("beside an end gateway it does not hum: " + context.computeOnClient(client -> Ambience.beds()));
+		}
+
+		// An end city, as the server tells it: seen from afar, then stood in.
+		session.onServer(server -> justfatlard.pandorical.api.PandoricalApi.setAmbience(session.player(), "approach:minecraft:end_city", 0.8F));
+		session.waitTicks(10);
+		expectAmount(context, "pandorical:approach_end_city", true, "approaching an end city");
+		for (String id : END_CITY) expectAmount(context, id, false, "approaching an end city, not yet in it");
+		session.onServer(server -> justfatlard.pandorical.api.PandoricalApi.setAmbience(session.player(), "structure:minecraft:end_city", 1.0F));
+		session.waitTicks(10);
+		for (String id : END_CITY) expectAmount(context, id, true, "inside an end city");
+		expectAmount(context, "pandorical:approach_end_city", false, "inside the end city it was approaching");
+		session.onServer(server -> {
+			justfatlard.pandorical.api.PandoricalApi.setAmbience(session.player(), "structure:minecraft:end_city", 0.0F);
+			justfatlard.pandorical.api.PandoricalApi.setAmbience(session.player(), "approach:minecraft:end_city", 0.0F);
+		});
+		session.waitTicks(10);
+		for (String id : END_CITY) expectAmount(context, id, false, "the end city left");
+
+		session.onServer(server -> {
+			run(server, "execute in minecraft:the_end run kill @e[type=minecraft:enderman]");
+			run(server, "execute in minecraft:the_end run kill @e[type=minecraft:end_crystal]");
+			var back = home.get();
+			run(server, "execute in minecraft:overworld run tp @a " + back.x + " " + back.y + " " + back.z);
+			run(server, "execute in minecraft:the_end run forceload remove -32 568 32 632");
+			run(server, "difficulty " + difficulty.get());
+		});
+		session.waitTicks(60);
+		for (String id : END_EVERYWHERE) expectAmount(context, id, false, "back in the overworld");
+	}
+
+	private static void expectAmount(ClientGameTestContext context, String strand, boolean sounding, String where) {
+		double amount = context.computeOnClient(client -> Ambience.amount(strand));
+		if (sounding != amount > 0.0) {
+			throw new AssertionError(strand + (sounding ? " is silent " : " sounds " + amount + " ") + where);
+		}
 	}
 
 	private static void expectSent(ClientGameTestContext context, String name, float wanted) {

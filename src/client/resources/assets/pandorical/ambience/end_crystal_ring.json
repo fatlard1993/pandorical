@@ -1,0 +1,17 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.amethyst_block.resonate",
+  "volume": 0.08,
+  "pitch": [
+    1.4,
+    1.6
+  ],
+  "attack": 0.3,
+  "release": 1.5,
+  "treble": 0.8,
+  "amount": "end * entity(\"minecraft:end_crystal\") * 6",
+  "from": "entity",
+  "at": "minecraft:end_crystal",
+  "subtitle": "A crystal sings"
+}

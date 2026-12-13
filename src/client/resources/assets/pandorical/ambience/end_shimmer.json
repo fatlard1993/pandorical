@@ -1,0 +1,44 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.amethyst_block.chime",
+  "volume": 0.05,
+  "pitch": [
+    1.8,
+    2.4
+  ],
+  "length": 0.25,
+  "treble": 0.7,
+  "bass": 0.3,
+  "pattern": [
+    {
+      "delay": 0,
+      "pitch": 1.0,
+      "volume": 1.0
+    },
+    {
+      "delay": 3,
+      "pitch": 1.12,
+      "volume": 0.7,
+      "offset": [
+        0.0,
+        0.6,
+        0.0
+      ]
+    },
+    {
+      "delay": 6,
+      "pitch": 1.26,
+      "volume": 0.45,
+      "offset": [
+        0.0,
+        1.2,
+        0.0
+      ]
+    }
+  ],
+  "amount": "end * clamp(count(\"minecraft:enderman\") / 3) * 3 * (1 - hush)",
+  "from": "entity",
+  "at": "minecraft:enderman",
+  "subtitle": "Something glimmers"
+}

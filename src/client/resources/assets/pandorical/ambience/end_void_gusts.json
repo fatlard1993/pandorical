@@ -1,0 +1,25 @@
+{
+  "family": "wind",
+  "kind": "call",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.1,
+  "pitch": [
+    0.3,
+    0.45
+  ],
+  "start": [
+    0.0,
+    2.0
+  ],
+  "length": 2.5,
+  "attack": 0.8,
+  "release": 1.2,
+  "treble": 0.3,
+  "motion": [
+    4.0,
+    0.0,
+    1.5
+  ],
+  "amount": "end * open * 1.5",
+  "subtitle": "Wind crosses the void"
+}

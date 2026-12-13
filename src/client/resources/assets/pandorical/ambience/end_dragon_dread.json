@@ -1,0 +1,10 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:item.elytra.flying",
+  "volume": 0.18,
+  "pitch": 0.5,
+  "treble": 0.35,
+  "amount": "end * (entity(\"minecraft:ender_dragon\") > 0 ? 0.5 + 0.5 * entity(\"minecraft:ender_dragon\") : 0)",
+  "subtitle": "The void stirs"
+}

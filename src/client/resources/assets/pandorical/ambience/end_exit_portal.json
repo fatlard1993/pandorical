@@ -1,0 +1,12 @@
+{
+  "family": "strange",
+  "kind": "bed",
+  "sound": "minecraft:block.beacon.ambient",
+  "volume": 0.22,
+  "pitch": 0.4,
+  "treble": 0.4,
+  "amount": "end * near(\"minecraft:end_portal\") * 1.5",
+  "from": "near",
+  "at": "minecraft:end_portal",
+  "subtitle": "The exit portal hums"
+}

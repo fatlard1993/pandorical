@@ -1,0 +1,15 @@
+{
+  "family": "strange",
+  "kind": "call",
+  "sound": "minecraft:block.stone.hit",
+  "volume": 0.16,
+  "pitch": [
+    0.3,
+    0.38
+  ],
+  "attack": 0.4,
+  "release": 1.2,
+  "treble": 0.3,
+  "amount": "structure(\"minecraft:end_city\") * max(max(near(\"minecraft:dragon_wall_head\"), near(\"minecraft:dragon_head\")), framed(\"minecraft:elytra\")) * 4",
+  "subtitle": "The ship groans in the void"
+}
