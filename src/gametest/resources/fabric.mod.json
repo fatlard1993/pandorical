@@ -85,7 +85,8 @@
 			"justfatlard.pandorical.gametest.PacksComeBack",
 			"justfatlard.pandorical.gametest.DreamsCome",
 			"justfatlard.pandorical.gametest.ClosedOff",
-			"justfatlard.pandorical.gametest.PlayerListShowsFaces"
+			"justfatlard.pandorical.gametest.PlayerListShowsFaces",
+			"justfatlard.pandorical.gametest.StagingLeftBehind"
 		]
 	},
 	"depends": {

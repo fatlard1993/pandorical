@@ -88,6 +88,7 @@ public final class Pictures {
 		server.runCommand("time set " + time);
 		server.runCommand("gamemode spectator @a");
 		context.runOnClient(client -> {
+			leaveWithWorld(client);
 			if (!client.gui.hud.isHidden()) client.gui.hud.toggle();
 			client.options.renderDistance().set(RENDER_DISTANCE);
 			// And tell the server, which sends chunks as far as the client last said it wants them:
@@ -95,6 +96,42 @@ public final class Pictures {
 			client.options.broadcastOptions();
 			client.gui.hud.getChat().clearMessages(false);
 		});
+	}
+
+	/** What staging found on the client, put back when the staged world is left; null when nothing is staged. */
+	private static Runnable unstage;
+	/** The connection the staging was made on: a record from another is stale, its world gone without word. */
+	private static Object stagedOn;
+	private static boolean listening;
+
+	/**
+	 * The client's own state is not the world's: a hidden HUD and a raised render distance would
+	 * outlast the world they were staged in and reach every test after, with no hand or hotbar drawn
+	 * and slower worlds. The rules, time and game mode go with the world on their own.
+	 */
+	private static void leaveWithWorld(net.minecraft.client.Minecraft client) {
+		if (!listening) {
+			net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> putBack());
+			listening = true;
+		}
+		Object connection = client.getConnection();
+		if (unstage != null && stagedOn == connection) return;
+		// Staged in a world left without the disconnect being heard: put that back before recording this one.
+		putBack();
+		boolean hidden = client.gui.hud.isHidden();
+		int distance = client.options.renderDistance().get();
+		stagedOn = connection;
+		unstage = () -> {
+			if (client.gui.hud.isHidden() != hidden) client.gui.hud.toggle();
+			client.options.renderDistance().set(distance);
+		};
+	}
+
+	private static void putBack() {
+		Runnable put = unstage;
+		unstage = null;
+		stagedOn = null;
+		if (put != null) put.run();
 	}
 
 	/** The highest solid surface at a column: where to stand a scene in generated terrain. */
