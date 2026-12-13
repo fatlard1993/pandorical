@@ -84,7 +84,8 @@
 			"justfatlard.pandorical.gametest.LeavingAsked",
 			"justfatlard.pandorical.gametest.PacksComeBack",
 			"justfatlard.pandorical.gametest.DreamsCome",
-			"justfatlard.pandorical.gametest.ClosedOff"
+			"justfatlard.pandorical.gametest.ClosedOff",
+			"justfatlard.pandorical.gametest.PlayerListShowsFaces"
 		]
 	},
 	"depends": {
