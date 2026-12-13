@@ -24,6 +24,9 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.util.LightCoordsUtil;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
@@ -108,6 +111,10 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
     private final String key;
     private final BlockModelResolver resolver;
     private final BlockModelRenderState scratch = new BlockModelRenderState();
+    /** A cell's model parts as collected to be cut across the span; reused, as the cells are drawn one at a time. */
+    private final List<BlockStateModelPart> collected = new ArrayList<>();
+    /** The seed the resolver draws an item's block with, so a block with variants shows the same one spanned. */
+    private static final long SEED = 42L;
 
     private CellsItemRenderer(String key) {
         this.key = key;
@@ -185,24 +192,49 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
             poseStack.translate(cell.x(), cell.y(), cell.z());
             scratch.clear();
             resolver.update(scratch, cell.state(), DISPLAY);
-            if (cells.spanned != null) span(cells, i, cell);
-            scratch.submit(poseStack, collector, light, overlay, outlineColor);
+            if (cells.spanned == null || !submitSpanned(cells, i, cell, poseStack, collector, light, overlay, outlineColor)) {
+                scratch.submit(poseStack, collector, light, overlay, outlineColor);
+            }
             poseStack.popPose();
         }
         poseStack.popPose();
     }
 
-    /** The cell's model parts swapped for their textures cut across the span, made once per part. */
-    private void span(Cells cells, int index, Cell cell) {
-        List<BlockStateModelPart> parts = ((BlockModelRenderStateAccessor) scratch).pandorical$modelParts();
-        if (parts == null) return;
+    /**
+     * The cell drawn with its textures cut across the span, from its block's own model parts, each
+     * projected once and kept; false for a cell whose block draws some other way (a special
+     * renderer, nothing at all), left to be drawn whole.
+     *
+     * <p>The parts are collected here rather than read back from the render state the resolver
+     * filled: with Fabric's renderer present, a plain block's model is emitted into a mesh on that
+     * state instead of its list of parts, which is left empty, and the span would quietly do
+     * nothing. The resolver still says how the block is drawn: its render type, its transform for
+     * the display, its tints and its light.
+     */
+    private boolean submitSpanned(Cells cells, int index, Cell cell, PoseStack poseStack, SubmitNodeCollector collector,
+                                  int light, int overlay, int outlineColor) {
+        BlockModelRenderStateAccessor drawn = (BlockModelRenderStateAccessor) scratch;
+        RenderType type = drawn.pandorical$renderType();
+        if (type == null) return false;
+        collected.clear();
+        Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(cell.state())
+            .collectParts(scratch.scratchRandomSource(SEED), collected);
+        if (collected.isEmpty()) return false;
         SpannedPart[] kept = cells.spanned[index];
-        if (kept == null || kept.length != parts.size()) kept = cells.spanned[index] = new SpannedPart[parts.size()];
-        for (int p = 0; p < parts.size(); p++) {
-            BlockStateModelPart part = parts.get(p);
+        if (kept == null || kept.length != collected.size()) kept = cells.spanned[index] = new SpannedPart[collected.size()];
+        for (int p = 0; p < collected.size(); p++) {
+            BlockStateModelPart part = collected.get(p);
             if (kept[p] == null || kept[p].part != part) kept[p] = new SpannedPart(part, TextureSpan.bounds(cell.state()), cell.x(), cell.y(), cell.z(), cells.textureSpan);
-            parts.set(p, kept[p]);
         }
+        Matrix4fc transform = drawn.pandorical$transformation();
+        if (transform != null) {
+            poseStack.pushPose();
+            poseStack.mulPose(transform);
+        }
+        collector.submitBlockModel(poseStack, type, List.of(kept), scratch.tintLayers().toIntArray(),
+            LightCoordsUtil.max(light, scratch.blockLightCoords), overlay, outlineColor);
+        if (transform != null) poseStack.popPose();
+        return true;
     }
 
     /** A model part whose slices of the block take their part of a texture spanning several cells. */

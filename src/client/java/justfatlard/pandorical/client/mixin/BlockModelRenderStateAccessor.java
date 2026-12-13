@@ -1,13 +1,15 @@
 package justfatlard.pandorical.client.mixin;
 
 import net.minecraft.client.renderer.block.BlockModelRenderState;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import org.joml.Matrix4fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-import java.util.List;
-
 @Mixin(BlockModelRenderState.class)
 public interface BlockModelRenderStateAccessor {
-	@Accessor("modelParts") List<BlockStateModelPart> pandorical$modelParts();
+	/** Null for a block drawn by a special renderer, or by nothing. */
+	@Accessor("renderType") RenderType pandorical$renderType();
+
+	@Accessor("transformation") Matrix4fc pandorical$transformation();
 }
