@@ -193,6 +193,24 @@ public final class ModCatalog {
         return readme(container);
     }
 
+    /**
+     * The section heading a readme puts its operator text under: installing, configuration, commands
+     * for ops, datapacks, development. A readme has two readers, a player in game and a stranger
+     * deciding whether to install, and this is where the one hands over to the other.
+     */
+    public static final String OWNERS_HEADING = "For server owners";
+
+    /** A readme as a player is shown it: everything before its {@link #OWNERS_HEADING} section. */
+    public static List<Line> forPlayers(List<Line> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            Line line = lines.get(i);
+            if (line.kind() == Kind.HEADING && line.level() <= 2 && line.text().strip().equalsIgnoreCase(OWNERS_HEADING)) {
+                return lines.subList(0, i);
+            }
+        }
+        return lines;
+    }
+
     /** Ids that are the loader's plumbing rather than somebody's mod. */
     public static boolean isPlumbing(String id) {
         return plumbing(id);

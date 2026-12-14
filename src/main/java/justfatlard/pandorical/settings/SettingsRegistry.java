@@ -899,7 +899,7 @@ public final class SettingsRegistry implements SettingsApi {
             }
             if (!facts.links().isEmpty()) readme.y += 26;
         }
-        List<ModCatalog.Line> lines = mod.readme();
+        List<ModCatalog.Line> lines = isOp(player) ? mod.readme() : ModCatalog.forPlayers(mod.readme());
         // A level-1 title repeats the mod name shown above the pane.
         int first = !lines.isEmpty() && lines.get(0).kind() == ModCatalog.Kind.HEADING && lines.get(0).level() == 1 ? 1 : 0;
         for (int i = first; i < lines.size(); i++) {
