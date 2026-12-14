@@ -105,7 +105,6 @@
     "ItemFrameRenderStateMixin",
     "KeyMappingAccessor",
     "LanguageHintMixin",
-    "LeafCullingMixin",
     "DynamicLightsBlockMixin",
     "DynamicLightsEntityMixin",
     "EffectTimersHudMixin",

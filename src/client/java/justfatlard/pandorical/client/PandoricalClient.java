@@ -164,6 +164,7 @@ public class PandoricalClient implements ClientModInitializer {
             ContextModels.register(new Strands());
             ContextModels.init();
         }
+        if (!skipped("leafculling")) LeafCulling.init();
 
         if (!skipped("suppressor")) VanillaHudElementSuppressor.init();
 

@@ -45,6 +45,7 @@
 			"justfatlard.pandorical.gametest.QuickActionsOpenMenus",
 			"justfatlard.pandorical.gametest.OlderClients",
 			"justfatlard.pandorical.gametest.ScaledModels",
+			"justfatlard.pandorical.gametest.LeavesCulled",
 			"justfatlard.pandorical.gametest.BakedStructures",
 			"justfatlard.pandorical.gametest.ToldWhenInView",
 			"justfatlard.pandorical.gametest.ChestMarksByWorld",
