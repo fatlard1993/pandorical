@@ -51,6 +51,23 @@ public final class Brief implements BriefApi {
 	private static final String BRIEFED = "pandorical:brief_read";
 
 	private final Map<String, List<String>> overviews = new ConcurrentHashMap<>();
+	private final Map<String, String> groups = new ConcurrentHashMap<>();
+
+	/**
+	 * Where a mod that never said is listed: a mod with no word of its own about itself is almost always
+	 * a library or a performance mod, and a player meets it, if at all, last.
+	 */
+	public static final String UNDER_THE_HOOD = "Under the hood";
+
+	/** Where a mod that has an overview but named no group is listed: after every named group, before the hood. */
+	public static final String MORE = "More";
+
+	@Override
+	public BriefApi group(String modId, String group) {
+		if (modId == null || group == null || group.isBlank()) return this;
+		groups.put(modId, group.strip());
+		return this;
+	}
 
 	@Override
 	public BriefApi overview(String modId, String... lines) {
@@ -84,8 +101,35 @@ public final class Brief implements BriefApi {
 		return overviews.containsKey(modId);
 	}
 
-	/** One mod, as the brief says it. */
-	public record Entry(String modId, String name, List<String> lines) {}
+	/** One mod, as the brief says it, and the heading it is listed under. */
+	public record Entry(String modId, String name, List<String> lines, String group) {
+		public Entry(String modId, String name, List<String> lines) {
+			this(modId, name, lines, MORE);
+		}
+	}
+
+	/**
+	 * The entries under their headings: the named groups in order of name, then {@link #MORE}, then
+	 * {@link #UNDER_THE_HOOD}. A hundred mods in one alphabetical run put a performance library between
+	 * two things a player came for; a heading tells them which part of the list is theirs to skip.
+	 * Within a group the order they came in is kept.
+	 */
+	static List<Entry> arranged(List<Entry> entries) {
+		List<Entry> out = new ArrayList<>(entries);
+		out.sort(java.util.Comparator.comparing(Entry::group, Brief::groupOrder));
+		return out;
+	}
+
+	private static int groupOrder(String a, String b) {
+		int ra = rank(a), rb = rank(b);
+		return ra != rb ? Integer.compare(ra, rb) : a.compareToIgnoreCase(b);
+	}
+
+	private static int rank(String group) {
+		if (UNDER_THE_HOOD.equals(group)) return 2;
+		if (MORE.equals(group)) return 1;
+		return 0;
+	}
 
 	/**
 	 * Every mod worth a line, in the order the mods screen lists them.
@@ -98,14 +142,16 @@ public final class Brief implements BriefApi {
 		List<Entry> out = new ArrayList<>();
 		for (ModCatalog.ModInfo mod : ModCatalog.all()) {
 			List<String> lines = overviews.get(mod.id());
+			String group = groups.get(mod.id());
 			if (lines == null) {
 				String summary = mod.description() == null ? "" : mod.description().strip();
 				if (summary.isEmpty()) continue;
 				lines = List.of(summary);
+				if (group == null) group = UNDER_THE_HOOD;
 			}
-			out.add(new Entry(mod.id(), mod.name(), lines));
+			out.add(new Entry(mod.id(), mod.name(), lines, group == null ? MORE : group));
 		}
-		return out;
+		return arranged(out);
 	}
 
 	/** Whether this player has already read it. */

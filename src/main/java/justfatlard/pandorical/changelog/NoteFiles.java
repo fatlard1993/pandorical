@@ -28,6 +28,7 @@ import java.util.Optional;
  * <pre>{@code
  * {
  *   "overview": ["Amethyst doors you can lock to everyone but the people you build with."],
+ *   "group": "Building",
  *   "versions": {
  *     "1.1.0": ["Growing a shared geode now asks everyone in the cluster."],
  *     "1.0.0": ["A door of amethyst, and a geode of your own behind it."]
@@ -75,6 +76,10 @@ final class NoteFiles {
 				if (!lines.isEmpty()) {
 					PandoricalApi.brief().overview(modId, lines.toArray(new String[0]));
 				}
+			}
+
+			if (json.has("group") && json.get("group").isJsonPrimitive()) {
+				Brief.INSTANCE.group(modId, json.get("group").getAsString());
 			}
 
 			if (json.has("versions")) {

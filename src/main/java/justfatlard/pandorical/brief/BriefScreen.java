@@ -43,6 +43,7 @@ public final class BriefScreen {
 	private static final String FRAME_BACKGROUND = "#F0101010";
 	private static final String FRAME_BORDER = "#FF4A4A4A";
 	private static final String NOTE_COLOR = "#FFD8D8D8";
+	private static final String GROUP_COLOR = "#FFFFD8A0";
 
 	static void register() {
 		PandoricalApi.screens().onActionFallback(TYPE, (player, data) -> {
@@ -61,8 +62,11 @@ public final class BriefScreen {
 	/** The same, as a form, for a client that can't draw Pandorical's screens. */
 	public static void openForm(ServerPlayer player) {
 		var form = SimpleForm.titled("What is running here");
+		String group = null;
 		for (Brief.Entry entry : Brief.INSTANCE.entries()) {
-			form.text(entry.name() + "\n" + String.join("\n", entry.lines()));
+			String heading = entry.group().equalsIgnoreCase(group) ? "" : "[" + entry.group() + "]\n";
+			group = entry.group();
+			form.text(heading + entry.name() + "\n" + String.join("\n", entry.lines()));
 		}
 		form.button("mods", "Every mod, in full").onAnswer(answer -> SettingsCommand.openMods(player)).open(player);
 	}
@@ -80,7 +84,17 @@ public final class BriefScreen {
 		List<ComponentDef> body = new ArrayList<>();
 		int y = 0;
 		int n = 0;
+		String group = null;
 		for (Brief.Entry entry : entries) {
+			if (!entry.group().equalsIgnoreCase(group)) {
+				group = entry.group();
+				if (n > 0) y += 4;
+				body.add(new ComponentBuilder("group" + n, ComponentType.TEXT)
+					.bounds(0, y, inner, LINE)
+					.prop(ComponentType.PROP_TEXT, group)
+					.prop(ComponentType.PROP_COLOR, GROUP_COLOR).build());
+				y += LINE + 2;
+			}
 			body.add(new ComponentBuilder("name" + n, ComponentType.TEXT)
 				.bounds(0, y, inner, LINE)
 				.prop(ComponentType.PROP_TEXT, entry.name()).build());

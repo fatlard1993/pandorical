@@ -23,7 +23,7 @@ package justfatlard.pandorical.api;
  * with gaps in it. Declaring one replaces that summary for somebody who would rather say it in
  * their own words.
  *
- * <p>Shown once, on a player's first visit. What changed on later visits is
+ * <p>Offered on each visit until a player has read it. What changed on later visits is
  * {@link ChangelogApi}'s business.
  */
 public interface BriefApi {
@@ -37,4 +37,15 @@ public interface BriefApi {
 	 * @param lines what it is, one line per sentence
 	 */
 	BriefApi overview(String modId, String... lines);
+
+	/**
+	 * The heading your mod is listed under, such as "Building" or "Getting around". Named headings
+	 * come first, by name; a mod with an overview and no heading is listed under "More", and one
+	 * with no overview under "Under the hood". The {@code group} in {@code pandorical.changelog.json}
+	 * says the same without code; a server's {@code house.json} can move a mod under another.
+	 *
+	 * @param modId your mod's id, as its {@code fabric.mod.json} gives it
+	 * @param group the heading, as players will read it
+	 */
+	BriefApi group(String modId, String group);
 }
