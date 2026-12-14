@@ -4,6 +4,8 @@ Install this if a server asked you to. It lets that server draw screens, overlay
 
 Normally a modded server means every player installs every mod, matched version for version. Pandorical replaces that with one install. The server keeps its mods, you keep Pandorical. Its mods send the screens, overlays, blocks and keys; your client draws them. Add a mod to the server and you see it next time you log in, with nothing to download.
 
+It also tidies up vanilla on its own, wherever you play: dynamic lights, faces in chat, effect timers, clearer overlays and more, each a setting of yours (**On its own, in your game**, below). And it carries switches a server can turn on for everyone, from sleep that speeds the night along to a hat of anything (**What a server can switch on**).
+
 ## What a server can show you
 
 - **Real interfaces**, instead of everything pretending to be a chest. Quest dialogue, a mailbox, a trade window, a crafting station with its own layout.
@@ -20,23 +22,42 @@ Normally a modded server means every player installs every mod, matched version 
 - **One block at one place a different colour**, so two of the same block in two places can be told apart on sight.
 - **Extra squares and buttons on your own inventory screen**: a slot that only takes a map, a compass slot beside it, a button that tidies your pack. They sit in the vanilla panel and behave like the rest of it.
 
-None of this is Pandorical's own content: no items, no blocks, no recipes, nothing added to a world. Everything you see through it comes from a mod on the server.
+None of that is content of Pandorical's own: no items, no blocks, no recipes, nothing added to a world. Everything above comes from a mod on the server.
+
+![Pointing at a sheep: it is outlined in the pointer's team colour, pink here, with a dotted line running to it from them](screenshots/pointing-at-things.png)
+![The notice tray: a teleport request and the village post, each waiting on an answer](notices.png)
+![A Pandorical server drawing to the client](screenshot.png)
+
+Everything above the grass in that shot comes from the server: the corner panel and the prompt, the ration bar standing where the hunger bar would be, the marked chests, and the raft floating as one piece. The client installed one mod.
 
 ## Do I need it?
 
-- **Playing on a server that uses it**: yes, and you will usually be told. Without it, a mod built on Pandorical either degrades quietly (an item shows a raw name instead of a proper one) or refuses outright, telling you in chat that Pandorical is required.
-- **Playing on a vanilla or unrelated server**: the handshake never happens and nothing draws. What it leaves is sixteen rebindable "Pandorical Action" rows in your controls screen, which sit there unused until a server names them, and one habit in every container screen: dragging with an empty hand moves every stack you cross, though a crafting, furnace or trade output only with shift held, so a stray drag does not spend a stack of ingredients. `container_habits=false` in `config/pandorical-client.properties` turns it off.
+- **Playing on a server that uses it**: yes. A server whose mods add blocks, items or creatures turns a game without it away as it connects. One whose mods only change how things behave lets you in, and a screen or overlay you would have seen is simply not there, or a mod tells you in chat that it needs Pandorical.
+- **Playing on a vanilla or unrelated server**: the handshake never happens and nothing is drawn for the server, but everything under **On its own, in your game** works as it does anywhere, and sixteen rebindable "Pandorical Action" rows wait in your controls screen until a server names them.
 - **Running a server**: install it on the server too, alongside whichever mods depend on it. It is the one mod in this suite that belongs on both sides.
 
-## The Mod Menu
+## On its own, in your game
 
-Every mod on the server, in-game. A **Mods** button on the pause menu and the options menu opens it on a Pandorical client: the mods down the left, and the chosen one on the right with its description, its settings if it has any, and its readme, read straight out of its jar - every mod in this suite ships its README beside its licence. `/pandorical mods` opens the same screen, or lists the mods as text on a vanilla client. The screen is built to the size of the window it will show in, so a readme gets the room the window has. The readme is rendered by block: titles with a rule beneath, list items hanging off their markers, code in an inset with its spacing kept, quotes with a bar down their side, tables as a list of their rows. A mod that added commands has a **Commands** tab listing every form of each with its arguments, the ones only an op may run under their own heading; a mod that claimed keys has a **Keys** tab showing what each is bound to now, where pressing its button and then a key rebinds it, and Escape clears it.
+These need nothing from the server. Each is on Pandorical's page of the mod menu, under your client's settings.
 
-A mod's settings sit in sections by whose they are: **Your settings**, kept on this server for the player alone; **Your client's settings**, kept by the player's own game wherever they play; and **Server settings**, one value for everyone, which only an op is shown. `/pandorical settings` opens the menu on a mod with settings, or lists them as text on a vanilla client, where `/pandorical settings <mod> <key> <value>` changes them; `/pandorical settings list` lists them as text anywhere. From the server console, or over RCON, the same commands list and change the server settings, so a server's choices can be scripted; a player's own settings stay theirs, and a server setting set while hidden, such as one that waits on another, is kept until it takes effect. Anyone can run these, but a server setting is listed only to ops and refused to anyone else. A switch takes `on` or `off`, a colour `#RRGGBB`, and a list `add <entry>`, `remove <entry>` or `clear`; `/pandorical settings reset <mod> [key]` puts one setting, or all of a mod's, back to its default.
+- **Dynamic lights** (on): a torch in hand or worn, a glowing item on the ground or in a frame, a burning or glowing mob, a blaze, glow squid, magma cube or allay, a fireball, a falling block lit like its block, and a creeper about to explode light what is around them; flames go out underwater, and how often lights move, whether mobs and your own light count, and how creepers and lit TNT glow are settings. Left to LambDynamicLights when that is installed.
+- **Effect timers** (on): a bar on each status effect icon, on the HUD and in the inventory, showing how much of the effect is left; its colour is the effect's own, green, red or blue by whether the effect is good, bad or neutral, green through yellow to red by how much is left, or colours of your own, and on each screen it can be turned off, run any of four ways, sit along either edge and be made thicker, shorter or shifted; it can hide while more than so many seconds are left, and a beacon's effects get one always, never, or once you have left the beacon; none for infinite effects. On the HUD each icon also writes its time left, compact as 45, 1m or 2h, as a clock, or in seconds, with infinite effects as ∞, and its level as a numeral in the corner, in a colour of your own and with or without a shadow; either can be turned off.
+- **Shield lowered** (0 for each hand, in percent: how far below its usual place a shield in that hand is held in first person, so it hides less of the view; at 100 only its rim shows above the hotbar; left to ShieldScaler or Custom Shield Scale when one is installed), and **shield hidden until raised** (off).
+- **Container habits** (on): dragging with an empty hand moves every stack you cross, though a crafting, furnace or trade output only with shift held, so a stray drag does not spend a stack of ingredients. `container_habits=false` in `config/pandorical-client.properties` turns it off.
+- **Culling**: what Pandorical draws for a server is culled the way the game culls its own blocks: a structure or model out of view is not drawn, and the faces hidden between its blocks are skipped. **Leaf culling** (off) hides the faces of leaves walled in on every side, keeping a one-block shell so a canopy shows no daylight through its gaps; it is `cullLeaves` in `config/pandorical-render.json`, and a mod on the server can ask for it for everyone.
+- **Load guard** (on, Windows only): for the first three minutes after launch and the first ninety seconds of each join it keeps the JVM's own log and samples its threads, which stopped a native crash some Windows players hit while loading. It is kept in `config/pandorical/load-guard.properties` as `enabled`.
 
-On the page, numbers, text and colours are typed into fields and kept as they are typed; one that will not do is said under the setting and not kept. A list's entries are edited in place, with **Remove** beside each and a field to add one. A setting that has a default gets a reset button beside it while it differs, and each section **Reset all**. Settings can sit under headings that fold away, and one that waits on another is shown greyed out until it can be changed. A change that waits for a restart says so.
+Faces in chat puts each sender's face beside their chat message, and needs nothing from the server. By default the face goes just before the sender's name, wherever the server's chat format puts it; it can go at the start of the line instead, with other lines moved over to match. When the server says who sent a message, that player's face is used. When it does not, as with many chat plugins and Discord bridges, the sender is worked out from the online players' names, tab list names and nicknames in the message. Finding the sender can be limited to the server's word only or to the text only, and nicknames can be added by hand or learned from EssentialsX's `/realname`. Online players' faces also show in the command suggestions list. The space after the face, a shadow and a slightly raised hat layer are settings too, under **Faces in chat** on Pandorical's client settings. A server can turn faces off with a resource pack carrying the same opt-out file Chat Heads reads, `assets/chat_heads/disable`.
 
-Pandorical's own page has these server settings, each leaving the game as vanilla has it until an op changes it or a mod on the server asks otherwise:
+Screen overlays, each starting as the game draws it, change what is laid over your view: the flames while you burn can sit lower (0 to 100 percent), be fainter (90), or go entirely when fire cannot hurt you, with fire resistance or in creative (off); the underwater texture can go (on); the inside of a block your head is in can be brighter (10); anything worn on your head can lay a colour or a texture of your choosing over your view, written as item -> #AARRGGBB or item -> a texture such as minecraft:misc/pumpkinblur, and stained glass tints it its own colour and tinted glass darkens it to start with; a carved pumpkin or anything else worn over your face, the spyglass and its surround, the frost of powdered snow and a nether portal's swirl can each be faded (100 percent each), and the spyglass surround given a colour of your own (black); the elder guardian's face when it curses you can be fainter and smaller (100 percent each); the shade over a hotbar item on cooldown takes a colour of your own; your hand can stay in view when F1 hides the HUD (off) and show while you are invisible (0 percent, as vanilla shows none); a totem of undying's pop when it saves you, and one held in first person, can be smaller or gone (100 percent each); lava (0, vanilla's, or up to 64 blocks), water (100 percent, up to 400, and clear the moment you dive in) and powdered snow (0, vanilla's 2, or up to 64 blocks) can be seen through farther, only where it is safe unless asked otherwise: lava when fire cannot hurt you, water with water breathing, conduit power or night vision, powdered snow when it cannot freeze you (on); blindness and the warden's darkness can close in less, or not at all (100 percent each). They replace Overlay Tweaks, Lava Clear View and Clear Water and Lava, which Pandorical will not load beside; the totem, sight and effect settings step aside for Small Totem Pop, Totem Tweaks, See Through Lava, Fog Begone, No Fog Perfected and Clear Vision, which do more.
+
+Dark loading screens (off) draw the loading screen, the connecting and world-loading screens dark, in five colours of your own; Dark Loading Screen's settings are taken over the first time.
+
+Richer ambience (off) layers vanilla's own sounds, and no new ones, by where you are, the hour and the weather: wind up high and gusting before a storm, birds in the woods and insects at night, rain pattering on the leaves and ticking on the glass around you, a waterfall rushing, drips and bats underground, a village bell from where it hangs, your armor sounding in your steps and a torch crackling in your hand, and a nether portal breathing the world past it, a frame of crying obsidian weeping. The End hums, its void yawning deeper where no land lies beneath, with endermen murmuring far off, chorus creaking, gateways and the exit portal humming, crystals singing and the void stirring around the dragon; an end city is heard from afar and inside, its ships groaning. Each family of sounds can be turned off, and a readout shows what is playing. With it on, thunder arrives late by the strike's distance and quieter the further off (on), and every sound in the world rings in the room you hear it from and comes through walls and water muffled (on, through OpenAL's effects; left to Sound Physics Remastered when that is installed). The sounds are data, so a resource pack can add its own: see `DEVELOPMENT.md`. Music steps aside (on) fades vanilla's music back for a storm, the deep dark, a raid or a weeping portal, and wind you can see (on) blows leaves off the trees in the gusts you hear; a room lined with wool and books rings less, a dream rings long and hazy, and far sounds lose their treble to the air. `/ambience tune` sets each sound's own volume by ear. Ambience sounds show their own subtitles, or none, never the vanilla sound's they borrow. Inventory sounds (off) tap each item with what it is made of as you pick it up, move it and take it in hand.
+
+## What a server can switch on
+
+Pandorical's own page has these server settings, each leaving the game as vanilla has it until an op changes it or a mod on the server asks otherwise. Immersive portals also has a client setting of your own (on), which only ever does anything on a server that has them.
 
 - `immersivePortals` (off): a nether portal shows what is past it through the swirl and you step through in half a second instead of four, the change of world drawn as one swirl rather than a loading screen, with a squelch going in and coming out (it pairs portals too, unless an op has turned pairing off).
 - `pairNetherPortals` (off): each nether portal remembers the one its first traveller came out of, both ways round, and a trip home comes out where it went in.
@@ -59,15 +80,13 @@ Each player has one setting of their own here, `showOnMaps` (on): turned off, th
 
 Mods mark places for every map through Pandorical: shared places, portals, ships, villages, photos. Each map that reads the marks (Map++'s minimap and Web Map) shows them without knowing the mod that made them, and every map keeps the same rules: a place kept for some players is on nobody else's map, a home is gone while its owner hides from maps, an area a mod hides (Web Map's hidden areas) has no marks on any map, and a player still held at the gate sees none.
 
-Its client settings are the container habits above (on), immersive portals (on, and only ever doing anything on a server that has them), dynamic lights (on, so a torch in hand or worn, a glowing item on the ground or in a frame, a burning or glowing mob, a blaze, glow squid, magma cube or allay, a fireball, a falling block lit like its block, and a creeper about to explode light what is around them; flames go out underwater, and how often lights move, whether mobs and your own light count, and how creepers and lit TNT glow are settings; left to LambDynamicLights when that is installed), faces in chat (on, described below), effect timers (on, a bar on each status effect icon, on the HUD and in the inventory, showing how much of the effect is left; its colour is the effect's own, green, red or blue by whether the effect is good, bad or neutral, green through yellow to red by how much is left, or colours of your own, and on each screen it can be turned off, run any of four ways, sit along either edge and be made thicker, shorter or shifted; it can hide while more than so many seconds are left, and a beacon's effects get one always, never, or once you have left the beacon; none for infinite effects. On the HUD each icon also writes its time left, compact as 45, 1m or 2h, as a clock, or in seconds, with infinite effects as ∞, and its level as a numeral in the corner, in a colour of your own and with or without a shadow; either can be turned off), shield lowered (0 for each hand, in percent: how far below its usual place a shield in that hand is held in first person, so it hides less of the view; at 100 only its rim shows above the hotbar; left to ShieldScaler or Custom Shield Scale when one is installed) and shield hidden until raised (off), screen overlays (described below), and on Windows a load guard (on): for the first three minutes after launch and the first ninety seconds of each join it keeps the JVM's own log and samples its threads, which stopped a native crash some Windows players hit while loading. It is kept in `config/pandorical/load-guard.properties` as `enabled`.
+## The Mod Menu
 
-Faces in chat puts each sender's face beside their chat message, and needs nothing from the server. By default the face goes just before the sender's name, wherever the server's chat format puts it; it can go at the start of the line instead, with other lines moved over to match. When the server says who sent a message, that player's face is used. When it does not, as with many chat plugins and Discord bridges, the sender is worked out from the online players' names, tab list names and nicknames in the message. Finding the sender can be limited to the server's word only or to the text only, and nicknames can be added by hand or learned from EssentialsX's `/realname`. Online players' faces also show in the command suggestions list. The space after the face, a shadow and a slightly raised hat layer are settings too, under **Faces in chat** on Pandorical's client settings. A server can turn faces off with a resource pack carrying the same opt-out file Chat Heads reads, `assets/chat_heads/disable`.
+Every mod on the server, in-game. A **Mods** button on the pause menu and the options menu opens it on a Pandorical client: the mods down the left, and the chosen one on the right with its description, its settings if it has any, and its readme, read straight out of its jar - every mod in this suite ships its README beside its licence. `/pandorical mods` opens the same screen, or lists the mods as text on a vanilla client. The screen is built to the size of the window it will show in, so a readme gets the room the window has. The readme is rendered by block: titles with a rule beneath, list items hanging off their markers, code in an inset with its spacing kept, quotes with a bar down their side, tables as a list of their rows. A mod that added commands has a **Commands** tab listing every form of each with its arguments, the ones only an op may run under their own heading; a mod that claimed keys has a **Keys** tab showing what each is bound to now, where pressing its button and then a key rebinds it, and Escape clears it.
 
-Screen overlays, each starting as the game draws it, change what is laid over your view: the flames while you burn can sit lower (0 to 100 percent), be fainter (90), or go entirely when fire cannot hurt you, with fire resistance or in creative (off); the underwater texture can go (on); the inside of a block your head is in can be brighter (10); anything worn on your head can lay a colour or a texture of your choosing over your view, written as item -> #AARRGGBB or item -> a texture such as minecraft:misc/pumpkinblur, and stained glass tints it its own colour and tinted glass darkens it to start with; a carved pumpkin or anything else worn over your face, the spyglass and its surround, the frost of powdered snow and a nether portal's swirl can each be faded (100 percent each), and the spyglass surround given a colour of your own (black); the elder guardian's face when it curses you can be fainter and smaller (100 percent each); the shade over a hotbar item on cooldown takes a colour of your own; your hand can stay in view when F1 hides the HUD (off) and show while you are invisible (0 percent, as vanilla shows none); a totem of undying's pop when it saves you, and one held in first person, can be smaller or gone (100 percent each); lava (0, vanilla's, or up to 64 blocks), water (100 percent, up to 400, and clear the moment you dive in) and powdered snow (0, vanilla's 2, or up to 64 blocks) can be seen through farther, only where it is safe unless asked otherwise: lava when fire cannot hurt you, water with water breathing, conduit power or night vision, powdered snow when it cannot freeze you (on); blindness and the warden's darkness can close in less, or not at all (100 percent each). They replace Overlay Tweaks, Lava Clear View and Clear Water and Lava, which Pandorical will not load beside; the totem, sight and effect settings step aside for Small Totem Pop, Totem Tweaks, See Through Lava, Fog Begone, No Fog Perfected and Clear Vision, which do more.
+A mod's settings sit in sections by whose they are: **Your settings**, kept on this server for the player alone; **Your client's settings**, kept by the player's own game wherever they play; and **Server settings**, one value for everyone, which only an op is shown. `/pandorical settings` opens the menu on a mod with settings, or lists them as text on a vanilla client, where `/pandorical settings <mod> <key> <value>` changes them; `/pandorical settings list` lists them as text anywhere. From the server console, or over RCON, the same commands list and change the server settings, so a server's choices can be scripted; a player's own settings stay theirs, and a server setting set while hidden, such as one that waits on another, is kept until it takes effect. Anyone can run these, but a server setting is listed only to ops and refused to anyone else. A switch takes `on` or `off`, a colour `#RRGGBB`, and a list `add <entry>`, `remove <entry>` or `clear`; `/pandorical settings reset <mod> [key]` puts one setting, or all of a mod's, back to its default.
 
-Dark loading screens (off) draw the loading screen, the connecting and world-loading screens dark, in five colours of your own; Dark Loading Screen's settings are taken over the first time.
-
-Richer ambience (off) layers vanilla's own sounds, and no new ones, by where you are, the hour and the weather: wind up high and gusting before a storm, birds in the woods and insects at night, rain pattering on the leaves and ticking on the glass around you, a waterfall rushing, drips and bats underground, a village bell from where it hangs, your armor sounding in your steps and a torch crackling in your hand, and a nether portal breathing the world past it, a frame of crying obsidian weeping. The End hums, its void yawning deeper where no land lies beneath, with endermen murmuring far off, chorus creaking, gateways and the exit portal humming, crystals singing and the void stirring around the dragon; an end city is heard from afar and inside, its ships groaning. Each family of sounds can be turned off, and a readout shows what is playing. With it on, thunder arrives late by the strike's distance and quieter the further off (on), and every sound in the world rings in the room you hear it from and comes through walls and water muffled (on, through OpenAL's effects; left to Sound Physics Remastered when that is installed). The sounds are data, so a resource pack can add its own: see `DEVELOPMENT.md`. Music steps aside (on) fades vanilla's music back for a storm, the deep dark, a raid or a weeping portal, and wind you can see (on) blows leaves off the trees in the gusts you hear; a room lined with wool and books rings less, a dream rings long and hazy, and far sounds lose their treble to the air. `/ambience tune` sets each sound's own volume by ear. Ambience sounds show their own subtitles, or none, never the vanilla sound's they borrow. Inventory sounds (off) tap each item with what it is made of as you pick it up, move it and take it in hand.
+On the page, numbers, text and colours are typed into fields and kept as they are typed; one that will not do is said under the setting and not kept. A list's entries are edited in place, with **Remove** beside each and a field to add one. A setting that has a default gets a reset button beside it while it differs, and each section **Reset all**. Settings can sit under headings that fold away, and one that waits on another is shown greyed out until it can be changed. A change that waits for a restart says so.
 
 ### The mods screen
 
@@ -85,7 +104,9 @@ For that screen to list anything, your client tells the server which mods you ha
 
 The first time you join a server running Pandorical, a notice offers you **the brief**: every mod on the server in a line each, saying what it is rather than what changed in it. It waits in your tray rather than taking your first minute, and at the end it offers the mods screen for anything you want to read properly.
 
-It is offered once. `/pandorical brief` brings it back whenever you want it, and `/pandorical changes` shows what changed since you were last here, or, with nothing new, what each mod changed last.
+It is offered on each visit until you have read it. `/pandorical brief` brings it back whenever you want it, and `/pandorical changes` shows what changed since you were last here, or, with nothing new, what each mod changed last.
+
+A server can speak first, in a word of its own: what kind of place it is, ahead of the mods, and news of its own, which `/pandorical changes` puts ahead of every mod's. The mods are listed under headings they choose for themselves, with libraries and performance mods last, under **Under the hood**.
 
 ### Action menus
 
@@ -122,9 +143,36 @@ Without the screen, the same is `/pandorical trust <player> <pvp|fire|explosives
 <on|off|default>` for one player, online or not, and `/pandorical trust everyone <switch> <on|off>`
 for the defaults. Ops only.
 
-Mods ask through `PandoricalApi.trust()`: `may(player, what)` before doing one of these things their own way, and `mayHurt(attacker, target)` before harming something the game would not check. A place with PvP rules of its own, such as an arena, registers with `pvpDecidedElsewhere`.
+## For server owners
 
-## Works with other mods
+Installing it, speaking for your server, the mods it works with and the ones it replaces, and building on it.
+
+### Installation
+
+Fabric, plus Fabric API. Drop the jar in `mods/` on the client, and in `mods/` on the server if you run one.
+
+For a crash nobody can reproduce, rename the jar so its name contains `diagnostic`. It then writes `logs/pandorical-trace.log` (each startup step and mixin applied, and where the game's threads are) and has the JVM keep `logs/pandorical-jvm.log`; the run before is kept as `pandorical-trace-previous.log`.
+
+### Speaking for your server
+
+`config/pandorical/house.json` is the server's own voice, read when it starts. Everything else a player reads on arrival is a mod's, written once for every server that runs it; this is for what only yours knows.
+
+```json
+{
+  "name": "The house",
+  "overview": ["Nothing here punishes you for playing."],
+  "notes": { "2026-12-01": ["We moved to Minecraft 26.4."] },
+  "mods": { "web-map": ["The map is at map.example.net."] },
+  "groups": { "simple-voice-chat": "Together" }
+}
+```
+
+- `overview` heads the brief, under `name`.
+- `notes` are news, keyed by date and written year first so they sort as written. A returning player is shown the ones dated after their last visit, ahead of every mod's.
+- `mods` adds lines of your own under a mod's overview in the brief: where your map is, who to ask for the teleport menu.
+- `groups` files a mod under a heading of your choosing, over the one it chose.
+
+### Works with other mods
 
 Where another mod already does one of Pandorical's jobs and does more, Pandorical leaves the job to it: LambDynamicLights (dynamic lights) and Mod Menu (the mods list on the title screen). Its manifest lists them as conflicts, so the loader says so at startup; nothing breaks. The setting each stands in for is hidden, and for Mod Menu, Pandorical's title screen button. With LambDynamicLights, a structure such as a ship is drawn block by block, and there a miniature built to be drawn full scale shows as tiny blocks.
 
@@ -132,21 +180,9 @@ Where Pandorical does everything another mod does, the game will not start with 
 
 Lithium's faster portal search (`mixin.ai.poi.fast_portals`) replaces the code Pandorical's portal pairing builds on, and with both the server stops at startup. Pandorical turns that one Lithium option off itself, through `lithium:options` in its `fabric.mod.json`, so there is nothing to configure and the rest of Lithium stays on. Player Portals and PvP Dimensions build on the same search and do the same.
 
-## Installation
+### Mods that use it
 
-Fabric, plus Fabric API. Drop the jar in `mods/` on the client, and in `mods/` on the server if you run one.
-
-For a crash nobody can reproduce, rename the jar so its name contains `diagnostic`. It then writes `logs/pandorical-trace.log` (each startup step and mixin applied, and where the game's threads are) and has the JVM keep `logs/pandorical-jvm.log`; the run before is kept as `pandorical-trace-previous.log`.
-
-![Pointing at a sheep: it is outlined in the pointer's team colour, pink here, with a dotted line running to it from them](screenshots/pointing-at-things.png)
-![The notice tray: a teleport request and the village post, each waiting on an answer](notices.png)
-![A Pandorical server drawing to the client](screenshot.png)
-
-Everything above the grass in that shot comes from the server: the corner panel and the prompt, the ration bar standing where the hunger bar would be, the marked chests, and the raft floating as one piece. The client installed one mod.
-
-## Mods that use it
-
-Around thirty server-side mods are built on Pandorical, all at [github.com/fatlard1993](https://github.com/fatlard1993). The ones where you will see it most:
+About a hundred mods are built on Pandorical, all at [github.com/fatlard1993](https://github.com/fatlard1993). The ones where you will see it most:
 
 - [village-mail](https://github.com/fatlard1993/village-mail): a postal system with a full mailbox interface and an unread-mail badge
 - [village-quests](https://github.com/fatlard1993/village-quests): villager dialogue and quest screens
@@ -155,7 +191,7 @@ Around thirty server-side mods are built on Pandorical, all at [github.com/fatla
 - [map-plus-plus](https://github.com/fatlard1993/map-plus-plus): map and compass slots on the inventory screen, and a live minimap
 - [chest-utils](https://github.com/fatlard1993/chest-utils): sort and transfer buttons on every chest, and sixteen colours of paint on the chests themselves
 
-## For mod developers
+### For mod developers
 
 Your mod stays server-side and describes what it wants drawn. Pandorical does the rest, so you ship no client code.
 
@@ -163,6 +199,10 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for the API, the capability handshake, the 
 
 For a worked example, [pandorical-demo](https://github.com/fatlard1993/pandorical-demo) puts every component type in one screen and every world capability in one frame, and it is where the screenshots on this page come from.
 
-## License
+Mods ask through `PandoricalApi.trust()`: `may(player, what)` before doing one of these things their own way, and `mayHurt(attacker, target)` before harming something the game would not check. A place with PvP rules of its own, such as an arena, registers with `pvpDecidedElsewhere`.
+
+A mod says what it is in `pandorical.changelog.json`: an `overview` for the brief, a `group` to be listed under, and a note per released version. A readme's play comes first and its operator text goes under a `## For server owners` section, which players are not shown in game.
+
+### License
 
 MIT, see [LICENSE](LICENSE).
