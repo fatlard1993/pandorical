@@ -62,6 +62,8 @@ public final class BriefScreen {
 	/** The same, as a form, for a client that can't draw Pandorical's screens. */
 	public static void openForm(ServerPlayer player) {
 		var form = SimpleForm.titled("What is running here");
+		var house = justfatlard.pandorical.house.House.get();
+		if (!house.overview().isEmpty()) form.text(house.name() + "\n" + String.join("\n", house.overview()));
 		String group = null;
 		for (Brief.Entry entry : Brief.INSTANCE.entries()) {
 			String heading = entry.group().equalsIgnoreCase(group) ? "" : "[" + entry.group() + "]\n";
@@ -84,6 +86,25 @@ public final class BriefScreen {
 		List<ComponentDef> body = new ArrayList<>();
 		int y = 0;
 		int n = 0;
+		// The house speaks first: what kind of place this is frames every mod listed under it.
+		var house = justfatlard.pandorical.house.House.get();
+		if (!house.overview().isEmpty()) {
+			body.add(new ComponentBuilder("house", ComponentType.TEXT)
+				.bounds(0, y, inner, LINE)
+				.prop(ComponentType.PROP_TEXT, house.name()).build());
+			y += LINE;
+			int i = 0;
+			for (String line : house.overview()) {
+				for (String part : Glyphs.wrap(line, inner - NOTE_INSET)) {
+					body.add(new ComponentBuilder("house_" + i++, ComponentType.TEXT)
+						.bounds(NOTE_INSET, y, inner - NOTE_INSET, LINE)
+						.prop(ComponentType.PROP_TEXT, part)
+						.prop(ComponentType.PROP_COLOR, NOTE_COLOR).build());
+					y += LINE;
+				}
+			}
+			y += 8;
+		}
 		String group = null;
 		for (Brief.Entry entry : entries) {
 			if (!entry.group().equalsIgnoreCase(group)) {

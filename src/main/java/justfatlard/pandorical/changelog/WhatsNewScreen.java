@@ -67,10 +67,12 @@ final class WhatsNewScreen {
 		if (!since) changes = Changelog.INSTANCE.latest();
 		var form = SimpleForm.titled(since ? "Since you were away" : "What's new");
 		if (since) {
+			section(form, changes, Changelog.Kind.HOUSE, "From the house");
 			section(form, changes, Changelog.Kind.ADDED, "New here");
 			section(form, changes, Changelog.Kind.UPDATED, "Changed");
 			section(form, changes, Changelog.Kind.REMOVED, "No longer here");
 		} else {
+			section(form, changes, Changelog.Kind.HOUSE, "From the house");
 			section(form, changes, Changelog.Kind.UPDATED, "The latest from each mod");
 		}
 		if (changes.isEmpty()) form.text("Nothing to report.");
@@ -82,7 +84,7 @@ final class WhatsNewScreen {
 		for (Changelog.Change change : changes) {
 			if (change.kind() != kind) continue;
 			String versions = switch (change.kind()) {
-				case ADDED -> change.to();
+				case HOUSE, ADDED -> change.to();
 				case REMOVED -> "was " + change.from();
 				case UPDATED -> change.from() + " to " + change.to();
 			};
@@ -134,10 +136,12 @@ final class WhatsNewScreen {
 	static List<Row> rows(List<Changelog.Change> changes, boolean since, int width) {
 		List<Row> rows = new ArrayList<>();
 		if (since) {
+			add(rows, changes, Changelog.Kind.HOUSE, "From the house", width);
 			add(rows, changes, Changelog.Kind.ADDED, "New here", width);
 			add(rows, changes, Changelog.Kind.UPDATED, "Changed", width);
 			add(rows, changes, Changelog.Kind.REMOVED, "No longer here", width);
 		} else {
+			add(rows, changes, Changelog.Kind.HOUSE, "From the house", width);
 			add(rows, changes, Changelog.Kind.UPDATED, "The latest from each mod", width);
 		}
 		return rows;
@@ -239,7 +243,7 @@ final class WhatsNewScreen {
 		/** The versions, which is all there is to say when the mod said nothing. */
 		private String versions() {
 			return switch (change.kind()) {
-				case ADDED -> change.to();
+				case HOUSE, ADDED -> change.to();
 				case REMOVED -> "was " + change.from();
 				case UPDATED -> change.from() + " to " + change.to();
 			};

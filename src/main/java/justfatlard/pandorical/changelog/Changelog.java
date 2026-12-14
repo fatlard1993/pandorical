@@ -43,6 +43,12 @@ public final class Changelog implements ChangelogApi {
 	/** Where a player's last visit is kept, in the world save beside their other settings. */
 	private static final String SEEN = "pandorical:mods_seen";
 
+	/** The date of the newest house note this player has been shown. */
+	private static final String HOUSE_SEEN = "pandorical:house_seen";
+
+	/** The id a house change is filed under: not a mod, so nothing a mod can be called. */
+	public static final String HOUSE = "pandorical:house";
+
 	/** Notes by mod id, then by the version they describe. */
 	private final Map<String, Map<String, List<String>>> notes = new ConcurrentHashMap<>();
 
@@ -67,6 +73,10 @@ public final class Changelog implements ChangelogApi {
 	public List<Change> latest() {
 		NoteFiles.loadOnce();
 		List<Change> out = new ArrayList<>();
+		var house = justfatlard.pandorical.house.House.get();
+		if (house.latest() != null) {
+			out.add(new Change(Kind.HOUSE, HOUSE, house.name(), null, house.latest(), house.notes().get(house.latest())));
+		}
 		for (Map.Entry<String, String> mod : current().entrySet()) {
 			List<Released> releases = releases(mod.getKey());
 			if (releases.isEmpty()) continue;
@@ -147,7 +157,8 @@ public final class Changelog implements ChangelogApi {
 	/** One mod's worth of news. */
 	public record Change(Kind kind, String modId, String name, String from, String to, List<String> lines) {}
 
-	public enum Kind { ADDED, UPDATED, REMOVED }
+	/** HOUSE is the server's own news, from its house file, ahead of any mod's. */
+	public enum Kind { HOUSE, ADDED, UPDATED, REMOVED }
 
 	/**
 	 * The difference between what this player last saw and what is here now.
@@ -162,6 +173,9 @@ public final class Changelog implements ChangelogApi {
 		PlayerSettings settings = PlayerSettings.get(server);
 		String packed = settings.get(player.getUUID(), SEEN);
 		Map<String, String> now = current();
+		var house = justfatlard.pandorical.house.House.get();
+		String houseSeen = settings.get(player.getUUID(), HOUSE_SEEN);
+		if (house.latest() != null) settings.put(player.getUUID(), HOUSE_SEEN, house.latest());
 		if (packed == null) {
 			// First visit. Remember where they came in, say nothing.
 			settings.put(player.getUUID(), SEEN, pack(now));
@@ -169,6 +183,9 @@ public final class Changelog implements ChangelogApi {
 		}
 		Map<String, String> seen = unpack(packed);
 		List<Change> changes = new ArrayList<>();
+
+		List<String> news = house.notesAfter(houseSeen);
+		if (!news.isEmpty()) changes.add(new Change(Kind.HOUSE, HOUSE, house.name(), houseSeen, house.latest(), news));
 
 		for (Map.Entry<String, String> entry : now.entrySet()) {
 			String was = seen.get(entry.getKey());
@@ -295,25 +312,33 @@ public final class Changelog implements ChangelogApi {
 		}
 		INSTANCE.pending.put(player.getUUID(), changes);
 
+		String news = null;
 		int added = 0;
 		int updated = 0;
 		int removed = 0;
 		for (Change change : changes) {
 			switch (change.kind()) {
+				case HOUSE -> news = change.name();
 				case ADDED -> added++;
 				case UPDATED -> updated++;
 				case REMOVED -> removed++;
 			}
 		}
 		PandoricalApi.notices().offer(player, new NoticeApi.Notice(
-			"whats-new", KIND, "minecraft:written_book", summary(added, updated, removed),
+			"whats-new", KIND, "minecraft:written_book", summary(news, added, updated, removed),
 			List.of(new NoticeApi.Choice("show", "minecraft:spyglass", "Show me"),
 				new NoticeApi.Choice("dismiss", "minecraft:barrier", "Not now")),
 			0));
 	}
 
 	static String summary(int added, int updated, int removed) {
+		return summary(null, added, updated, removed);
+	}
+
+	/** {@code news} is the house's name when it has news, else null. */
+	static String summary(@org.jspecify.annotations.Nullable String news, int added, int updated, int removed) {
 		List<String> parts = new ArrayList<>();
+		if (news != null) parts.add("news from " + (news.equals(justfatlard.pandorical.house.House.DEFAULT_NAME) ? "this server" : news));
 		if (added > 0) parts.add(added + (added == 1 ? " new mod" : " new mods"));
 		if (updated > 0) parts.add(updated + " updated");
 		if (removed > 0) parts.add(removed + " gone");

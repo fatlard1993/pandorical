@@ -1461,14 +1461,30 @@ explaining it to somebody with no idea yet which parts they will care about.
 that summary for a mod that would rather say it in its own words. A mod with neither is left out
 rather than listed blank.
 
-It arrives as a notice, so it waits rather than taking somebody's first minute, and it is offered
-once per player ever - `/pandorical brief` brings it back for anyone who turned it down or wants
-another look - marked as offered when it is put to them, not when they read it, so turning
-it down is not an invitation to ask again tomorrow.
+It arrives as a notice, so it waits rather than taking somebody's first minute. It is counted as
+read when it is shown, from the notice or from `/pandorical brief`, and offered again on each visit
+until then; "Not now" puts it off, it does not settle it.
 
-Mods are listed in the same order the mods screen uses, which is alphabetical by name. There is no
-way to rank them, deliberately: a new player has no idea yet what matters to them, so an order
-claiming to know is guessing.
+**Headings.** A mod names the heading it is listed under with `group` in the same file:
+
+```json
+{ "overview": ["..."], "group": "Building" }
+```
+
+or `PandoricalApi.brief().group("amethyst-door", "Building")`. Named headings come first, by name;
+then **More**, for mods that wrote an overview and named no heading; then **Under the hood**, where
+a mod with no overview of its own lands by itself, so libraries and performance mods stay out of
+the way. Within a heading, mods keep the mods screen's order, alphabetical by name: there is no way
+to rank them, deliberately, since a new player has no idea yet what matters to them. A heading is
+plain text, matched without regard to case, so two mods that write "Building" and "building" share
+one. A suite's mods do best agreeing on a short list of headings between them.
+
+**The server's own word.** `config/pandorical/house.json` lets whoever runs a server speak before
+the mods do: a `name` and `overview` at the head of the brief, dated `notes` shown ahead of every
+mod's in what changed, lines of its own under any mod's overview (`mods`), and `groups` to move a
+mod under another heading. It is read when the server starts; the README's For server owners
+section has its shape. Nothing a mod declares can say what only the server knows, so this is not
+an API: it is the operator's file.
 
 ## A pack on loan
 
