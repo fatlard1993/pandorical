@@ -40,6 +40,12 @@ class ReadmeForPlayersTest {
 	}
 
 	@Test
+	void aClientModStopsAtItsSetUpHeading() {
+		List<ModCatalog.Line> lines = ModCatalog.flatten("Bars beside the hotbar.\n\n## Setting it up\n\nClient-side only.\n");
+		assertEquals(List.of("Bars beside the hotbar."), texts(ModCatalog.forPlayers(lines)));
+	}
+
+	@Test
 	void aReadmeWithoutOneIsWhole() {
 		List<ModCatalog.Line> lines = ModCatalog.flatten("Play.\n\n## Settings\n\nKeys.\n");
 		assertEquals(texts(lines), texts(ModCatalog.forPlayers(lines)));

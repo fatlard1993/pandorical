@@ -204,7 +204,7 @@ For a worked example, [pandorical-demo](https://github.com/fatlard1993/pandorica
 
 Mods ask through `PandoricalApi.trust()`: `may(player, what)` before doing one of these things their own way, and `mayHurt(attacker, target)` before harming something the game would not check. A place with PvP rules of its own, such as an arena, registers with `pvpDecidedElsewhere`.
 
-A mod says what it is in `pandorical.changelog.json`: an `overview` for the brief, a `group` to be listed under, and a note per released version. A readme's play comes first and its operator text goes under a `## For server owners` section, which players are not shown in game.
+A mod says what it is in `pandorical.changelog.json`: an `overview` for the brief, a `group` to be listed under, and a note per released version. A readme's play comes first and its operator text goes under a `## For server owners` section, which players are not shown in game. A client-only mod has no server owner, so its install and config go under `## Setting it up`, left out the same way.
 
 ### License
 

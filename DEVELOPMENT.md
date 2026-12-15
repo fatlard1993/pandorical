@@ -1479,6 +1479,16 @@ to rank them, deliberately, since a new player has no idea yet what matters to t
 plain text, matched without regard to case, so two mods that write "Building" and "building" share
 one. A suite's mods do best agreeing on a short list of headings between them.
 
+**The readme behind it.** The brief's last press, and each mod's page in the mods screen, open the
+`README.md` your build packs into the jar (as `README_<archives name>.md`, beside the licence). A
+readme has two readers: a player in game, and someone deciding whether to install it. Put the
+play first and everything else (installing, config files, ops' commands, datapacks, development)
+under one `## For server owners` section; a player who is not an operator is shown the readme up to
+that heading, and an operator the whole of it. A client-only mod has no server owner, since the
+player installs and tunes it, so it puts the same text under `## Setting it up`, cut the same way.
+Either heading is matched at level one or two, whatever its case; a `###` of the same words is
+part of the play.
+
 **The server's own word.** `config/pandorical/house.json` lets whoever runs a server speak before
 the mods do: a `name` and `overview` at the head of the brief, dated `notes` shown ahead of every
 mod's in what changed, lines of its own under any mod's overview (`mods`), and `groups` to move a

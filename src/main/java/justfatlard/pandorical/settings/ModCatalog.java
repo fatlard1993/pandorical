@@ -200,11 +200,18 @@ public final class ModCatalog {
      */
     public static final String OWNERS_HEADING = "For server owners";
 
-    /** A readme as a player is shown it: everything before its {@link #OWNERS_HEADING} section. */
+    /**
+     * {@link #OWNERS_HEADING}'s counterpart in a client-only mod's readme, which has no server owner:
+     * the one who installs and tunes it is the player.
+     */
+    public static final String SET_UP_HEADING = "Setting it up";
+
+    /** A readme as a player is shown it: everything before its {@link #OWNERS_HEADING} or {@link #SET_UP_HEADING} section. */
     public static List<Line> forPlayers(List<Line> lines) {
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
-            if (line.kind() == Kind.HEADING && line.level() <= 2 && line.text().strip().equalsIgnoreCase(OWNERS_HEADING)) {
+            if (line.kind() == Kind.HEADING && line.level() <= 2
+                && (line.text().strip().equalsIgnoreCase(OWNERS_HEADING) || line.text().strip().equalsIgnoreCase(SET_UP_HEADING))) {
                 return lines.subList(0, i);
             }
         }
