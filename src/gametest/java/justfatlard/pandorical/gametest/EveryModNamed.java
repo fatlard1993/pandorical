@@ -9,8 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Every item and block of every mod in the game has a name in its language, and every command a
- * word on what it is for.
+ * Every item and block of every mod in the game has a name in its language, every command a word
+ * on what it is for, and no lang file joins with a dash.
  *
  * <p>Run alone it covers Pandorical; in mc-smoke's client with every mod in it, the whole suite. It
  * checks outside a session body, because that run is at smoke level, where bodies are skipped.
@@ -33,6 +33,15 @@ public final class EveryModNamed implements FabricClientGameTest {
 		if (!unnamed.isEmpty()) {
 			throw new AssertionError("No name in any lang file for " + String.join(", ", unnamed)
 				+ ": the game shows the raw key wherever it names one without its stack, as Block Tip and the statistics screen do");
+		}
+		List<String> dashed = new ArrayList<>();
+		for (var mod : FabricLoader.getInstance().getAllMods()) {
+			String id = mod.getMetadata().getId();
+			if (!ModCatalog.isPlumbing(id)) for (String entry : Smoke.dashed(id)) dashed.add(id + " " + entry);
+		}
+		if (!dashed.isEmpty()) {
+			throw new AssertionError("A lang file joins with a dash in " + String.join(", ", dashed)
+				+ ": the suite's text uses a colon, a comma or a full stop");
 		}
 		List<String> undescribed = context.computeOnClient(client -> {
 			List<String> out = new ArrayList<>();

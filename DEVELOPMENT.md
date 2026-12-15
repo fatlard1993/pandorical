@@ -2483,6 +2483,11 @@ mod's page in the mod menu would list it with no word of what it is for. A mod t
 Pandorical, by any dependency, is let be, as it has nowhere to say it. `EveryModNamed` checks this
 for every mod as well.
 
+It fails, at either level, when an entry in the mod's own English lang file joins with a dash: an em
+or en dash, or a hyphen standing between words. The suite's text uses a colon, a comma or a full
+stop. `EveryModNamed` checks every mod's. Text written into a mod's code is not checked here, as
+only a reading tells a dash in a sentence from a minus in a sum: `mc-dashes` lists it to read.
+
 A test client is told not to throttle itself when idle (`inactivityFpsLimit` is set to
 `MINIMIZED` every tick whenever `pandorical.test.level` is set: every tick, because Fabric puts
 every option back to its launch value before each test). Nothing types under xvfb, so ten minutes in

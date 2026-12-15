@@ -63,6 +63,37 @@ public final class Smoke {
 
 	private static final java.util.Set<String> described = new java.util.HashSet<>();
 
+	/** An em or en dash, or a hyphen standing between words as one. */
+	private static final java.util.regex.Pattern DASH =
+		java.util.regex.Pattern.compile("[\u2014\u2013]|\\p{L}[.,!?\"]?\\s+-\\s+\\p{L}");
+
+	/**
+	 * The entries of the mod's own English lang file that join with a dash, which the suite's text
+	 * does not: a colon, a comma or a full stop does it plainly. Read from the mod's files, under its
+	 * id and its id without -justfatlard, so another mod's entries are not taken for its own.
+	 */
+	public static List<String> dashed(String modId) {
+		var mod = FabricLoader.getInstance().getModContainer(modId);
+		if (mod.isEmpty()) return List.of();
+		List<String> out = new java.util.ArrayList<>();
+		for (String space : new java.util.LinkedHashSet<>(List.of(modId, modId.replaceFirst("-justfatlard$", "")))) {
+			var file = mod.get().findPath("assets/" + space + "/lang/en_us.json");
+			if (file.isEmpty()) continue;
+			try (var reader = java.nio.file.Files.newBufferedReader(file.get())) {
+				var json = com.google.gson.JsonParser.parseReader(reader);
+				if (!json.isJsonObject()) continue;
+				for (var entry : json.getAsJsonObject().entrySet()) {
+					if (!entry.getValue().isJsonPrimitive()) continue;
+					String text = entry.getValue().getAsString();
+					if (DASH.matcher(text).find()) out.add(entry.getKey() + " \"" + text + "\"");
+				}
+			} catch (java.io.IOException | RuntimeException unread) {
+				out.add(file.get() + " could not be read: " + unread.getMessage());
+			}
+		}
+		return out;
+	}
+
 	/**
 	 * The mod's commands with nothing said of them on its page, once a world has built the game's
 	 * commands. Only a mod that knows Pandorical can say anything, so one that does not is let be.
@@ -166,6 +197,11 @@ public final class Smoke {
 			if (!unnamed.isEmpty()) {
 				throw new AssertionError(modId + " has no name in its lang file for " + String.join(", ", unnamed)
 					+ ": the game shows the raw key wherever it names one without its stack, as Block Tip and the statistics screen do");
+			}
+			List<String> dashed = dashed(modId);
+			if (!dashed.isEmpty()) {
+				throw new AssertionError(modId + "'s lang file joins with a dash in " + String.join(", ", dashed)
+					+ ": the suite's text uses a colon, a comma or a full stop");
 			}
 		}
 		checkDescribed(modId);
