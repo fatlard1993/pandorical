@@ -70,10 +70,8 @@ public final class ModCatalog {
      */
     public static ClientModAboutC2S.About aboutOf(ModContainer container) {
         ModMetadata meta = container.getMetadata();
-        Map<String, String> links = new LinkedHashMap<>();
-        link(links, "Homepage", meta.getContact().get("homepage").orElse(null));
-        link(links, "Issues", meta.getContact().get("issues").orElse(null));
-        link(links, "Source", meta.getContact().get("sources").orElse(null));
+        Map<String, String> links = contactLinks(meta.getContact().get("homepage").orElse(null),
+            meta.getContact().get("issues").orElse(null), meta.getContact().get("sources").orElse(null));
         for (var entry : meta.getContact().asMap().entrySet()) link(links, label(entry.getKey()), entry.getValue());
         CustomValue modmenu = meta.getCustomValue("modmenu");
         if (modmenu != null && modmenu.getType() == CustomValue.CvType.OBJECT) {
@@ -101,6 +99,18 @@ public final class ModCatalog {
         return new ClientModAboutC2S.About(clip(meta.getId(), 64), clip(String.join(", ", meta.getLicense()), 256),
             clip(String.join(", ", contributors), 1024), iconTexture(meta.getId(), meta.getIconPath(32).orElse("")), list,
             clip(String.join(", ", bundled), 2048));
+    }
+
+    /**
+     * A manifest's three contact links, by address, each once. Source first: a homepage that is only
+     * the repository is then called what it is, as it is on the mods whose manifests leave it out.
+     */
+    static Map<String, String> contactLinks(String homepage, String issues, String sources) {
+        Map<String, String> links = new LinkedHashMap<>();
+        link(links, "Source", sources);
+        link(links, "Issues", issues);
+        link(links, "Homepage", homepage);
+        return links;
     }
 
     /** By url, so a link given both as a contact and to Mod Menu is listed once, under its first name. */
