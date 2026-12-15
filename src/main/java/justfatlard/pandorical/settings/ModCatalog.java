@@ -248,7 +248,7 @@ public final class ModCatalog {
     }
 
     /** Images and raw HTML are dropped; a table becomes a list of its rows. */
-    static List<Line> flatten(String markdown) {
+    public static List<Line> flatten(String markdown) {
         List<Line> out = new ArrayList<>();
         StringBuilder paragraph = new StringBuilder();
         boolean fenced = false;

@@ -2483,9 +2483,11 @@ mod's page in the mod menu would list it with no word of what it is for. A mod t
 Pandorical, by any dependency, is let be, as it has nowhere to say it. `EveryModNamed` checks this
 for every mod as well.
 
-It fails, at either level, when an entry in the mod's own English lang file joins with a dash: an em
-or en dash, or a hyphen standing between words. The suite's text uses a colon, a comma or a full
-stop. `EveryModNamed` checks every mod's. Text written into a mod's code is not checked here, as
+It fails, at either level, when an entry in the mod's own English lang file, a note of its changelog
+or a line of its README outside code joins with a dash: an em or en dash, or a hyphen standing between words. The suite's
+text uses a colon, a comma or a full stop, and the README is in-game text too, as the mod's page
+shows it. A mod run from its build folders has no README beside it, so the one in its project is
+read. `EveryModNamed` checks every mod's. Text written into a mod's code is not checked here, as
 only a reading tells a dash in a sentence from a minus in a sum: `mc-dashes` lists it to read.
 
 A test client is told not to throttle itself when idle (`inactivityFpsLimit` is set to

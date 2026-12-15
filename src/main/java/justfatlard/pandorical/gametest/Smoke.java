@@ -65,11 +65,11 @@ public final class Smoke {
 
 	/** An em or en dash, or a hyphen standing between words as one. */
 	private static final java.util.regex.Pattern DASH =
-		java.util.regex.Pattern.compile("[\u2014\u2013]|\\p{L}[.,!?\"]?\\s+-\\s+\\p{L}");
+		java.util.regex.Pattern.compile("[\u2014\u2013]|[\\p{L}.,!?)\"'`*\\]]\\s+-\\s+[\\p{L}(\"'`\\[*]");
 
 	/**
-	 * The entries of the mod's own English lang file that join with a dash, which the suite's text
-	 * does not: a colon, a comma or a full stop does it plainly. Read from the mod's files, under its
+	 * The entries of the mod's own English lang file, the notes of its changelog and the lines of its
+	 * README outside code that join with a dash, which the suite's text does not: a colon, a comma or a full stop does it plainly. Read from the mod's files, under its
 	 * id and its id without -justfatlard, so another mod's entries are not taken for its own.
 	 */
 	public static List<String> dashed(String modId) {
@@ -91,7 +91,65 @@ public final class Smoke {
 				out.add(file.get() + " could not be read: " + unread.getMessage());
 			}
 		}
+		var changelog = mod.get().findPath("pandorical.changelog.json");
+		if (changelog.isPresent()) {
+			try (var reader = java.nio.file.Files.newBufferedReader(changelog.get())) {
+				dashedIn(com.google.gson.JsonParser.parseReader(reader), "changelog", out);
+			} catch (java.io.IOException | RuntimeException unread) {
+				out.add(changelog.get() + " could not be read: " + unread.getMessage());
+			}
+		}
+		java.nio.file.Path readme = readmeOf(mod.get());
+		if (readme != null) {
+			try {
+				for (var line : justfatlard.pandorical.settings.ModCatalog.flatten(java.nio.file.Files.readString(readme))) {
+					if (line.kind() != justfatlard.pandorical.settings.ModCatalog.Kind.CODE && DASH.matcher(line.text()).find()) {
+						out.add("README \"" + line.text() + "\"");
+					}
+				}
+			} catch (java.io.IOException | RuntimeException unread) {
+				out.add(readme + " could not be read: " + unread.getMessage());
+			}
+		}
 		return out;
+	}
+
+	/** Every string in a changelog, its overview and its notes alike, that joins with a dash. */
+	private static void dashedIn(com.google.gson.JsonElement json, String where, List<String> out) {
+		if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isString()) {
+			if (DASH.matcher(json.getAsString()).find()) out.add(where + " \"" + json.getAsString() + "\"");
+		} else if (json.isJsonArray()) {
+			for (var each : json.getAsJsonArray()) dashedIn(each, where, out);
+		} else if (json.isJsonObject()) {
+			for (var entry : json.getAsJsonObject().entrySet()) dashedIn(entry.getValue(), where + " " + entry.getKey(), out);
+		}
+	}
+
+	/**
+	 * The README the mod's page shows: beside the licence in its jar, or, for a mod run from its
+	 * own build folders as a mod's own tests run it, the one in the project those folders are in.
+	 */
+	private static java.nio.file.@org.jspecify.annotations.Nullable Path readmeOf(net.fabricmc.loader.api.ModContainer mod) {
+		for (java.nio.file.Path root : mod.getRootPaths()) {
+			try (var files = java.nio.file.Files.list(root)) {
+				var found = files.filter(p -> {
+					String name = p.getFileName().toString();
+					return name.startsWith("README") && name.endsWith(".md");
+				}).findFirst();
+				if (found.isPresent()) return found.get();
+			} catch (java.io.IOException | RuntimeException unlisted) {
+				continue;
+			}
+			if (!"file".equals(root.getFileSystem().provider().getScheme())) continue;
+			for (java.nio.file.Path up = root.toAbsolutePath().getParent(); up != null; up = up.getParent()) {
+				if (java.nio.file.Files.isRegularFile(up.resolve("build.gradle"))) {
+					java.nio.file.Path readme = up.resolve("README.md");
+					if (java.nio.file.Files.isRegularFile(readme)) return readme;
+					break;
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -200,7 +258,7 @@ public final class Smoke {
 			}
 			List<String> dashed = dashed(modId);
 			if (!dashed.isEmpty()) {
-				throw new AssertionError(modId + "'s lang file joins with a dash in " + String.join(", ", dashed)
+				throw new AssertionError(modId + "'s text joins with a dash in " + String.join(", ", dashed)
 					+ ": the suite's text uses a colon, a comma or a full stop");
 			}
 		}
