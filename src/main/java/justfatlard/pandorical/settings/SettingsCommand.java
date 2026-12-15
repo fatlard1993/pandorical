@@ -216,7 +216,7 @@ public final class SettingsCommand {
         source.sendSuccess(() -> hidden
             ? text("pandorical.settings.console_kept")
             : text("pandorical.settings.set", setting.label(), setting.shown(player)), false);
-        if (setting.restart && !hidden) source.sendSuccess(() -> Component.literal(setting.label() + ": " + setting.restartLine()), false);
+        if (setting.restart && !hidden) source.sendSuccess(() -> Component.literal(setting.label() + ": " + setting.restartLine(player)), false);
         return 1;
     }
 

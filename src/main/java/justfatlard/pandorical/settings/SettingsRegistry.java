@@ -35,6 +35,16 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class SettingsRegistry implements SettingsApi {
+
+    /**
+     * When a setting that needs a restart takes effect. A world of your own runs no server to
+     * restart: what it waits for is the world being opened again.
+     */
+    static String restartLine(Kind kind, boolean dedicated) {
+        if (kind == Kind.CLIENT) return "takes effect when you restart your game.";
+        if (!dedicated) return "takes effect when you next open this world.";
+        return kind == Kind.SERVER ? "takes effect when the server restarts." : "takes effect after a restart.";
+    }
     public static final String SCREEN_TYPE = "pandorical:settings";
 
     /** Declaration order is section order. */
@@ -1860,7 +1870,7 @@ public final class SettingsRegistry implements SettingsApi {
             boolean changing = !Objects.equals(get(player), value);
             set(player, value);
             if (changing && announce && restart) {
-                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(label + ": " + restartLine()));
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(label + ": " + restartLine(player)));
             }
             return null;
         }
@@ -1877,12 +1887,8 @@ public final class SettingsRegistry implements SettingsApi {
             return parse(typed);
         }
 
-        String restartLine() {
-            return switch (group.kind) {
-                case CLIENT -> "takes effect when you restart your game.";
-                case SERVER -> "takes effect when the server restarts.";
-                case PLAYER -> "takes effect after a restart.";
-            };
+        String restartLine(ServerPlayer player) {
+            return SettingsRegistry.restartLine(group.kind, player.level().getServer().isDedicatedServer());
         }
 
         /** A text field for this setting, its id carrying the page's field generation. */
@@ -1910,10 +1916,10 @@ public final class SettingsRegistry implements SettingsApi {
         }
 
         /** Lines under the label: the description, then that it needs a restart. */
-        List<String> hints(int width) {
+        List<String> hints(ServerPlayer player, int width) {
             List<String> out = new ArrayList<>();
             if (description != null) out.addAll(Glyphs.wrap(description, width));
-            if (restart) out.addAll(Glyphs.wrap("Needs a restart: " + restartLine(), width));
+            if (restart) out.addAll(Glyphs.wrap("Needs a restart: " + restartLine(player), width));
             return out;
         }
 
@@ -1940,7 +1946,7 @@ public final class SettingsRegistry implements SettingsApi {
             int right = at.paneW - 10;
             int labelW = at.labelW(controlW) - (resettable() ? RESET_W + 2 : 0);
             List<String> labelLines = Glyphs.wrap(label, labelW);
-            List<String> hint = hints(labelW);
+            List<String> hint = hints(player, labelW);
             String refused = refusalOf(player, id());
             List<String> error = refused == null ? List.of() : Glyphs.wrap(refused, labelW);
             int lines = labelLines.size() + hint.size() + error.size();
@@ -2215,7 +2221,7 @@ public final class SettingsRegistry implements SettingsApi {
                     .prop(ComponentType.PROP_COLOR, LABEL_COLOR).build());
                 y += LINE;
             }
-            for (String text : hints(wide)) {
+            for (String text : hints(player, wide)) {
                 out.add(new ComponentBuilder("hint:" + id() + ":" + line++, ComponentType.TEXT)
                     .bounds(0, y + 1, wide, LINE).prop(ComponentType.PROP_TEXT, text)
                     .prop(ComponentType.PROP_COLOR, HINT_COLOR).build());
