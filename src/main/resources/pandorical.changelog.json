@@ -14,7 +14,6 @@
     "15.49.2": [
       "Pointing passes over what the pointer rides, so a rider looking down points at the ground, not their own horse.",
       "A full-scale miniature held, worn, framed or dropped is drawn full scale, not as tiny blocks.",
-      "Test: a scene staged for a picture gives back the HUD and render distance when its world is left, so the tests after it see the hand and hotbar.",
       "A screen can hush every other sound while it is open, its own shaped sounds and button clicks still heard; a client too old for it opens the screen as before.",
       "Every one of a client mod's settings reaches the server's settings page under its own heading: past the sixty-fourth, they were dropped, and none was put under a heading.",
       "Pandorical's own settings page is a short list of folded headings, each feature's switch first in its section; the server's settings are grouped too, and a number is greyed while its feature is off.",
@@ -183,9 +182,6 @@
     ],
     "15.29.0": [
       "A mod's page in the mod menu can carry a button from another mod, such as Play demo where PvP Dimensions has a demo of it."
-    ],
-    "15.28.2": [
-      "The readme shows pointing: a figure points at a sheep in a field, the sheep outlined in the team colour with the line running to it, pictured by a client gametest with -Ppictures."
     ],
     "15.28.0": [
       "Point at something: press Z, or type /point, and it is outlined for everyone nearby in your team's or your name's colour."
