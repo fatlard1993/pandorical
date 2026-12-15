@@ -1,6 +1,8 @@
 package justfatlard.pandorical.client.render;
 
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import justfatlard.pandorical.client.api.ClientSettingsApi;
+import justfatlard.pandorical.client.settings.Pref;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.client.Minecraft;
@@ -13,6 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.MangroveRootsBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -21,7 +24,8 @@ import java.util.function.Predicate;
 
 /**
  * A leaf-to-leaf face is culled only when the far leaf is walled in on all six sides, so a canopy
- * keeps a one-block shell; culling every such face shows daylight through its gaps.
+ * keeps a one-block shell; culling every such face shows daylight through its gaps. Mangrove roots
+ * are see-through the same way, and count as leaves here.
  *
  * <p>Applied by wrapping every leaf model and dropping such faces as the Fabric renderer asks it
  * for its quads, the one path vanilla's chunk builder and Sodium's both take; Sodium never calls
@@ -31,12 +35,33 @@ public final class LeafCulling {
 	private LeafCulling() {}
 
 	private static volatile boolean enforcedByServer = false;
+	private static final boolean LEFT_TO_MORE_CULLING = FabricLoader.getInstance().isModLoaded("moreculling");
+	/** Its first value is what was set in {@code pandorical-render.json}, where it was kept before. */
+	private static final Pref<Boolean> ON = Pref.bool("leaf_culling", RenderSettings.cullLeaves());
 
 	/** More Culling culls leaves more ways than this, so with it installed the job is left to it. */
 	public static void init() {
-		if (FabricLoader.getInstance().isModLoaded("moreculling")) return;
+		if (LEFT_TO_MORE_CULLING) return;
 		ModelLoadingPlugin.register(context -> context.modifyBlockModelAfterBake().register((model, baked) ->
-			baked.state().getBlock() instanceof LeavesBlock ? new Culled(model) : model));
+			leafLike(baked.state()) ? new Culled(model) : model));
+	}
+
+	static void settings(ClientSettingsApi.Group group) {
+		group.toggle(ON.key, "Leaf culling",
+				"Leaves buried inside a canopy are not drawn, keeping a one-block shell so no daylight shows through; a server can turn it on for everyone",
+				ON::get, LeafCulling::set)
+			.defaultsTo(false)
+			.enabledWhen(() -> !LEFT_TO_MORE_CULLING);
+	}
+
+	private static void set(boolean on) {
+		boolean was = enabled();
+		ON.set(on);
+		if (enabled() != was) rebuildChunks();
+	}
+
+	private static boolean leafLike(BlockState state) {
+		return state.getBlock() instanceof LeavesBlock || state.getBlock() instanceof MangroveRootsBlock;
 	}
 
 	public static void setEnforced(boolean enforced) {
@@ -50,7 +75,7 @@ public final class LeafCulling {
 	}
 
 	public static boolean enabled() {
-		return enforcedByServer || RenderSettings.cullLeaves();
+		return enforcedByServer || ON.get();
 	}
 
 	/** Chunks already built while the server's word was on its way are built again with it. */
@@ -61,10 +86,8 @@ public final class LeafCulling {
 
 	public static boolean isBuriedLeafFace(BlockGetter level, BlockState state, BlockPos neighbourPos) {
 		if (!enabled()) return false;
-		if (!(state.getBlock() instanceof LeavesBlock)) return false;
-
-		BlockState neighbour = level.getBlockState(neighbourPos);
-		if (!(neighbour.getBlock() instanceof LeavesBlock)) return false;
+		if (!leafLike(state)) return false;
+		if (!leafLike(level.getBlockState(neighbourPos))) return false;
 
 		return isWalledIn(level, neighbourPos);
 	}
@@ -74,7 +97,7 @@ public final class LeafCulling {
 
 		for (Direction direction : Direction.values()) {
 			BlockState side = level.getBlockState(cursor.setWithOffset(pos, direction));
-			if (side.getBlock() instanceof LeavesBlock) continue;
+			if (leafLike(side)) continue;
 			if (side.isSolidRender()) continue;
 			return false;
 		}

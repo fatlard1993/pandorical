@@ -49,6 +49,7 @@ public final class PandoricalPage {
         DynamicLights.settings(group);
         EffectTimers.settings(group);
         DarkLoading.settings(group);
+        justfatlard.pandorical.client.render.Culling.settings(group);
 
         group.section("Sounds", "Sounds for what you do in your inventory, and the world's ambience layered by where you are", true);
         InventorySounds.settings(group);
