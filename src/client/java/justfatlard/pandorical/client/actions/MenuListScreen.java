@@ -106,7 +106,7 @@ final class MenuListScreen extends Screen {
 			graphics.centeredText(font, Component.literal(
 					shown == 0
 						? "No menus yet. Add one, give it a key, and fill it with buttons."
-						: "None of your own yet - the rows above are this server's. \"Add a menu\" starts one."),
+						: "None of your own yet: the rows above are this server's. \"Add a menu\" starts one."),
 				width / 2, height - 62, 0xFFA0A0A0);
 		}
 	}
