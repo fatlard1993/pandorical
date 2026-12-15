@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.49.5": [
+      "A mod's page calls its repository link Source on every mod, where it had said Homepage on some."
+    ],
     "15.49.4": [
       "A setting that needs a restart says, in a world of your own, that it takes effect when you next open the world.",
       "Joining a world whose server turns leaf culling on, or switching it yourself, no longer crashes the game.",
