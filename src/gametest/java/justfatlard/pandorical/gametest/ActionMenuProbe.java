@@ -24,6 +24,13 @@ public final class ActionMenuProbe implements ModInitializer {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
 			dispatcher.register(Commands.literal("actionmenuprobe").executes(context -> RUNS.incrementAndGet())));
 		PandoricalApi.commandHelp().describe("/actionmenuprobe", "Counts its runs, for the tests of action menu buttons");
+		// Gated the way most mods gate an operator command, by the game's own check, and run only
+		// through a subcommand, so that check is the first thing on it to be placed.
+		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
+			dispatcher.register(Commands.literal("opprobe")
+				.requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("run").executes(context -> 1))));
+		PandoricalApi.commandHelp().describe("/opprobe", "Does nothing, for the test that an operator command is listed under its mod");
 
 		PandoricalApi.actionMenus().suggestMenu(MENU_ID, "Probe menu", List.of(
 			ActionMenuApi.Button.runs("minecraft:paper", "Probe", "actionmenuprobe"),

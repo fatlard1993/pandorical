@@ -87,6 +87,13 @@ public final class ModCommands {
 		return dispatcher != null;
 	}
 
+	/** The mod a top-level command is listed under, or null for the game's own or one not found. */
+	public static synchronized String ownerOf(String command) {
+		if (dispatcher == null) return null;
+		CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild(command.startsWith("/") ? command.substring(1) : command);
+		return root == null ? null : ownerOf(root);
+	}
+
 	/**
 	 * The mod's commands its page would list with nothing said of them: each top-level command
 	 * neither it nor any of its subcommands was described.
