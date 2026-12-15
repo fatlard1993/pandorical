@@ -89,6 +89,15 @@ public interface SettingsApi {
          */
         Setting<String> list(String key, String label, Function<ServerPlayer, Map<String, String>> entries,
                 BiConsumer<ServerPlayer, String> remove);
+
+        /**
+         * As {@link #list(String, String, Function, BiConsumer)}, for removing what can't be put
+         * back: a row's button acts on its second press running, and reads {@code confirm} once
+         * the first has armed it. Any other press on the page disarms it. A typed command or
+         * {@code set} still removes at once.
+         */
+        Setting<String> list(String key, String label, Function<ServerPlayer, Map<String, String>> entries,
+                BiConsumer<ServerPlayer, String> remove, String confirm);
     }
 
     interface Setting<T> {

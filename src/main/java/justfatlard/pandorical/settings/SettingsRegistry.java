@@ -174,6 +174,8 @@ public final class SettingsRegistry implements SettingsApi {
         return new Placed(rowY, headY, y);
     }
 
+    private final SecondPress removals = new SecondPress();
+
     public void forget(UUID player) {
         flipped.remove(player);
         drafts.remove(player);
@@ -186,6 +188,7 @@ public final class SettingsRegistry implements SettingsApi {
         shown.remove(player);
         listScroll.remove(player);
         paneScroll.remove(player);
+        removals.forget(player);
     }
 
     /** Once, after the screen and keybind APIs exist. */
@@ -201,6 +204,7 @@ public final class SettingsRegistry implements SettingsApi {
             }
             openScreens.remove(player.getUUID());
             shown.remove(player.getUUID());
+            removals.forget(player.getUUID());
             listScroll.remove(player.getUUID());
             paneScroll.remove(player.getUUID());
             drafts.remove(player.getUUID());
@@ -1093,6 +1097,8 @@ public final class SettingsRegistry implements SettingsApi {
             }
             return;
         }
+        // A row armed for a second press stays armed only until the next press of anything else
+        if (!componentId.startsWith("rem:")) removals.forget(player.getUUID());
         if (componentId.equals("search")) {
             search(player, data.get("text"));
             return;
@@ -1251,7 +1257,7 @@ public final class SettingsRegistry implements SettingsApi {
             case "dec" -> setting.cycle(player, -1);
             case "rem" -> {
                 if (!(setting instanceof ListImpl list)) return;
-                list.set(player, entry);
+                list.pressed(player, entry);
             }
             case "rst" -> {
                 setting.reset(player);
@@ -1511,7 +1517,13 @@ public final class SettingsRegistry implements SettingsApi {
         @Override
         public Setting<String> list(String key, String label, Function<ServerPlayer, Map<String, String>> entries,
                 BiConsumer<ServerPlayer, String> remove) {
-            return add(new ListImpl(this, key, label, entries, remove));
+            return add(new ListImpl(this, key, label, entries, remove, null));
+        }
+
+        @Override
+        public Setting<String> list(String key, String label, Function<ServerPlayer, Map<String, String>> entries,
+                BiConsumer<ServerPlayer, String> remove, String confirm) {
+            return add(new ListImpl(this, key, label, entries, remove, confirm));
         }
 
         @Override
@@ -2012,12 +2024,21 @@ public final class SettingsRegistry implements SettingsApi {
         private static final int ENTRY_ROW = 22;
         private final Function<ServerPlayer, Map<String, String>> entries;
         private final BiConsumer<ServerPlayer, String> remove;
+        /** What an armed row's button reads; null for a list whose button acts at once. */
+        private final @Nullable String confirm;
 
         ListImpl(GroupImpl group, String key, String label, Function<ServerPlayer, Map<String, String>> entries,
-                BiConsumer<ServerPlayer, String> remove) {
+                BiConsumer<ServerPlayer, String> remove, @Nullable String confirm) {
             super(group, key, label, "");
             this.entries = entries;
             this.remove = remove;
+            this.confirm = confirm;
+        }
+
+        /** A press of a row's button: whether it removed the entry, or only armed it. */
+        void pressed(ServerPlayer player, String entry) {
+            if (confirm != null && !removals.press(player.getUUID(), id() + ":" + entry)) return;
+            set(player, entry);
         }
 
         @Override String encode(String v) { return v; }
@@ -2092,9 +2113,14 @@ public final class SettingsRegistry implements SettingsApi {
                     .bounds(INDENT, y + 6, nameW, LINE)
                     .prop(ComponentType.PROP_TEXT, Glyphs.clip(entry.getValue(), nameW))
                     .prop(ComponentType.PROP_COLOR, LABEL_COLOR).build());
-                out.add(new ComponentBuilder("rem:" + id() + ":" + entry.getKey(), ComponentType.BUTTON)
-                    .bounds(right - REMOVE_W, y, REMOVE_W, 20)
-                    .prop(ComponentType.PROP_LABEL_KEY, "pandorical.settings.remove").build());
+                ComponentBuilder button = new ComponentBuilder("rem:" + id() + ":" + entry.getKey(), ComponentType.BUTTON)
+                    .bounds(right - REMOVE_W, y, REMOVE_W, 20);
+                if (confirm != null && removals.armed(player.getUUID(), id() + ":" + entry.getKey())) {
+                    button.prop(ComponentType.PROP_LABEL, confirm);
+                } else {
+                    button.prop(ComponentType.PROP_LABEL_KEY, "pandorical.settings.remove");
+                }
+                out.add(button.build());
                 y += ENTRY_ROW;
             }
             return y - top + 2;
