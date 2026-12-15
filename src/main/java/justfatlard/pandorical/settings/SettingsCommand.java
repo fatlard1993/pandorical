@@ -119,7 +119,7 @@ public final class SettingsCommand {
             PandoricalApi.settingsImpl().open(player, null);
         } else {
             for (ModCatalog.ModInfo mod : ModCatalog.all()) {
-                String line = mod.name() + " " + mod.version() + (mod.description().isEmpty() ? "" : " - " + mod.description());
+                String line = mod.name() + " " + mod.version() + (mod.description().isEmpty() ? "" : ": " + mod.description());
                 player.sendSystemMessage(Component.literal(line));
             }
         }

@@ -46,7 +46,7 @@ final class PromotedPickerScreen extends Screen {
 			addRenderableWidget(new IconButton(width / 2 - 160, y - 2,
 				IconButton.iconOf(promoted.button().icon), Component.literal(label), b -> {}));
 			addRenderableWidget(Button.builder(
-				Component.literal(promoted.group() + " - " + label), b -> {
+				Component.literal(promoted.group() + ": " + label), b -> {
 					// A copy, so editing the one that was added never changes the offer.
 					chosen.accept(promoted.button().copy());
 					onClose();
