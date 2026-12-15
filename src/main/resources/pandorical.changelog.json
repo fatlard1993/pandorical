@@ -149,9 +149,6 @@
     "15.36.0": [
       "A web can be drawn strung between whatever holds it, rather than the same cross in every block: one orb web across a doorway or window full of them, a sheet across a corner, a tangle carried on from web to web that frays where it hangs, and a small clump on a floor or wall holding it alone."
     ],
-    "15.35.4": [
-      "Describes itself in one short line of what it adds."
-    ],
     "15.35.3": [
       "Joining a server sends each block shape once, not once per block state."
     ],
@@ -186,9 +183,6 @@
     ],
     "15.28.2": [
       "The readme shows pointing: a figure points at a sheep in a field, the sheep outlined in the team colour with the line running to it, pictured by a client gametest with -Ppictures."
-    ],
-    "15.28.1": [
-      "Drop changelog notes for changes nothing in the game shows."
     ],
     "15.28.0": [
       "Point at something: press Z, or type /point, and it is outlined for everyone nearby in your team's or your name's colour."
