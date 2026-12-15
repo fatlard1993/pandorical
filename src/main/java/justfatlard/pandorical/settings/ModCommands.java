@@ -134,7 +134,8 @@ public final class ModCommands {
 			for (Object part : new Object[] {node.getCommand(), node.getRequirement()}) {
 				if (part == null) continue;
 				String mod = ownerOfClass(part.getClass());
-				if (mod != null) return mod;
+				// The game's own parts, Commands.hasPermission above all, sit on mods' commands too.
+				if (mod != null && !mod.equals("minecraft")) return mod;
 			}
 			for (CommandNode<CommandSourceStack> child : node.getChildren()) {
 				if (seen.add(child)) pending.add(child);
