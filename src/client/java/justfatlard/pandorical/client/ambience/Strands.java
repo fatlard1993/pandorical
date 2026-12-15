@@ -61,6 +61,14 @@ public final class Strands implements SimpleSynchronousResourceReloadListener {
         return all;
     }
 
+    /**
+     * The game lists a folder by the start of each path, so {@code ambience} alone would take in
+     * {@code ambience_worn}'s files as strands too.
+     */
+    static ResourceManager.Selector in(String directory) {
+        return id -> id.getPath().startsWith(directory + "/") && id.getPath().endsWith(SUFFIX);
+    }
+
     @Override
     public Identifier getFabricId() {
         return Identifier.fromNamespaceAndPath("pandorical", DIRECTORY);
@@ -69,7 +77,7 @@ public final class Strands implements SimpleSynchronousResourceReloadListener {
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
         List<Strand> loaded = new ArrayList<>();
-        for (var entry : manager.listResources(DIRECTORY, id -> id.getPath().endsWith(SUFFIX)).entrySet()) {
+        for (var entry : manager.listResources(DIRECTORY, in(DIRECTORY)).entrySet()) {
             Identifier file = entry.getKey();
             String path = file.getPath();
             Identifier id = Identifier.fromNamespaceAndPath(file.getNamespace(),
@@ -81,7 +89,7 @@ public final class Strands implements SimpleSynchronousResourceReloadListener {
             }
         }
         Map<String, Identifier> wornLoaded = new java.util.HashMap<>();
-        for (var entry : manager.listResources(WORN_DIRECTORY, id -> id.getPath().endsWith(SUFFIX)).entrySet()) {
+        for (var entry : manager.listResources(WORN_DIRECTORY, in(WORN_DIRECTORY)).entrySet()) {
             try (Reader reader = entry.getValue().openAsReader()) {
                 for (var pair : GSON.fromJson(reader, JsonObject.class).entrySet()) {
                     wornLoaded.put(pair.getKey(), Identifier.parse(pair.getValue().getAsString()));
@@ -92,7 +100,7 @@ public final class Strands implements SimpleSynchronousResourceReloadListener {
         }
         worn = Map.copyOf(wornLoaded);
         Map<Identifier, Strand> composedLoaded = new java.util.HashMap<>();
-        for (var entry : manager.listResources(COMPOSED_DIRECTORY, id -> id.getPath().endsWith(SUFFIX)).entrySet()) {
+        for (var entry : manager.listResources(COMPOSED_DIRECTORY, in(COMPOSED_DIRECTORY)).entrySet()) {
             Identifier file = entry.getKey();
             String path = file.getPath();
             Identifier id = Identifier.fromNamespaceAndPath(file.getNamespace(),
