@@ -73,11 +73,7 @@
       "A server's modded items show in the creative tabs where its mods put them, beside their vanilla kin, rather than at the end of a tab guessed from the item's name.",
       "Runs on minecraft 26.4, and needs it: built against 26.4, fabric api 0.169.2 and loader 0.20.1."
     ],
-    "15.45.4": [
-      "The test kit checks that a mod's items sit beside their vanilla kin in the creative tabs, and that it registers no tab of its own."
-    ],
     "15.45.3": [
-      "The short description reads as one sentence.",
       "A screen too big for the client is not sent, and the server logs which component is over: the client disconnected the player and nothing on the server said why.",
       "The updates screen holds each mod in one panel, so a day the whole suite released no longer disconnects the player who opens it."
     ],
