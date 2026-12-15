@@ -2477,6 +2477,12 @@ missing name whenever a stack carries one of its own, so it shows only where the
 without its stack: Block Tip's card, the statistics screen. `EveryModNamed`, among Pandorical's own
 tests, checks every mod loaded, which in `mc-smoke`'s one client is the whole suite.
 
+Once a world has built the game's commands, it fails too when one of the mod's commands has nothing
+said of it, by the command or any of its subcommands, through `PandoricalApi.commandHelp()`: the
+mod's page in the mod menu would list it with no word of what it is for. A mod that does not know
+Pandorical, by any dependency, is let be, as it has nowhere to say it. `EveryModNamed` checks this
+for every mod as well.
+
 A test client is told not to throttle itself when idle (`inactivityFpsLimit` is set to
 `MINIMIZED` every tick whenever `pandorical.test.level` is set: every tick, because Fabric puts
 every option back to its launch value before each test). Nothing types under xvfb, so ten minutes in

@@ -61,6 +61,32 @@ public final class Smoke {
 		return out;
 	}
 
+	private static final java.util.Set<String> described = new java.util.HashSet<>();
+
+	/**
+	 * The mod's commands with nothing said of them on its page, once a world has built the game's
+	 * commands. Only a mod that knows Pandorical can say anything, so one that does not is let be.
+	 */
+	public static List<String> undescribed(String modId) {
+		var mod = FabricLoader.getInstance().getModContainer(modId);
+		if (mod.isEmpty()) return List.of();
+		boolean knows = modId.equals("pandorical") || mod.get().getMetadata().getDependencies().stream()
+			.anyMatch(dependency -> dependency.getModId().equals("pandorical")
+				&& dependency.getKind() != net.fabricmc.loader.api.metadata.ModDependency.Kind.BREAKS
+				&& dependency.getKind() != net.fabricmc.loader.api.metadata.ModDependency.Kind.CONFLICTS);
+		return knows ? justfatlard.pandorical.settings.ModCommands.undescribed(modId) : List.of();
+	}
+
+	/** Once per mod, and only once there are commands to read. */
+	private static void checkDescribed(String modId) {
+		if (!justfatlard.pandorical.settings.ModCommands.known() || !described.add(modId)) return;
+		List<String> undescribed = undescribed(modId);
+		if (!undescribed.isEmpty()) {
+			throw new AssertionError(modId + " says nothing of " + String.join(", ", undescribed)
+				+ ": its page in the mod menu lists the command with no word of what it is for; describe it with PandoricalApi.commandHelp()");
+		}
+	}
+
 	/**
 	 * Whether this is the thorough run.
 	 *
@@ -142,6 +168,7 @@ public final class Smoke {
 					+ ": the game shows the raw key wherever it names one without its stack, as Block Tip and the statistics screen do");
 			}
 		}
+		checkDescribed(modId);
 		if (!full()) {
 			if (reachedAtSmoke) return;
 			reachedAtSmoke = true;
@@ -155,6 +182,7 @@ public final class Smoke {
 			// Long enough for anything that registers on join to have done so and thrown if it was
 			// going to.
 			context.waitTicks(20);
+			checkDescribed(modId);
 
 			body.accept(new Session(context, world, connection));
 

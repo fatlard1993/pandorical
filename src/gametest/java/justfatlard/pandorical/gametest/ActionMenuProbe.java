@@ -23,6 +23,7 @@ public final class ActionMenuProbe implements ModInitializer {
 	public void onInitialize() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
 			dispatcher.register(Commands.literal("actionmenuprobe").executes(context -> RUNS.incrementAndGet())));
+		PandoricalApi.commandHelp().describe("/actionmenuprobe", "Counts its runs, for the tests of action menu buttons");
 
 		PandoricalApi.actionMenus().suggestMenu(MENU_ID, "Probe menu", List.of(
 			ActionMenuApi.Button.runs("minecraft:paper", "Probe", "actionmenuprobe"),

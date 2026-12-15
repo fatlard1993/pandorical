@@ -82,6 +82,33 @@ public final class ModCommands {
 		byMod = null;
 	}
 
+	/** Whether a server has built its commands yet, so {@link #undescribed} has something to read. */
+	public static synchronized boolean known() {
+		return dispatcher != null;
+	}
+
+	/**
+	 * The mod's commands its page would list with nothing said of them: each top-level command
+	 * neither it nor any of its subcommands was described.
+	 */
+	public static synchronized List<String> undescribed(String modId) {
+		if (dispatcher == null) return List.of();
+		List<String> out = new ArrayList<>();
+		for (CommandNode<CommandSourceStack> root : dispatcher.getRoot().getChildren()) {
+			if (!modId.equals(ownerOf(root))) continue;
+			String name = "/" + root.getName();
+			boolean said = false;
+			for (String key : DESCRIPTIONS.keySet()) {
+				if (key.equals(name) || key.startsWith(name + " ")) {
+					said = true;
+					break;
+				}
+			}
+			if (!said) out.add(name);
+		}
+		return out;
+	}
+
 	/** The dispatcher is rebuilt on a datapack reload. */
 	public static synchronized void forget() {
 		byMod = null;
