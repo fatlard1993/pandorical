@@ -242,11 +242,12 @@ public class Pandorical implements ModInitializer {
                 (player, percent) -> justfatlard.pandorical.rules.WorldRules.chooseUnattendedPercent(player.level().getServer(), percent));
         settings.section("Rain growth", "Crops in the rain", true);
         var rainGrowth = settings.toggle("rainGrowth", "Rain grows crops", false)
-            .describe("A crop under open sky in the rain gets extra growth ticks; light and moisture still decide")
+            .describe("A crop under open sky in the rain grows faster; light and moisture still decide")
             .backedBy(player -> justfatlard.pandorical.rules.WorldRules.rainGrowth(player.level().getServer()),
                 (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseRainGrowth(player.level().getServer(), on));
-        settings.number("rainGrowthTicks", "Extra growth ticks in the rain", 0, justfatlard.pandorical.rules.WorldRules.MOST_RAIN_TICKS, 1,
+        settings.number("rainGrowthTicks", "Extra chances to grow in the rain", 0, justfatlard.pandorical.rules.WorldRules.MOST_RAIN_TICKS, 1,
                 justfatlard.pandorical.rules.WorldRules.DEFAULT_RAIN_TICKS)
+            .describe("1 grows crops twice as fast as dry weather does, 8 nine times as fast")
             .enabledWhen(rainGrowth, true)
             .backedBy(player -> justfatlard.pandorical.rules.WorldRules.rainTicks(player.level().getServer()),
                 (player, ticks) -> justfatlard.pandorical.rules.WorldRules.chooseRainTicks(player.level().getServer(), ticks));
