@@ -8,6 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -30,6 +31,35 @@ import java.util.function.Consumer;
  */
 public final class Smoke {
 	private Smoke() {}
+
+	private static final java.util.Set<String> named = new java.util.HashSet<>();
+
+	/**
+	 * The mod's own items, blocks, creatures and effects the game's language has no name for. Its namespace is its id,
+	 * or its id without the suite's -justfatlard suffix.
+	 */
+	public static List<String> unnamed(String modId) {
+		java.util.Set<String> spaces = new java.util.HashSet<>(List.of(modId, modId.replaceFirst("-justfatlard$", "")));
+		net.minecraft.locale.Language language = net.minecraft.locale.Language.getInstance();
+		List<String> out = new java.util.ArrayList<>();
+		net.minecraft.core.registries.BuiltInRegistries.ITEM.forEach(item -> {
+			var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+			if (spaces.contains(id.getNamespace()) && !language.has(item.getDescriptionId())) out.add(id.toString());
+		});
+		net.minecraft.core.registries.BuiltInRegistries.BLOCK.forEach(block -> {
+			var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);
+			if (spaces.contains(id.getNamespace()) && !language.has(block.getDescriptionId())) out.add(id.toString());
+		});
+		net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.forEach(type -> {
+			var id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
+			if (spaces.contains(id.getNamespace()) && !language.has(type.getDescriptionId())) out.add(id.toString());
+		});
+		net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.forEach(effect -> {
+			var id = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(effect);
+			if (spaces.contains(id.getNamespace()) && !language.has(effect.getDescriptionId())) out.add(id.toString());
+		});
+		return out;
+	}
 
 	/**
 	 * Whether this is the thorough run.
@@ -104,6 +134,13 @@ public final class Smoke {
 	public static void run(ClientGameTestContext context, String modId, Consumer<Session> body) {
 		if (!FabricLoader.getInstance().isModLoaded(modId)) {
 			throw new AssertionError(modId + " is not loaded: the test is testing nothing");
+		}
+		if (named.add(modId)) {
+			List<String> unnamed = unnamed(modId);
+			if (!unnamed.isEmpty()) {
+				throw new AssertionError(modId + " has no name in its lang file for " + String.join(", ", unnamed)
+					+ ": the game shows the raw key wherever it names one without its stack, as Block Tip and the statistics screen do");
+			}
 		}
 		if (!full()) {
 			if (reachedAtSmoke) return;

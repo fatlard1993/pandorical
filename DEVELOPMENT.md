@@ -2471,6 +2471,12 @@ off-screen, applies every mixin, joins a world, and fails on any mixin whose tar
 That is the smoke level, which runs no test body; `-Ptest.level=full` runs them, screens and
 clicks included.
 
+`Smoke.run` also fails, at either level, when one of the mod's own items or blocks has no name in
+its lang file (its namespace is its id, or its id without `-justfatlard`). The inventory hides a
+missing name whenever a stack carries one of its own, so it shows only where the game names a thing
+without its stack: Block Tip's card, the statistics screen. `EveryModNamed`, among Pandorical's own
+tests, checks every mod loaded, which in `mc-smoke`'s one client is the whole suite.
+
 A test client is told not to throttle itself when idle (`inactivityFpsLimit` is set to
 `MINIMIZED` every tick whenever `pandorical.test.level` is set: every tick, because Fabric puts
 every option back to its launch value before each test). Nothing types under xvfb, so ten minutes in

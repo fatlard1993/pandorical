@@ -1,0 +1,38 @@
+package justfatlard.pandorical.gametest;
+
+import justfatlard.pandorical.settings.ModCatalog;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Every item and block of every mod in the game has a name in its language.
+ *
+ * <p>Run alone it covers Pandorical; in mc-smoke's client with every mod in it, the whole suite. It
+ * checks outside a session body, because that run is at smoke level, where bodies are skipped.
+ */
+public final class EveryModNamed implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		Smoke.run(context, "pandorical");
+		int[] checked = {0};
+		List<String> unnamed = context.computeOnClient(client -> {
+			List<String> out = new ArrayList<>();
+			for (var mod : FabricLoader.getInstance().getAllMods()) {
+				String id = mod.getMetadata().getId();
+				if (ModCatalog.isPlumbing(id)) continue;
+				checked[0]++;
+				out.addAll(Smoke.unnamed(id));
+			}
+			return out;
+		});
+		if (!unnamed.isEmpty()) {
+			throw new AssertionError("No name in any lang file for " + String.join(", ", unnamed)
+				+ ": the game shows the raw key wherever it names one without its stack, as Block Tip and the statistics screen do");
+		}
+		System.out.println("[pandorical test] PASSED EveryModNamed, " + checked[0] + " mods checked");
+	}
+}
