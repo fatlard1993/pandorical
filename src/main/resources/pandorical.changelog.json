@@ -4,6 +4,13 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.49.3": [
+      "The mods screen shows a readme's play and leaves its For server owners section to operators.",
+      "The brief lists mods under headings: each mod's own group, then the ones that named none, then libraries and performance mods under the hood.",
+      "Leaf culling works under Sodium.",
+      "Rain and snow, beacon beams, sign text and framed maps you cannot see are no longer drawn, and leaf culling is on Pandorical's page, taking in mangrove roots.",
+      "Pandorical takes More Culling's place: the game will not start with both, and its leaf, item frame and culling settings come over on the first start without it."
+    ],
     "15.49.2": [
       "Pointing passes over what the pointer rides, so a rider looking down points at the ground, not their own horse.",
       "A full-scale miniature held, worn, framed or dropped is drawn full scale, not as tiny blocks.",
