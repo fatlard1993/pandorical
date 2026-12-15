@@ -5,6 +5,11 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.49.4": [
+      "A setting that needs a restart says, in a world of your own, that it takes effect when you next open the world.",
+      "Joining a world whose server turns leaf culling on, or switching it yourself, no longer crashes the game.",
+      "An NPC with no name of its own is called NPC, not by its raw key."
+    ],
     "15.49.3": [
       "The mods screen shows a readme's play and leaves its For server owners section to operators.",
       "The brief lists mods under headings: each mod's own group, then the ones that named none, then libraries and performance mods under the hood.",
