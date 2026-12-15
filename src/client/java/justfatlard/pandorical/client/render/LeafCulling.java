@@ -73,10 +73,17 @@ public final class LeafCulling {
 		return enforcedByServer || ON.get();
 	}
 
-	/** Chunks already built while the server's word was on its way are built again with it. */
+	/**
+	 * Chunks already built while the server's word was on its way are built again with it. Rebuilt in
+	 * place, keeping the renderer's view of the world: resetting it is for leaving a world, and the
+	 * next frame of one still open fails without it.
+	 */
 	private static void rebuildChunks() {
 		Minecraft client = Minecraft.getInstance();
-		if (client.level != null) client.levelRenderer.resetLevelRenderData();
+		if (client.level != null) {
+			client.levelRenderer.invalidateCompiledGeometry(client.level, client.options,
+				client.gameRenderer.mainCamera(), client.getBlockColors());
+		}
 	}
 
 	public static boolean isBuriedLeafFace(BlockGetter level, BlockState state, BlockPos neighbourPos) {

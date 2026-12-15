@@ -40,6 +40,9 @@ public final class LeavesCulled implements FabricClientGameTest {
 			if (towardsBuriedOff == 0) throw new AssertionError("an oak leaf drew no east face with culling off");
 
 			context.runOnClient(client -> LeafCulling.setEnforced(true));
+			// The world goes on drawing while it switches, as it does when a server asks on joining:
+			// a rebuild that drops the renderer's view of the world fails the next frame.
+			context.waitTicks(10);
 			try {
 				int towardsBuried = context.computeOnClient(client -> faces(inner, Direction.EAST));
 				if (towardsBuried != 0) {
