@@ -1,6 +1,9 @@
 package justfatlard.pandorical.client.render;
 
+import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.client.api.ClientSettingsApi;
+import justfatlard.pandorical.client.settings.ClientPrefs;
+import net.fabricmc.loader.api.FabricLoader;
 import justfatlard.pandorical.client.settings.Pref;
 import net.minecraft.client.renderer.WeatherEffectRenderer;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -11,7 +14,12 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -25,6 +33,7 @@ public final class Culling {
 
 	private static final Pref<Boolean> UNSEEN = Pref.bool("culling_unseen", true);
 	private static final Pref<Integer> FRAME_ITEMS_WITHIN = Pref.integer("culling_frame_items_within", 0);
+	private static final String TAKEN = "culling_taken_from_more_culling";
 
 	/** How many of each were left out, for tests to see the culling happen. */
 	public static final AtomicLong WEATHER_COLUMNS = new AtomicLong();
@@ -32,6 +41,46 @@ public final class Culling {
 	public static final AtomicLong SIGN_FRONTS = new AtomicLong();
 	public static final AtomicLong SIGN_BACKS = new AtomicLong();
 	public static final AtomicLong FRAMED = new AtomicLong();
+
+	public static void register() {
+		takeMoreCullingSettings();
+	}
+
+	/**
+	 * More Culling's settings, once, on the first start without it: its leaf modes all come to
+	 * Pandorical's one, its frame level of detail to the distance items in frames are drawn within,
+	 * and its rain, sign and map culling to the one switch. The rest has no counterpart here.
+	 */
+	private static void takeMoreCullingSettings() {
+		if (ClientPrefs.getBoolean(TAKEN, false)) return;
+		Path dir = FabricLoader.getInstance().getConfigDir();
+		for (String name : List.of("moreculling.toml", "moreculling.json")) {
+			Path file = dir.resolve(name);
+			if (!Files.exists(file)) continue;
+			try {
+				String config = Files.readString(file);
+				String leaves = value(config, "leavesCullingMode");
+				if (leaves != null) LeafCulling.set(!leaves.equalsIgnoreCase("DEFAULT"));
+				if ("true".equals(value(config, "useItemFrameLOD"))) {
+					String range = value(config, "itemFrameLODRange");
+					if (range != null) FRAME_ITEMS_WITHIN.set(Math.clamp(Integer.parseInt(range), 0, 128));
+				}
+				UNSEEN.set(!"false".equals(value(config, "rainCulling")) || !"false".equals(value(config, "signTextCulling"))
+					|| !"false".equals(value(config, "itemFrameMapCulling")));
+				Pandorical.LOGGER.info("[pandorical] culling took More Culling's settings from {}", name);
+			} catch (IOException | RuntimeException e) {
+				Pandorical.LOGGER.warn("[pandorical] could not read {}; culling keeps its own settings", name, e);
+			}
+			break;
+		}
+		ClientPrefs.set(TAKEN, true);
+	}
+
+	/** A setting's value in its TOML or JSON file, unquoted, or null. */
+	static String value(String config, String key) {
+		Matcher found = Pattern.compile("\\b\"?" + key + "\"?\\s*[=:]\\s*\"?([A-Za-z0-9_.-]+)").matcher(config);
+		return found.find() ? found.group(1) : null;
+	}
 
 	public static void settings(ClientSettingsApi.Group group) {
 		group.section("Culling", "Leaving out what you cannot see, so the game has less to draw", true)

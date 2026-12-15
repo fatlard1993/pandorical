@@ -3,7 +3,6 @@ package justfatlard.pandorical.client.render;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import justfatlard.pandorical.client.api.ClientSettingsApi;
 import justfatlard.pandorical.client.settings.Pref;
-import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
@@ -35,13 +34,10 @@ public final class LeafCulling {
 	private LeafCulling() {}
 
 	private static volatile boolean enforcedByServer = false;
-	private static final boolean LEFT_TO_MORE_CULLING = FabricLoader.getInstance().isModLoaded("moreculling");
 	/** Its first value is what was set in {@code pandorical-render.json}, where it was kept before. */
 	private static final Pref<Boolean> ON = Pref.bool("leaf_culling", RenderSettings.cullLeaves());
 
-	/** More Culling culls leaves more ways than this, so with it installed the job is left to it. */
 	public static void init() {
-		if (LEFT_TO_MORE_CULLING) return;
 		ModelLoadingPlugin.register(context -> context.modifyBlockModelAfterBake().register((model, baked) ->
 			leafLike(baked.state()) ? new Culled(model) : model));
 	}
@@ -50,11 +46,10 @@ public final class LeafCulling {
 		group.toggle(ON.key, "Leaf culling",
 				"Leaves buried inside a canopy are not drawn, keeping a one-block shell so no daylight shows through; a server can turn it on for everyone",
 				ON::get, LeafCulling::set)
-			.defaultsTo(false)
-			.enabledWhen(() -> !LEFT_TO_MORE_CULLING);
+			.defaultsTo(false);
 	}
 
-	private static void set(boolean on) {
+	static void set(boolean on) {
 		boolean was = enabled();
 		ON.set(on);
 		if (enabled() != was) rebuildChunks();
