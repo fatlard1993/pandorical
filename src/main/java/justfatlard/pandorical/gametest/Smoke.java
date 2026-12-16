@@ -58,7 +58,39 @@ public final class Smoke {
 			var id = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(effect);
 			if (spaces.contains(id.getNamespace()) && !language.has(effect.getDescriptionId())) out.add(id.toString());
 		});
+		var mod = FabricLoader.getInstance().getModContainer(modId);
+		if (mod.isPresent()) {
+			for (String space : spaces) {
+				// Worlds, biomes and structures are data, so they are read from the mod's own files: a world
+				// is named mid-sentence through WorldNames, a biome by the arena picker, a structure as a
+				// player first finds one.
+				unnamedIn(mod.get(), language, space, "dimension", "dimension", out);
+				unnamedIn(mod.get(), language, space, "worldgen/biome", "biome", out);
+				unnamedIn(mod.get(), language, space, "worldgen/structure", "structure", out);
+			}
+		}
+		// The game names none of its structures, and Pandorical names them as a player finds one.
+		if (modId.equals("pandorical")) FabricLoader.getInstance().getModContainer("minecraft")
+			.ifPresent(game -> unnamedIn(game, language, "minecraft", "worldgen/structure", "structure", out));
 		return out;
+	}
+
+	private static void unnamedIn(net.minecraft.locale.Language language, String space, String kind,
+			java.nio.file.Path root, List<String> out) {
+		try (var files = java.nio.file.Files.walk(root)) {
+			files.filter(path -> path.toString().endsWith(".json")).forEach(path -> {
+				String id = root.relativize(path).toString().replace('\\', '/').replaceFirst("\\.json$", "");
+				if (!language.has(kind + "." + space + "." + id.replace('/', '.'))) out.add(kind + " " + space + ":" + id);
+			});
+		} catch (java.io.IOException unread) {
+			out.add(root + " could not be read: " + unread.getMessage());
+		}
+	}
+
+	private static void unnamedIn(net.fabricmc.loader.api.ModContainer mod, net.minecraft.locale.Language language,
+			String space, String folder, String kind, List<String> out) {
+		mod.findPath("data/" + space + "/" + folder).filter(java.nio.file.Files::isDirectory)
+			.ifPresent(root -> unnamedIn(language, space, kind, root, out));
 	}
 
 	private static final java.util.Set<String> described = new java.util.HashSet<>();
@@ -69,8 +101,9 @@ public final class Smoke {
 
 	/**
 	 * The entries of the mod's own English lang file, the notes of its changelog and the lines of its
-	 * README outside code that join with a dash, which the suite's text does not: a colon, a comma or a full stop does it plainly. Read from the mod's files, under its
-	 * id and its id without -justfatlard, so another mod's entries are not taken for its own.
+	 * README outside code that join with a dash, which the suite's text does not: a colon, a comma or
+	 * a full stop does it plainly. Read from the mod's files, under its id and its id without
+	 * -justfatlard, so another mod's entries are not taken for its own.
 	 */
 	public static List<String> dashed(String modId) {
 		var mod = FabricLoader.getInstance().getModContainer(modId);
@@ -254,7 +287,7 @@ public final class Smoke {
 			List<String> unnamed = unnamed(modId);
 			if (!unnamed.isEmpty()) {
 				throw new AssertionError(modId + " has no name in its lang file for " + String.join(", ", unnamed)
-					+ ": the game shows the raw key wherever it names one without its stack, as Block Tip and the statistics screen do");
+					+ ": the game shows the raw key wherever it names a thing without its stack, as Block Tip and the statistics screen do, and a world, biome or structure reads as its id");
 			}
 			List<String> dashed = dashed(modId);
 			if (!dashed.isEmpty()) {

@@ -32,7 +32,7 @@ public final class EveryModNamed implements FabricClientGameTest {
 		});
 		if (!unnamed.isEmpty()) {
 			throw new AssertionError("No name in any lang file for " + String.join(", ", unnamed)
-				+ ": the game shows the raw key wherever it names one without its stack, as Block Tip and the statistics screen do");
+				+ ": the game shows the raw key wherever it names a thing without its stack, as Block Tip and the statistics screen do, and a world, biome or structure reads as its id");
 		}
 		List<String> dashed = new ArrayList<>();
 		for (var mod : FabricLoader.getInstance().getAllMods()) {

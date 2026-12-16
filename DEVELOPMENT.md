@@ -2483,7 +2483,12 @@ clicks included.
 `Smoke.run` also fails, at either level, when one of the mod's own items or blocks has no name in
 its lang file (its namespace is its id, or its id without `-justfatlard`). The inventory hides a
 missing name whenever a stack carries one of its own, so it shows only where the game names a thing
-without its stack: Block Tip's card, the statistics screen. `EveryModNamed`, among Pandorical's own
+without its stack: Block Tip's card, the statistics screen. The same goes for its entities and
+effects, and for the worlds, biomes and structures in its data: `dimension.<namespace>.<path>`,
+`biome.…` and `structure.…` (a `/` in the path becomes a `.`). A world is named mid-sentence, as
+"the geode", for `WorldNames` to put in a message; a structure as players call it, as "Cloud
+Citadel", shown the first time someone finds one. Pandorical names the game's own structures, and
+its test fails for any of those left without a name. `EveryModNamed`, among Pandorical's own
 tests, checks every mod loaded, which in `mc-smoke`'s one client is the whole suite.
 
 Once a world has built the game's commands, it fails too when one of the mod's commands has nothing
