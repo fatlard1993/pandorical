@@ -694,6 +694,8 @@ public class PandoricalClient implements ClientModInitializer {
         ClientNotices.forgetConnection();
         justfatlard.pandorical.client.settings.ClientModFiles.forget();
         ClientInventorySlotRegistry.reset();
+        // The next server's buttons and their names arrive during configuration too.
+        ClientInventoryButtons.clear();
         // Set on the network thread by the next server's ask, so cleared here, not after it.
         justfatlard.pandorical.client.keepsake.ClientKeepsakes.forget();
         Minecraft.getInstance().execute(PandoricalClient::forgetRenderState);
@@ -719,8 +721,7 @@ public class PandoricalClient implements ClientModInitializer {
         justfatlard.pandorical.client.renderer.ClientBlockShapes.clear();
         justfatlard.pandorical.client.renderer.ClientBlockMaterials.clear();
         // Server state, and no use on the next one: left behind, it showed through as another
-        // server's buttons, decals and painted blocks.
-        ClientInventoryButtons.clear();
+        // server's decals and painted blocks.
         BannerDecalStore.clear();
         PositionalTintStore.clear();
         LeafCulling.onDisconnect();
