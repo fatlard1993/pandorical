@@ -40,7 +40,11 @@ public final class CreativePlacing {
 		return placing;
 	}
 
-	/** {@code ours} straight after the last {@code before} in {@code tab}, in that order with nothing between. */
+	/**
+	 * {@code ours} straight after the last {@code before} in {@code tab}, in that order, with
+	 * nothing between but other mods' items: two mods that both put a block after the loom share
+	 * the spot, and in a client with both loaded one of them comes second.
+	 */
 	public CreativePlacing after(ResourceKey<CreativeModeTab> tab, ItemLike before, ItemLike... ours) {
 		session.onServer(server -> {
 			List<Item> shown = BuiltInRegistries.CREATIVE_MODE_TAB.getValueOrThrow(tab).getDisplayItems().stream().map(ItemStack::getItem).toList();
@@ -50,13 +54,16 @@ public final class CreativePlacing {
 				failures.add(name(before) + " is not in " + tab.identifier().getPath() + " to come after");
 				return;
 			}
+			int want = at + 1;
 			for (int k = 0; k < ours.length; k++) {
-				int want = at + 1 + k;
+				while (want < shown.size() && shown.get(want) != ours[k].asItem() && someoneElses(shown.get(want))) want++;
 				if (want >= shown.size() || shown.get(want) != ours[k].asItem()) {
 					int found = shown.indexOf(ours[k].asItem());
 					failures.add("in " + tab.identifier().getPath() + ", " + name(ours[k]) + " should be " + (k + 1) + " after " + name(before)
 						+ (found < 0 ? ", and is not in the tab" : ", and is " + (found - at) + " after it"));
+					return;
 				}
+				want++;
 			}
 		});
 		return this;
@@ -68,6 +75,12 @@ public final class CreativePlacing {
 			if (key.getNamespace().equals(namespace)) failures.add("registers a creative tab of its own, " + key + ", where its items belong beside vanilla's");
 		}
 		if (!failures.isEmpty()) throw new AssertionError(String.join("\n", failures));
+	}
+
+	/** An item another mod added: neither the game's own nor the mod's being checked. */
+	private boolean someoneElses(Item item) {
+		String owner = BuiltInRegistries.ITEM.getKey(item).getNamespace();
+		return !owner.equals("minecraft") && !owner.equals(namespace);
 	}
 
 	private static String name(ItemLike item) {
