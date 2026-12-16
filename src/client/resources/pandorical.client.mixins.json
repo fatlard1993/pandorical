@@ -23,6 +23,7 @@
     "AbstractMinecartRendererMixin",
     "ActionMenuKeyMixin",
     "MouseHandlerAccessor",
+    "ActionMenuMouseMixin",
     "QuickActionsDialogMixin",
     "BannerRendererInvoker",
     "BlockAnimateTintMixin",

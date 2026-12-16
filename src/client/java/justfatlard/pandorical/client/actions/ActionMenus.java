@@ -579,9 +579,17 @@ public final class ActionMenus {
 	 * and only a press counts, so holding it does not open the menu again once it is put away.
 	 */
 	public static void keyPressed(int action, KeyEvent event) {
+		if (action == InputConstants.PRESS) open(InputConstants.getKey(event).getName());
+	}
+
+	/** A mouse button pressed with no screen up, as {@link #keyPressed} a key: a menu can open on one. */
+	public static void mousePressed(int action, int button) {
+		if (action == InputConstants.PRESS) open(InputConstants.Type.MOUSE.getOrCreate(button).getName());
+	}
+
+	private static void open(String pressed) {
 		Minecraft mc = Minecraft.getInstance();
-		if (action != InputConstants.PRESS || mc.player == null || mc.gui.screen() != null) return;
-		String pressed = InputConstants.getKey(event).getName();
+		if (mc.player == null || mc.gui.screen() != null) return;
 		for (Menu menu : all()) {
 			// The hub is opened from its KeyMapping in tick, so matching it here as well would
 			// open it twice and close it again on the same press.

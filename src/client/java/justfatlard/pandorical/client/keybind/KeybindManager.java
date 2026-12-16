@@ -161,6 +161,24 @@ public final class KeybindManager {
 	}
 
 	/**
+	 * A mouse button as the pending rebind, as {@link #captureKey} takes a key. Not the left
+	 * button, which is how the player finds their way about the screen while it waits.
+	 */
+	public static boolean captureMouse(int button) {
+		int slot = rebinding;
+		if (slot < 0 || button == 0) return false;
+		rebinding = -1;
+		Minecraft client = Minecraft.getInstance();
+		if (pool[slot] != null) {
+			pool[slot].setKey(InputConstants.Type.MOUSE.getOrCreate(button));
+			KeyMapping.resetMapping();
+			if (client != null && client.options != null) client.options.save();
+		}
+		sendBindings();
+		return true;
+	}
+
+	/**
 	 * Null out of range. For non-keyboard input: {@link #tick} reads {@code consumeClick}, so a
 	 * click made on the mapping reaches the server like a key press.
 	 */

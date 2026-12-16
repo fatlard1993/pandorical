@@ -83,6 +83,9 @@ final class ScreenComponents {
     }
 
     boolean mouseClicked(MouseButtonEvent click) {
+        if (KeybindManager.captureMouse(click.button())) {
+            return true;
+        }
         return ScreenHelper.dispatchMouseClick(components, click.x(), click.y(), click.button());
     }
 

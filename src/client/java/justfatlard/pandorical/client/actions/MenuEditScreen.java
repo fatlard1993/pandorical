@@ -40,7 +40,7 @@ final class MenuEditScreen extends Screen {
 
 		keyButton = addRenderableWidget(Button.builder(keyLabel(), b -> {
 			awaitingKey = true;
-			b.setMessage(Component.literal("> press a key, Escape for none <"));
+			b.setMessage(Component.literal("> press a key or mouse button, Escape for none <"));
 		}).bounds(left + 154, 36, 146, 20).build());
 
 		// The buttons, in the grid the menu will open in, and one more square to add another -
@@ -87,25 +87,37 @@ final class MenuEditScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		if (awaitingKey) {
-			awaitingKey = false;
-			String chosen = event.key() == InputConstants.KEY_ESCAPE
-				? "" : InputConstants.getKey(event).getName();
-			// Taken by another menu, the first one wins and this one never opens, with the editor
-			// still reading "Opens with" over a key that does nothing. Refused instead, and said.
-			ActionMenus.Menu taken = chosen.isEmpty() ? null : ActionMenus.usingKey(chosen, menu);
-			if (taken != null) {
-				clash = Component.literal("\"" + taken.name + "\" already opens with "
-					+ MenuListScreen.keyName(chosen).getString());
-				return true;
-			}
-			clash = null;
-			menu.key = chosen;
-			// A built-in is rebuilt every join, so its key is kept apart from the menu itself.
-			if (menu.builtin) ActionMenus.rememberBuiltinKey(menu); else ActionMenus.save();
-			keyButton.setMessage(keyLabel());
+			choose(event.key() == InputConstants.KEY_ESCAPE ? "" : InputConstants.getKey(event).getName());
 			return true;
 		}
 		return super.keyPressed(event);
+	}
+
+	/** A mouse button chosen as a key does. Not the left one, which is how the screen is used. */
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent click, boolean doubleClick) {
+		if (awaitingKey && click.button() != 0) {
+			choose(InputConstants.Type.MOUSE.getOrCreate(click.button()).getName());
+			return true;
+		}
+		return super.mouseClicked(click, doubleClick);
+	}
+
+	private void choose(String chosen) {
+		awaitingKey = false;
+		// Taken by another menu, the first one wins and this one never opens, with the editor
+		// still reading "Opens with" over a key that does nothing. Refused instead, and said.
+		ActionMenus.Menu taken = chosen.isEmpty() ? null : ActionMenus.usingKey(chosen, menu);
+		if (taken != null) {
+			clash = Component.literal("\"" + taken.name + "\" already opens with "
+				+ MenuListScreen.keyName(chosen).getString());
+			return;
+		}
+		clash = null;
+		menu.key = chosen;
+		// A built-in is rebuilt every join, so its key is kept apart from the menu itself.
+		if (menu.builtin) ActionMenus.rememberBuiltinKey(menu); else ActionMenus.save();
+		keyButton.setMessage(keyLabel());
 	}
 
 	/** Why the last key was refused, shown under the button until another is chosen. */
