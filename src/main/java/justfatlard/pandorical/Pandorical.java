@@ -380,6 +380,9 @@ public class Pandorical implements ModInitializer {
         PayloadTypeRegistry.clientboundConfiguration().register(
             InventoryButtonsS2C.TYPE,
             InventoryButtonsS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundConfiguration().register(
+            justfatlard.pandorical.protocol.InventoryButtonNamesS2C.TYPE,
+            justfatlard.pandorical.protocol.InventoryButtonNamesS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundConfiguration().register(BlockTintsConfigS2C.TYPE, BlockTintsConfigS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundConfiguration().register(
             KeepsakesAskConfigS2C.TYPE,
@@ -404,6 +407,9 @@ public class Pandorical implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(
             InventoryButtonsS2C.TYPE,
             InventoryButtonsS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.InventoryButtonNamesS2C.TYPE,
+            justfatlard.pandorical.protocol.InventoryButtonNamesS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
             BlockTintPositionsS2C.TYPE,
             BlockTintPositionsS2C.STREAM_CODEC);
@@ -1086,6 +1092,12 @@ public class Pandorical implements ModInitializer {
                 handler, InventoryButtonsS2C.TYPE)) {
             ServerConfigurationNetworking.send(handler,
                 new InventoryButtonsS2C(buttons));
+        }
+        var buttonNames = PandoricalApi.playerInventoryImpl().namesFor(null);
+        if (!buttonNames.isEmpty() && ServerConfigurationNetworking.canSend(
+                handler, justfatlard.pandorical.protocol.InventoryButtonNamesS2C.TYPE)) {
+            ServerConfigurationNetworking.send(handler,
+                new justfatlard.pandorical.protocol.InventoryButtonNamesS2C(buttonNames));
         }
         LOGGER.debug("Sent {} extra inventory slot group(s) during config phase", groups.size());
     }

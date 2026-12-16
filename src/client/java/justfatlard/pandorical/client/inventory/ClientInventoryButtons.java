@@ -19,8 +19,22 @@ public final class ClientInventoryButtons {
         buttons = List.copyOf(declared);
     }
 
+    private static volatile java.util.Map<String, String> names = java.util.Map.of();
+
+    public static void name(List<justfatlard.pandorical.protocol.InventoryButtonNamesS2C.Name> given) {
+        java.util.Map<String, String> byKey = new java.util.HashMap<>();
+        for (var name : given) byKey.put(name.namespace() + "/" + name.id(), name.name());
+        names = java.util.Map.copyOf(byKey);
+    }
+
+    /** What the server calls a button, or null when it named it nothing. */
+    public static String nameOf(InventoryButtonsS2C.Button button) {
+        return names.get(button.namespace() + "/" + button.id());
+    }
+
     public static void clear() {
         buttons = List.of();
+        names = java.util.Map.of();
     }
 
     public static List<InventoryButtonsS2C.Button> all() {

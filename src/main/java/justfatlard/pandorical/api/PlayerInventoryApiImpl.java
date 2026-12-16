@@ -2,6 +2,7 @@ package justfatlard.pandorical.api;
 
 import com.mojang.serialization.Codec;
 import justfatlard.pandorical.Pandorical;
+import justfatlard.pandorical.protocol.InventoryButtonNamesS2C;
 import justfatlard.pandorical.protocol.InventoryButtonsS2C;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -105,6 +106,43 @@ public final class PlayerInventoryApiImpl implements PlayerInventoryApi {
 
     public void forgetButtonGlyphs(UUID player) {
         glyphs.remove(player);
+        names.remove(player);
+    }
+
+    /** Declared names by namespace/id, in the order they were given. */
+    private final Map<String, InventoryButtonNamesS2C.Name> declaredNames =
+        java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+    private final Map<UUID, Map<String, String>> names = new ConcurrentHashMap<>();
+
+    @Override
+    public void nameButton(Identifier namespace, String id, String name) {
+        declaredNames.put(namespace + "/" + id, new InventoryButtonNamesS2C.Name(namespace.toString(), id, name));
+    }
+
+    @Override
+    public void setButtonName(ServerPlayer player, Identifier namespace, String id, String name) {
+        names.computeIfAbsent(player.getUUID(), key -> new ConcurrentHashMap<>())
+            .put(namespace + "/" + id, name);
+        if (!ServerPlayNetworking.canSend(player, InventoryButtonNamesS2C.TYPE)) return;
+        ServerPlayNetworking.send(player, new InventoryButtonNamesS2C(namesFor(player.getUUID())));
+    }
+
+    /** Every button's name for one player: their own where they have one, else the declared one. */
+    public List<InventoryButtonNamesS2C.Name> namesFor(UUID player) {
+        Map<String, String> mine = player == null ? null : names.get(player);
+        Map<String, InventoryButtonNamesS2C.Name> all = new java.util.LinkedHashMap<>();
+        synchronized (declaredNames) {
+            all.putAll(declaredNames);
+        }
+        if (mine != null) {
+            for (var entry : mine.entrySet()) {
+                int slash = entry.getKey().indexOf('/', entry.getKey().indexOf(':'));
+                if (slash < 0) continue;
+                all.put(entry.getKey(), new InventoryButtonNamesS2C.Name(
+                    entry.getKey().substring(0, slash), entry.getKey().substring(slash + 1), entry.getValue()));
+            }
+        }
+        return List.copyOf(all.values());
     }
 
     public void handleButton(ServerPlayer player, String namespace, String id) {

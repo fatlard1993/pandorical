@@ -295,6 +295,12 @@ public class PandoricalClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(
             InventoryButtonsS2C.TYPE, (payload, context) ->
                 ClientInventoryButtons.set(payload.buttons()));
+        ClientConfigurationNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.InventoryButtonNamesS2C.TYPE, (payload, context) ->
+                ClientInventoryButtons.name(payload.names()));
+        ClientPlayNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.InventoryButtonNamesS2C.TYPE, (payload, context) ->
+                ClientInventoryButtons.name(payload.names()));
 
         // Required: the server refuses a client that cannot receive this, and Fabric advertises
         // a channel only when a receiver is registered.

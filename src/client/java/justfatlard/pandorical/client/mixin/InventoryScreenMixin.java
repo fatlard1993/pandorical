@@ -53,9 +53,37 @@ public abstract class InventoryScreenMixin extends AbstractContainerScreen<Inven
         return value == null || value.isEmpty() ? null : Identifier.tryParse(value);
     }
 
+    /** The keyboard's stand-ins for the declared buttons, for the list they were made from. */
+    @Unique
+    private final java.util.List<justfatlard.pandorical.client.inventory.InventoryButtonWidget> pandorical$standIns = new java.util.ArrayList<>();
+    @Unique
+    private java.util.List<?> pandorical$standInsFor;
+
+    /**
+     * Kept in step every frame: the server can change the buttons while the screen is open, a
+     * resize clears every widget, and the recipe book moves the panel.
+     */
+    @Unique
+    private void pandorical$syncStandIns() {
+        var buttons = ClientInventoryButtons.all();
+        boolean cleared = !pandorical$standIns.isEmpty() && !this.children().contains(pandorical$standIns.get(0));
+        if (buttons != pandorical$standInsFor || cleared) {
+            for (var old : pandorical$standIns) this.removeWidget(old);
+            pandorical$standIns.clear();
+            for (var button : buttons) {
+                var standIn = new justfatlard.pandorical.client.inventory.InventoryButtonWidget(button);
+                pandorical$standIns.add(standIn);
+                this.addWidget(standIn);
+            }
+            pandorical$standInsFor = buttons;
+        }
+        for (var standIn : pandorical$standIns) standIn.follow(this.leftPos, this.topPos);
+    }
+
     /** HEAD, so vanilla draws the slot items on top of these backgrounds. */
     @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void pandorical$drawExtraSlotBackgrounds(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        pandorical$syncStandIns();
         for (PlayerInventoryRegistrationsS2C.SlotGroup group : ClientInventorySlotRegistry.getGroups()) {
             for (PlayerInventoryRegistrationsS2C.SlotPosition pos : group.slots()) {
                 int ax = this.leftPos + pos.screenX() - 1;
@@ -91,9 +119,15 @@ public abstract class InventoryScreenMixin extends AbstractContainerScreen<Inven
             int size = button.size();
             boolean over = mouseX >= bx && mouseX < bx + size && mouseY >= by && mouseY < by + size;
 
-            graphics.fill(bx, by, bx + size, by + size, SLOT_BORDER_DARK);
+            boolean focused = this.getFocused() instanceof justfatlard.pandorical.client.inventory.InventoryButtonWidget standIn
+                && standIn.button() == button && Minecraft.getInstance().getLastInputType().isKeyboard();
+            graphics.fill(bx, by, bx + size, by + size, focused ? 0xFFFFFFFF : SLOT_BORDER_DARK);
             graphics.fill(bx + 1, by + 1, bx + size - 1, by + size - 1,
-                over ? BUTTON_HOVER : BUTTON_FACE);
+                over || focused ? BUTTON_HOVER : BUTTON_FACE);
+            String name = ClientInventoryButtons.nameOf(button);
+            if (name != null && !name.isEmpty() && (over || focused)) {
+                graphics.setTooltipForNextFrame(net.minecraft.network.chat.Component.literal(name), over ? mouseX : bx + size, over ? mouseY : by);
+            }
 
             // A face is a sprite id or a character to draw; only a sprite id contains a colon.
             String face = button.glyph();

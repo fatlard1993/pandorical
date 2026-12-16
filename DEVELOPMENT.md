@@ -2254,7 +2254,11 @@ renderers work the same way, through `PandoricalApi`; read the javadoc on `Struc
 `playerInventory` covers more than slots, and the rest is easy to miss looking for it:
 `registerButton` puts a square glyph button on the vanilla inventory panel, `onButton`
 answers a press, and `setButtonGlyph` changes what one player sees on one button - which
-is how a button that is a switch says which way it is set. `registeredSlots` walks every
+is how a button that is a switch says which way it is set. `nameButton` gives a button the
+words a glyph cannot: the tooltip under the pointer, and what the narrator reads when Tab lands
+on it (each one is a focusable widget on the panel, pressed with Enter or Space as a click
+presses it). `setButtonName` changes them for one player, as a switch's glyph does. A button
+with no name is read by its glyph, or by its id when the glyph is an item. `registeredSlots` walks every
 slot group, for the mods that have to empty the whole extra inventory rather than one
 slot they already know the name of. A slot written on respawn must be written from an
 `AFTER_RESPAWN` listener in a phase after `PlayerInventoryApi.RESPAWN_PHASE`: Fabric carries the

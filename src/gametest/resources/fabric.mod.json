@@ -80,6 +80,7 @@
 			"justfatlard.pandorical.gametest.EntityBodies",
 			"justfatlard.pandorical.gametest.KeysHeld",
 			"justfatlard.pandorical.gametest.KeyboardReachesComponents",
+			"justfatlard.pandorical.gametest.InventoryButtonsByKeys",
 			"justfatlard.pandorical.gametest.ChoicesStepBothWays",
 			"justfatlard.pandorical.gametest.CanvasByKeys",
 			"justfatlard.pandorical.gametest.CanvasLastStroke",

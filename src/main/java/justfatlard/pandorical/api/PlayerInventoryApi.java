@@ -78,6 +78,19 @@ public interface PlayerInventoryApi {
      */
     void registerButton(Identifier namespace, String id, int x, int y, int size, String glyph);
 
+    /**
+     * What a registered button is called: read by the narrator when Tab lands on it, and shown as
+     * its tooltip. A button that is only a picture has nothing else to be known by. A client too
+     * old for names shows the button unnamed.
+     */
+    void nameButton(Identifier namespace, String id, String name);
+
+    /**
+     * What one player's button is called now, as {@link #setButtonGlyph} changes its face: for a
+     * switch, a name that says its state. Forgotten on disconnect.
+     */
+    void setButtonName(ServerPlayer player, Identifier namespace, String id, String name);
+
     void onButton(Identifier namespace, String id, Consumer<ServerPlayer> handler);
 
     /**
