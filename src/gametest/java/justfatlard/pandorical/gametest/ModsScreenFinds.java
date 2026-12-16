@@ -28,8 +28,8 @@ public final class ModsScreenFinds implements FabricClientGameTest {
 				if (mine == null) wrong.set("the client never reported Pandorical's licence, icon and links");
 				else if (!mine.icon().equals("pandorical:icon.png")) wrong.set("the client reported Pandorical's icon as '" + mine.icon() + "'");
 				else if (ours == null || !ours.license().equals("MIT")) wrong.set("the server read Pandorical's licence as " + (ours == null ? null : ours.license()));
-				else if (ours.links().stream().noneMatch(link -> link.label().equals("Homepage") && link.url().startsWith("https://github.com/")))
-					wrong.set("Pandorical's homepage is not among its links: " + ours.links());
+				else if (ours.links().stream().noneMatch(link -> link.label().equals("Source") && link.url().startsWith("https://github.com/")))
+					wrong.set("Pandorical's repository is not among its links as Source: " + ours.links());
 			});
 			check(wrong.get() == null, wrong.get());
 			// An icon at the jar's root, as Sodium keeps its own, which the game's resources cannot reach
