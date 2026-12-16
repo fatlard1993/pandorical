@@ -95,9 +95,9 @@ public final class Smoke {
 
 	private static final java.util.Set<String> described = new java.util.HashSet<>();
 
-	/** An em or en dash, or a hyphen standing between words as one. */
-	private static final java.util.regex.Pattern DASH =
-		java.util.regex.Pattern.compile("[\u2014\u2013]|[\\p{L}.,!?)\"'`*\\]]\\s+-\\s+[\\p{L}(\"'`\\[*]");
+	/** An em or en dash, or a hyphen standing as one between words or before what the game fills in. */
+	static final java.util.regex.Pattern DASH =
+		java.util.regex.Pattern.compile("[\u2014\u2013]|[\\p{L}.,!?)\"'`*\\]]\\s+-\\s+[\\p{L}(\"'`\\[*%]");
 
 		/** Words a name keeps small inside it, as in "Tome of Experience". */
 	private static final java.util.Set<String> SMALL_WORDS = java.util.Set.of(
