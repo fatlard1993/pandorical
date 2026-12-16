@@ -5,6 +5,19 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.49.6": [
+      "Where you are leaving from names another mod's world by its name, as the geode, where it gave the world's id.",
+      "The first time you find a kind of structure it is named as players know it, as Plains Village or Ocean Monument, where it gave its id in words.",
+      "What's new, asked for with nothing new, gives each mod the version its notes belong to, where it had said null to it.",
+      "What's new says the mods updated with nothing you would notice in one line after those that had something to tell, and a visit with nothing else new offers no notice.",
+      "A mod's menu can be worked with the keyboard: Tab and the arrows move between its buttons and text fields, Enter presses, and the narrator reads them.",
+      "A scrolling list in a mod's menu follows the keyboard: Tab and the arrows walk on past its edge and it scrolls to show the row.",
+      "A lock pick and any screen steered with the movement keys follow your own key bindings, and can be played with a controller.",
+      "A canvas can be painted with the keyboard: the arrows move a cell, Space paints it, Shift with the arrows paints as you go and Shift with Space picks its colour, and a controller steps across it a cell at a time.",
+      "A choice on the client settings page steps back with a right-click, a controller's second button or the left arrow, not only with Shift held.",
+      "Buttons mods put on your inventory can be named, and are reached with Tab, pressed with Enter and read by the narrator by that name.",
+      "A mod's buttons on your inventory stay when you join a server straight after leaving another."
+    ],
     "15.49.5": [
       "A mod's page calls its repository link Source on every mod, where it had said Homepage on some."
     ],
