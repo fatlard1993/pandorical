@@ -44,7 +44,7 @@ public final class SleepSettings {
 
 	private static void pace(SettingsApi.Group settings, String key, String label, SleepWorld.Choice<Integer> choice, SleepWorld.Choice<Boolean> on) {
 		settings.number(key, label, 0, 200, 5, choice.fallback())
-			.describe("Each extra tick of the night gives them this share of a tick")
+			.describe("100 keeps them up with the racing night; 0 leaves them at their usual pace while it races by")
 			.enabledWhen(player -> speeding(player) && SleepWorld.on(player.level().getServer(), on))
 			.backedBy(player -> SleepWorld.amount(player.level().getServer(), choice),
 				(player, pace) -> SleepWorld.choose(player.level().getServer(), choice, pace));
