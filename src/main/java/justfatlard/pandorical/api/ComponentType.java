@@ -241,6 +241,12 @@ public final class ComponentType {
      * keystrokes keep landing in it. Used by: text_input
      */
     public static final String PROP_FOCUSED = "focused";
+    /**
+     * The id of a button on the same screen that Enter presses while the field is being typed
+     * in, as a click on it would, so a form is sent from the keyboard without leaving the field.
+     * Used by: text_input
+     */
+    public static final String PROP_SUBMITS = "submits";
 
     // ItemIcon props
     /** Registry ID of the item to display, e.g. "minecraft:red_shrub". */

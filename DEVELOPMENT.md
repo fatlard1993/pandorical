@@ -321,7 +321,8 @@ the screen entirely: not drawn, not clickable, not a navigator target. It is how
 swaps one set of controls for another in place - build both at open time, hide one, flip
 them on a press - without reopening and losing whatever the player was carrying. A
 `text_input` being revealed usually wants `focused` (`PROP_FOCUSED`) sent with it, so the
-first keystroke lands without a click. `dim_slots` (`PROP_DIM_SLOTS`, `inventory_grid`)
+first keystroke lands without a click, and `submits` (`PROP_SUBMITS`) naming the screen's send
+button, so Enter in the field presses it. `dim_slots` (`PROP_DIM_SLOTS`, `inventory_grid`)
 names container slots to veil over their items, which is what a search result looks like:
 the server names the slots that did not match and the rest of the grid is what is left lit.
 

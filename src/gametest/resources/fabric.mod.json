@@ -103,7 +103,8 @@
 			"justfatlard.pandorical.gametest.PlayerListShowsFaces",
 			"justfatlard.pandorical.gametest.StagingLeftBehind",
 			"justfatlard.pandorical.gametest.MenuKeyHeld",
-			"justfatlard.pandorical.gametest.MouseButtonsBind"
+			"justfatlard.pandorical.gametest.MouseButtonsBind",
+			"justfatlard.pandorical.gametest.EnterSubmits"
 		]
 	},
 	"depends": {

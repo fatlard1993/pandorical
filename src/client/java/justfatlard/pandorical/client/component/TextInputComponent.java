@@ -118,6 +118,12 @@ public class TextInputComponent extends AbstractComponent {
         // game's own boxes do, and Tab always moves on, so the keyboard is never shut in a field.
         if (keyCode == InputConstants.KEY_TAB) return false;
         if (editBox != null && editBox.capturesInput()) {
+            String submits = parseString("submits", "");
+            if ((keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER)
+                    && !submits.isEmpty() && context.sendAction() != null) {
+                context.sendAction().accept(submits, Map.of("button", "0"));
+                return true;
+            }
             boolean handled = editBox.keyPressed(new KeyEvent(keyCode, scanCode, modifiers, false));
             // A focused field takes every key but escape, or the inventory key closes the screen.
             return handled || keyCode != InputConstants.KEY_ESCAPE;
