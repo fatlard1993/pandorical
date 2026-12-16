@@ -1,9 +1,7 @@
 package justfatlard.pandorical.house;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import justfatlard.pandorical.Pandorical;
+import justfatlard.pandorical.settings.ModCatalog;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
@@ -13,49 +11,56 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
-import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * What this server says in its own voice, from {@code config/pandorical/house.json}.
+ * What this server says in its own voice, from the {@code README.md} in its game directory: the readme of the pack it
+ * runs, which ender lays there, or one an operator writes.
  *
- * <p>Every other word a player reads on arrival is a mod's, written once for every server that runs
- * it. Some things only this server knows: what kind of place it is, where its web map lives, who to
- * ask for a password, that it moved to a new Minecraft last week. Without a place of their own they
- * end up said a hundred times over in every mod's notes, or not at all.
+ * <p>Every other word a player reads on arrival is a mod's, written once for every server that runs it. Some things
+ * only this server knows: what kind of place it is, where its web map lives, that it moved to a new Minecraft last
+ * week. Without a place of their own they end up said a hundred times over in every mod's notes, or not at all.
  *
  * <pre>{@code
- * {
- *   "name": "The house",
- *   "overview": ["Nothing here punishes you for playing."],
- *   "notes": { "2026-12-01": ["We moved to Minecraft 26.4."] },
- *   "mods": { "web-map-justfatlard": ["The map is at map.example.net."] },
- *   "groups": { "voicechat": "Together" }
- * }
+ * # The house
+ *
+ * Nothing here punishes you for playing.
+ *
+ * ## News
+ *
+ * - 2026-12-09: We moved to Minecraft 26.4.
+ *
+ * ## For server owners
+ *
+ * How to import the pack, which players never see.
  * }</pre>
  *
- * <p>The overview heads the brief. Notes are keyed by date, written year first so they sort as
- * written, and a returning player is shown the ones dated after their last visit, ahead of every
- * mod's. A mod's lines are said under its own overview in the brief, and a group files a mod under
- * a heading of the house's choosing, over whatever the mod chose. Both are keyed by mod id, which is
- * not always the name a mod goes by, so a key naming no loaded mod is logged at start.
+ * <p>Only what a player is shown of a mod's readme counts here too: everything above its {@code For server owners} or
+ * {@code Setting it up} section. Its title is the server's name, and the rest heads the brief. A {@code News} section's
+ * items, each starting with its date year first, are shown to a returning player who has not seen them yet, ahead of
+ * every mod's notes.
  *
- * <p>Read when the server starts, so an edit takes effect at the next restart. No file is a server
- * with nothing to add, and a file that will not read is logged and treated the same.
+ * <p>Read when the server starts, so an edit takes effect at the next restart. No readme is a server with nothing to
+ * add, and one that will not read is logged and treated the same.
  */
 public final class House {
 	private House() {}
 
-	/** What a server is called when its file gives it no name. */
+	/** What a server is called when its readme gives it no title. */
 	public static final String DEFAULT_NAME = "This server";
 
-	public record Data(String name, List<String> overview, NavigableMap<String, List<String>> notes,
-			Map<String, List<String>> mods, Map<String, String> groups) {
-		static final Data EMPTY = new Data(DEFAULT_NAME, List.of(), Collections.emptyNavigableMap(), Map.of(), Map.of());
+	/** The section of dated news. */
+	static final String NEWS_HEADING = "News";
+
+	private static final Pattern DATED = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})[:,]?\\s+(.+)$");
+
+	/** {@code undated} is the news items that gave no date, and so are said nowhere. */
+	public record Data(String name, List<String> overview, NavigableMap<String, List<String>> notes, List<String> undated) {
+		static final Data EMPTY = new Data(DEFAULT_NAME, List.of(), Collections.emptyNavigableMap(), List.of());
 
 		/** The newest note's date, or null with none. */
 		public @Nullable String latest() {
@@ -87,7 +92,7 @@ public final class House {
 	}
 
 	private static Path file() {
-		return FabricLoader.getInstance().getConfigDir().resolve("pandorical").resolve("house.json");
+		return FabricLoader.getInstance().getGameDir().resolve("README.md");
 	}
 
 	private static Data read() {
@@ -95,8 +100,8 @@ public final class House {
 		if (!Files.isRegularFile(file)) return Data.EMPTY;
 		try {
 			Data parsed = parse(Files.readString(file, StandardCharsets.UTF_8));
-			for (String id : strays(parsed, FabricLoader.getInstance()::isModLoaded))
-				Pandorical.LOGGER.warn("[pandorical] {} names {}, which is no loaded mod's id, so what it says of it is said nowhere", file, id);
+			for (String line : parsed.undated())
+				Pandorical.LOGGER.warn("[pandorical] {} has news with no date, so no player is shown it: {}", file, line);
 			return parsed;
 		} catch (Exception e) {
 			Pandorical.LOGGER.warn("[pandorical] could not read {}: {}", file, e.toString());
@@ -104,56 +109,30 @@ public final class House {
 		}
 	}
 
-	static Data parse(String text) {
-		JsonObject json = JsonParser.parseString(text).getAsJsonObject();
-		String name = json.has("name") && json.get("name").isJsonPrimitive() ? json.get("name").getAsString().strip() : "";
-
+	static Data parse(String markdown) {
+		String name = "";
+		List<String> overview = new ArrayList<>();
 		NavigableMap<String, List<String>> notes = new TreeMap<>();
-		if (json.has("notes") && json.get("notes").isJsonObject()) {
-			for (var entry : json.getAsJsonObject("notes").entrySet()) {
-				List<String> lines = lines(entry.getValue());
-				if (!lines.isEmpty()) notes.put(entry.getKey().strip(), lines);
+		List<String> undated = new ArrayList<>();
+		boolean news = false;
+		for (ModCatalog.Line line : ModCatalog.forPlayers(ModCatalog.flatten(markdown))) {
+			String text = line.text().strip();
+			if (line.kind() == ModCatalog.Kind.HEADING) {
+				if (line.level() == 1 && name.isEmpty()) name = text;
+				else news = line.level() <= 2 && text.equalsIgnoreCase(NEWS_HEADING);
+				continue;
 			}
-		}
-
-		Map<String, List<String>> mods = new LinkedHashMap<>();
-		if (json.has("mods") && json.get("mods").isJsonObject()) {
-			for (var entry : json.getAsJsonObject("mods").entrySet()) {
-				List<String> lines = lines(entry.getValue());
-				if (!lines.isEmpty()) mods.put(entry.getKey().strip(), lines);
+			if (text.isEmpty() || line.kind() == ModCatalog.Kind.RULE) continue;
+			if (!news) {
+				overview.add(text);
+				continue;
 			}
+			Matcher dated = DATED.matcher(text);
+			if (dated.matches()) notes.computeIfAbsent(dated.group(1), date -> new ArrayList<>()).add(dated.group(2).strip());
+			else undated.add(text);
 		}
-
-		Map<String, String> groups = new LinkedHashMap<>();
-		if (json.has("groups") && json.get("groups").isJsonObject()) {
-			for (var entry : json.getAsJsonObject("groups").entrySet()) {
-				if (!entry.getValue().isJsonPrimitive()) continue;
-				String group = entry.getValue().getAsString().strip();
-				if (!group.isEmpty()) groups.put(entry.getKey().strip(), group);
-			}
-		}
-
-		return new Data(name.isEmpty() ? DEFAULT_NAME : name, lines(json.get("overview")),
-			Collections.unmodifiableNavigableMap(notes), Map.copyOf(mods), Map.copyOf(groups));
-	}
-
-	/** The keys under mods and groups that name no mod this game has loaded. */
-	static List<String> strays(Data house, Predicate<String> loaded) {
-		return java.util.stream.Stream.concat(house.mods().keySet().stream(), house.groups().keySet().stream())
-			.distinct().filter(id -> !loaded.test(id)).sorted().toList();
-	}
-
-	/** One string, or an array of them, as the mods' own files take them. */
-	private static List<String> lines(@Nullable JsonElement element) {
-		List<String> out = new ArrayList<>();
-		if (element == null || element.isJsonNull()) return out;
-		if (element.isJsonArray()) {
-			for (JsonElement each : element.getAsJsonArray()) {
-				if (each.isJsonPrimitive() && !each.getAsString().isBlank()) out.add(each.getAsString().strip());
-			}
-		} else if (element.isJsonPrimitive() && !element.getAsString().isBlank()) {
-			out.add(element.getAsString().strip());
-		}
-		return List.copyOf(out);
+		notes.replaceAll((date, lines) -> List.copyOf(lines));
+		return new Data(name.isEmpty() ? DEFAULT_NAME : name, List.copyOf(overview),
+			Collections.unmodifiableNavigableMap(notes), List.copyOf(undated));
 	}
 }

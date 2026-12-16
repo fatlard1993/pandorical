@@ -42,7 +42,7 @@ public interface BriefApi {
 	 * The heading your mod is listed under, such as "Building" or "Getting around". Named headings
 	 * come first, by name; a mod with an overview and no heading is listed under "More", and one
 	 * with no overview under "Under the hood". The {@code group} in {@code pandorical.changelog.json}
-	 * says the same without code; a server's {@code house.json} can move a mod under another.
+	 * says the same without code.
 	 *
 	 * @param modId your mod's id, as its {@code fabric.mod.json} gives it
 	 * @param group the heading, as players will read it

@@ -142,18 +142,12 @@ public final class Brief implements BriefApi {
 		List<Entry> out = new ArrayList<>();
 		for (ModCatalog.ModInfo mod : ModCatalog.all()) {
 			List<String> lines = overviews.get(mod.id());
-			var house = justfatlard.pandorical.house.House.get();
-			String group = house.groups().getOrDefault(mod.id(), groups.get(mod.id()));
+			String group = groups.get(mod.id());
 			if (lines == null) {
 				String summary = mod.description() == null ? "" : mod.description().strip();
 				if (summary.isEmpty()) continue;
 				lines = List.of(summary);
 				if (group == null) group = UNDER_THE_HOOD;
-			}
-			List<String> local = house.mods().get(mod.id());
-			if (local != null) {
-				lines = new ArrayList<>(lines);
-				lines.addAll(local);
 			}
 			out.add(new Entry(mod.id(), mod.name(), lines, group == null ? MORE : group));
 		}

@@ -180,22 +180,25 @@ For a crash nobody can reproduce, rename the jar so its name contains `diagnosti
 
 ### Speaking for your server
 
-`config/pandorical/house.json` is the server's own voice, read when it starts. Everything else a player reads on arrival is a mod's, written once for every server that runs it; this is for what only yours knows.
+The `README.md` in your server's folder is its own voice, read when it starts. Everything else a player reads on arrival is a mod's, written once for every server that runs it; this is for what only yours knows. A server that follows an ender pack gets the pack's readme there on its own.
 
-```json
-{
-  "name": "The house",
-  "overview": ["Nothing here punishes you for playing."],
-  "notes": { "2026-12-01": ["We moved to Minecraft 26.4."] },
-  "mods": { "web-map": ["The map is at map.example.net."] },
-  "groups": { "simple-voice-chat": "Together" }
-}
+```markdown
+# The house
+
+Nothing here punishes you for playing. The map is at map.example.net.
+
+## News
+
+- 2026-12-09: We moved to Minecraft 26.4.
+
+## For server owners
+
+How to join and run the pack: players never see this part.
 ```
 
-- `overview` heads the brief, under `name`.
-- `notes` are news, keyed by date and written year first so they sort as written. A returning player is shown the ones dated after their last visit, ahead of every mod's.
-- `mods` adds lines of your own under a mod's overview in the brief: where your map is, who to ask for the teleport menu.
-- `groups` files a mod under a heading of your choosing, over the one it chose.
+- Players are shown what a mod's readme shows them: everything above `For server owners` (or `Setting it up`).
+- The title is the server's name, and the text under it heads the brief.
+- Each `News` item starts with its date, year first. A returning player is shown the ones dated after their last visit, ahead of every mod's.
 
 ### Works with other mods
 

@@ -166,7 +166,7 @@ public final class Changelog implements ChangelogApi {
 		}
 	}
 
-	/** HOUSE is the server's own news, from its house file, ahead of any mod's. */
+	/** HOUSE is the server's own news, from its readme, ahead of any mod's. */
 	public enum Kind { HOUSE, ADDED, UPDATED, REMOVED }
 
 	/**

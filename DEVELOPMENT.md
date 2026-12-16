@@ -1489,12 +1489,12 @@ player installs and tunes it, so it puts the same text under `## Setting it up`,
 Either heading is matched at level one or two, whatever its case; a `###` of the same words is
 part of the play.
 
-**The server's own word.** `config/pandorical/house.json` lets whoever runs a server speak before
-the mods do: a `name` and `overview` at the head of the brief, dated `notes` shown ahead of every
-mod's in what changed, lines of its own under any mod's overview (`mods`), and `groups` to move a
-mod under another heading. It is read when the server starts; the README's For server owners
-section has its shape. Nothing a mod declares can say what only the server knows, so this is not
-an API: it is the operator's file.
+**The server's own word.** The `README.md` in a server's game directory lets whoever runs it speak
+before the mods do, cut at the same heading a mod's readme is: its title and text head the brief,
+and the dated items of a `News` section are shown ahead of every mod's in what changed. ender lays
+a followed pack's readme there, so a pack speaks for the servers that run it. It is read when the
+server starts; the README's For server owners section has its shape. Nothing a mod declares can say
+what only the server knows, so this is not an API: it is the operator's file.
 
 ## A pack on loan
 
