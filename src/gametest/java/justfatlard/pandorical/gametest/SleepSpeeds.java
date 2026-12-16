@@ -50,7 +50,9 @@ public final class SleepSpeeds implements FabricClientGameTest {
 			ServerPlayer ann = server.computeOnServer(s -> join(s, "Ann"));
 			sleep(server, connection, bed);
 			String told = "";
-			for (int i = 0; i < 80 && told.isEmpty(); i++) {
+			// Waited for by what it says: in a client shared with other mods' tests the action bar
+			// can still hold another's message, such as a chest's lock, when the sleeper lies down.
+			for (int i = 0; i < 80 && !told.contains("asleep"); i++) {
 				context.waitTick();
 				told = context.computeOnClient(SleepSpeeds::actionBar);
 			}
