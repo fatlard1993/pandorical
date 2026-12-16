@@ -83,11 +83,7 @@ final class WhatsNewScreen {
 		StringBuilder text = new StringBuilder();
 		for (Changelog.Change change : changes) {
 			if (change.kind() != kind) continue;
-			String versions = switch (change.kind()) {
-				case HOUSE, ADDED -> change.to();
-				case REMOVED -> "was " + change.from();
-				case UPDATED -> change.from() + " to " + change.to();
-			};
+			String versions = change.versions();
 			text.append('\n').append(change.name()).append(" (").append(versions).append(')');
 			for (String line : change.lines()) text.append("\n  - ").append(line);
 		}
@@ -242,11 +238,7 @@ final class WhatsNewScreen {
 
 		/** The versions, which is all there is to say when the mod said nothing. */
 		private String versions() {
-			return switch (change.kind()) {
-				case HOUSE, ADDED -> change.to();
-				case REMOVED -> "was " + change.from();
-				case UPDATED -> change.from() + " to " + change.to();
-			};
+			return change.versions();
 		}
 	}
 }

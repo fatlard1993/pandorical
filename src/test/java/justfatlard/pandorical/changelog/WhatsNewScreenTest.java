@@ -1,5 +1,6 @@
 package justfatlard.pandorical.changelog;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +14,14 @@ import justfatlard.pandorical.protocol.ComponentDef;
 import org.junit.jupiter.api.Test;
 
 class WhatsNewScreenTest {
+
+	@Test
+	void aModAskedForWithNothingNewSaysOnlyTheVersionItsNotesBelongTo() {
+		var latest = new Changelog.Change(Changelog.Kind.UPDATED, "mod", "Mod", null, "1.3.2", List.of("A note"));
+		assertEquals("1.3.2", latest.versions());
+		var moved = new Changelog.Change(Changelog.Kind.UPDATED, "mod", "Mod", "1.3.1", "1.3.2", List.of());
+		assertEquals("1.3.1 to 1.3.2", moved.versions());
+	}
 
 	/** A day the whole suite released: every mod moved on, each with a few notes. */
 	private static List<Changelog.Change> releaseDay(int mods, int notes) {

@@ -155,7 +155,16 @@ public final class Changelog implements ChangelogApi {
 	}
 
 	/** One mod's worth of news. */
-	public record Change(Kind kind, String modId, String name, String from, String to, List<String> lines) {}
+	public record Change(Kind kind, String modId, String name, String from, String to, List<String> lines) {
+		/** The versions it spans, which is all there is to say when the mod said nothing. */
+		public String versions() {
+			return switch (kind) {
+				case HOUSE, ADDED -> to;
+				case REMOVED -> "was " + from;
+				case UPDATED -> from == null ? to : from + " to " + to;
+			};
+		}
+	}
 
 	/** HOUSE is the server's own news, from its house file, ahead of any mod's. */
 	public enum Kind { HOUSE, ADDED, UPDATED, REMOVED }
