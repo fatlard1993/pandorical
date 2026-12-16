@@ -106,7 +106,7 @@ public class VirtualResourcePack implements PackResources {
                 for (var ctor : ctors) {
                     if (ctor.getParameterCount() == 2) {
                         ctor.setAccessible(true);
-                        var desc = Component.literal("Pandorical synced assets");
+                        var desc = Component.literal("How the mods Pandorical draws look and sound");
                         var range = new InclusiveRange<>(46, 46);
                         return (T) ctor.newInstance(desc, range);
                     }
@@ -120,7 +120,7 @@ public class VirtualResourcePack implements PackResources {
     @Override
     public PackLocationInfo location() {
         return new PackLocationInfo(PACK_ID,
-            Component.literal("Pandorical Virtual Assets"),
+            Component.literal("Pandorical"),
             PackSource.BUILT_IN,
             Optional.empty());
     }

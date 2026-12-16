@@ -742,7 +742,7 @@ public class ContentManager {
                     };
 
                     var metadata = new Pack.Metadata(
-                        Component.literal("Pandorical synced assets"),
+                        Component.literal("How the mods Pandorical draws look and sound"),
                         PackCompatibility.COMPATIBLE,
                         FeatureFlags.DEFAULT_FLAGS,
                         List.of()
