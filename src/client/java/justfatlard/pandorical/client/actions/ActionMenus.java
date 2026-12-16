@@ -370,6 +370,7 @@ public final class ActionMenus {
 	private static final String VIEWS_ID = "pandorical:views";
 	private static final Map<String, String> BUILT_IN_ICONS = Map.of(
 		"pandorical:server", "minecraft:beacon",
+		"pandorical:keys", "minecraft:tripwire_hook",
 		"pandorical:game", "minecraft:grass_block");
 
 	/**

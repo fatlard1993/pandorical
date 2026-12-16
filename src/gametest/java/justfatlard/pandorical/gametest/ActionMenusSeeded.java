@@ -48,16 +48,28 @@ public final class ActionMenusSeeded implements FabricClientGameTest {
 				"the first-page buttons arrived as a menu of their own");
 
 			// The menus on the first page: the top menu first, though its name sorts last; the rest
-			// by name; then Server and Game, last.
+			// by name; then Server, Keys and Game, last.
 			List<String> opened = context.computeOnClient(client -> ActionMenus.menuById("pandorical:menus").buttons.stream()
 				.filter(entry -> ActionMenus.MENU.equals(entry.type)).map(entry -> entry.menu).toList());
 			check(opened.size() >= 4 && opened.getFirst().equals(ActionMenuProbe.TOP_MENU_ID),
 				"the top menu does not lead the first page: " + opened);
-			check(opened.subList(opened.size() - 2, opened.size()).equals(List.of("pandorical:server", "pandorical:game")),
-				"Server and Game are not last on the first page: " + opened);
-			List<String> middle = context.computeOnClient(client -> opened.subList(1, opened.size() - 2).stream()
+			check(opened.subList(opened.size() - 3, opened.size()).equals(List.of("pandorical:server", "pandorical:keys", "pandorical:game")),
+				"Server, Keys and Game are not last on the first page: " + opened);
+			List<String> middle = context.computeOnClient(client -> opened.subList(1, opened.size() - 3).stream()
 				.map(id -> ActionMenus.menuById(id).name.toLowerCase(java.util.Locale.ROOT)).toList());
 			check(middle.equals(middle.stream().sorted().toList()), "the mods' menus are not in order of name: " + middle);
+
+			// Every claimed keybind is on Keys, promoted or not, and each presses its pool slot: the
+			// notice tray's key is promoted nowhere, so this is the only button for it.
+			List<String> keys = context.computeOnClient(client -> ActionMenus.menuById("pandorical:keys").buttons.stream()
+				.map(entry -> entry.label + "=" + entry.type + ":" + entry.keyMapping).toList());
+			check(keys.stream().anyMatch(key -> key.startsWith("Point at something=" + ActionMenus.KEY + ":key.pandorical.action")),
+				"the promoted Point key is not on Keys: " + keys);
+			check(keys.stream().anyMatch(key -> key.startsWith("Open notices=" + ActionMenus.KEY + ":key.pandorical.action")),
+				"the notice tray's key, which nobody promoted, is not on Keys: " + keys);
+			check(context.computeOnClient(client -> ActionMenus.menuById("pandorical:menus").buttons.stream()
+					.anyMatch(entry -> "pandorical:keys".equals(entry.menu) && entry.icon.equals("minecraft:tripwire_hook"))),
+				"Keys does not wear its tripwire hook on Menus");
 
 			// The server's menu opens with Pandorical's own: the brief, what's new and the mods screen.
 			List<String> serverMenu = context.computeOnClient(client -> ActionMenus.menuById("pandorical:server").buttons.stream()

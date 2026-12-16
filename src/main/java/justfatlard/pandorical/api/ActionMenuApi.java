@@ -103,7 +103,9 @@ public interface ActionMenuApi {
      *
      * <p>Only worth doing for a key somebody might not have bound, or might not remember they
      * have: an action menu is for the corners of the game, and a key you press constantly is
-     * already faster than any menu. Claiming a keybind does not put it here; this does.
+     * already faster than any menu. Every claimed keybind is on the Keys menu, for a player with
+     * no key for it, such as one on a controller; this puts it on the server's menu as well, and
+     * gives it its icon in both.
      *
      * @param keybindId the id passed to {@link KeybindApi#register}
      * @param icon      an item id drawn on the button

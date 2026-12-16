@@ -26,6 +26,9 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 	/** Stable, because the client remembers by it. Never change it. */
 	private static final String SERVER_MENU_ID = "pandorical:server";
 	private static final String SERVER_MENU_NAME = "Server";
+	/** Stable, because the client remembers by it. Never change it. */
+	private static final String KEYS_MENU_ID = "pandorical:keys";
+	private static final String KEYS_MENU_NAME = "Keys";
 
 	/** What a keybind button wears when its mod has not said. A compass points at nothing. */
 	private static final String DEFAULT_ICON = "minecraft:compass";
@@ -168,6 +171,24 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 	}
 
 	/**
+	 * Every keybind a mod claimed, each a button that presses it, apart from the server's menu.
+	 *
+	 * <p>The server's menu stays the few a mod put forward, but a keybind past the pool's first
+	 * slots has no default key and no controller button, and for a player on a pad a menu is the
+	 * only way to press it at all. So every one is here, in a menu of its own, where it costs the
+	 * keyboard player nothing.
+	 */
+	private ActionMenusS2C.Menu keysMenu() {
+		List<ActionMenusS2C.Button> buttons = new ArrayList<>();
+		for (KeybindPool.Claim claim : KeybindPool.INSTANCE.claims()) {
+			buttons.add(new ActionMenusS2C.Button(icon(promotedKeybinds.get(claim.id())), claim.displayName(), "",
+				"key.pandorical.action" + (claim.slot() + 1)));
+		}
+		if (buttons.size() > MAX_BUTTONS) buttons = buttons.subList(0, MAX_BUTTONS);
+		return new ActionMenusS2C.Menu(KEYS_MENU_ID, KEYS_MENU_NAME, "", buttons);
+	}
+
+	/**
 	 * The game's own, which every client has whether the server runs one mod or none.
 	 *
 	 * <p>Only the corners: things worth reaching for and not worth a key of their own. Inventory,
@@ -216,6 +237,8 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 		menus.addAll(rest);
 		ActionMenusS2C.Menu server = serverMenu();
 		if (!server.buttons().isEmpty()) menus.add(server);
+		ActionMenusS2C.Menu keys = keysMenu();
+		if (!keys.buttons().isEmpty()) menus.add(keys);
 		menus.add(gameMenu());
 
 		if (menus.isEmpty()) return;
