@@ -2491,6 +2491,11 @@ Citadel", shown the first time someone finds one. Pandorical names the game's ow
 its test fails for any of those left without a name. `EveryModNamed`, among Pandorical's own
 tests, checks every mod loaded, which in `mc-smoke`'s one client is the whole suite.
 
+A name is in Title Case, as every name in the game is: "Owl Plushie", not "Owl plushie", with "of",
+"the" and the like kept small inside it. `Smoke.run` and `EveryModNamed` fail a mod's item, block,
+creature, effect, biome or structure name that is not; a world's name is written to stand
+mid-sentence ("the geode") and is let be.
+
 Once a world has built the game's commands, it fails too when one of the mod's commands has nothing
 said of it, by the command or any of its subcommands, through `PandoricalApi.commandHelp()`: the
 mod's page in the mod menu would list it with no word of what it is for. A mod that does not know

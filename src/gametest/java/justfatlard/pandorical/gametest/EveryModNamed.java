@@ -34,6 +34,15 @@ public final class EveryModNamed implements FabricClientGameTest {
 			throw new AssertionError("No name in any lang file for " + String.join(", ", unnamed)
 				+ ": the game shows the raw key wherever it names a thing without its stack, as Block Tip and the statistics screen do, and a world, biome or structure reads as its id");
 		}
+		List<String> lowercased = new ArrayList<>();
+		for (var mod : FabricLoader.getInstance().getAllMods()) {
+			String id = mod.getMetadata().getId();
+			if (!ModCatalog.isPlumbing(id)) lowercased.addAll(Smoke.lowercased(id));
+		}
+		if (!lowercased.isEmpty()) {
+			throw new AssertionError("Names not in Title Case: " + String.join(", ", lowercased)
+				+ ": every name in the game capitalizes its words, as Owl Plushie");
+		}
 		List<String> dashed = new ArrayList<>();
 		for (var mod : FabricLoader.getInstance().getAllMods()) {
 			String id = mod.getMetadata().getId();

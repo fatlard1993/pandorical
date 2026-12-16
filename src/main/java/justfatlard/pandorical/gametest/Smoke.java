@@ -99,7 +99,47 @@ public final class Smoke {
 	private static final java.util.regex.Pattern DASH =
 		java.util.regex.Pattern.compile("[\u2014\u2013]|[\\p{L}.,!?)\"'`*\\]]\\s+-\\s+[\\p{L}(\"'`\\[*]");
 
+		/** Words a name keeps small inside it, as in "Tome of Experience". */
+	private static final java.util.Set<String> SMALL_WORDS = java.util.Set.of(
+		"a", "an", "the", "of", "to", "in", "on", "and", "or", "for", "with", "by", "at", "as", "from");
+	private static final java.util.regex.Pattern NAME_KEY =
+		java.util.regex.Pattern.compile("(item|block|entity|effect|biome|structure)\\.[^.]+\\.[^.]+");
+
 	/**
+	 * The names in the mod's own English lang file not in Title Case, as every name in the game is:
+	 * "Owl Plushie", not "Owl plushie". Items, blocks, creatures, effects, biomes and structures; a
+	 * world's name is not among them, as it is written to stand mid-sentence ("the geode").
+	 */
+	public static List<String> lowercased(String modId) {
+		var mod = FabricLoader.getInstance().getModContainer(modId);
+		if (mod.isEmpty()) return List.of();
+		List<String> out = new java.util.ArrayList<>();
+		for (String space : new java.util.LinkedHashSet<>(List.of(modId, modId.replaceFirst("-justfatlard$", "")))) {
+			var file = mod.get().findPath("assets/" + space + "/lang/en_us.json");
+			if (file.isEmpty()) continue;
+			try (var reader = java.nio.file.Files.newBufferedReader(file.get())) {
+				var json = com.google.gson.JsonParser.parseReader(reader);
+				if (!json.isJsonObject()) continue;
+				for (var entry : json.getAsJsonObject().entrySet()) {
+					if (!entry.getValue().isJsonPrimitive() || !NAME_KEY.matcher(entry.getKey()).matches()) continue;
+					String name = entry.getValue().getAsString();
+					String[] words = name.trim().split("\\s+");
+					for (int i = 0; i < words.length; i++) {
+						String word = words[i].replaceFirst("^[(\"']+", "");
+						if (word.isEmpty() || !Character.isLowerCase(word.charAt(0))) continue;
+						if (i > 0 && SMALL_WORDS.contains(word.toLowerCase(java.util.Locale.ROOT))) continue;
+						out.add(entry.getKey() + " \"" + name + "\"");
+						break;
+					}
+				}
+			} catch (java.io.IOException | RuntimeException unread) {
+				out.add(file.get() + " could not be read: " + unread.getMessage());
+			}
+		}
+		return out;
+	}
+
+/**
 	 * The entries of the mod's own English lang file, the notes of its changelog and the lines of its
 	 * README outside code that join with a dash, which the suite's text does not: a colon, a comma or
 	 * a full stop does it plainly. Read from the mod's files, under its id and its id without
@@ -288,6 +328,11 @@ public final class Smoke {
 			if (!unnamed.isEmpty()) {
 				throw new AssertionError(modId + " has no name in its lang file for " + String.join(", ", unnamed)
 					+ ": the game shows the raw key wherever it names a thing without its stack, as Block Tip and the statistics screen do, and a world, biome or structure reads as its id");
+			}
+			List<String> lowercased = lowercased(modId);
+			if (!lowercased.isEmpty()) {
+				throw new AssertionError(modId + " names things not in Title Case: " + String.join(", ", lowercased)
+					+ ": every name in the game capitalizes its words, as Owl Plushie");
 			}
 			List<String> dashed = dashed(modId);
 			if (!dashed.isEmpty()) {
