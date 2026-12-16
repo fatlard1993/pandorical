@@ -188,6 +188,11 @@ public final class KeybindManager {
 		return false;
 	}
 
+	/** The pool slots this server has given a meaning, lowest first. */
+	public static List<Integer> claimedSlots() {
+		return claimedSlots.stream().sorted().toList();
+	}
+
 	public static KeyMapping poolMapping(int slot) {
 		return slot >= 0 && slot < MAX_SLOTS ? pool[slot] : null;
 	}
