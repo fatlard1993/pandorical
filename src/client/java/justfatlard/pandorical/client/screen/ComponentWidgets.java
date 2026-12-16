@@ -1,5 +1,7 @@
 package justfatlard.pandorical.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,14 +11,18 @@ import justfatlard.pandorical.client.component.PandoricalComponent;
 import justfatlard.pandorical.client.component.ScrollPanelComponent;
 import justfatlard.pandorical.client.component.TextInputComponent;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
+import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 
@@ -33,28 +39,37 @@ import net.minecraft.network.chat.Component;
  * <p>Kept in step every frame, since components slide into place, scroll, hide and change their
  * labels. Stand-ins are added once, in tree order, which is the order Tab walks; one whose
  * component is hidden or scrolled out of reach is hidden too, rather than removed, so the order
- * holds when it comes back.
+ * holds when it comes back. Focus moved onto one scrolled out of reach scrolls its panels until it
+ * is in view, so a list is walked by keyboard to its end; see {@link #navigate}.
  */
 final class ComponentWidgets {
     private final Map<PandoricalComponent, AbstractWidget> widgets = new IdentityHashMap<>();
+    /** Stand-ins hidden only because their panels have them scrolled out, with those panels, innermost first. */
+    private final Map<AbstractWidget, Scrolled> scrolledOut = new IdentityHashMap<>();
     private List<PandoricalComponent> roots = List.of();
+
+    private record Scrolled(PandoricalComponent component, List<ScrollPanelComponent> panels) {}
 
     /** After a rebuild: the screen has dropped its old widgets, and the new tree gets new ones. */
     void reset(List<PandoricalComponent> roots) {
         widgets.clear();
+        scrolledOut.clear();
         this.roots = roots;
     }
 
     void sync(Screen screen, Consumer<AbstractWidget> addWidget) {
         for (AbstractWidget widget : widgets.values()) widget.setVisible(false);
-        for (PandoricalComponent root : roots) walk(root, 0, null, addWidget);
+        scrolledOut.clear();
+        for (PandoricalComponent root : roots) walk(root, 0, null, List.of(), addWidget);
         followTextFocus(screen);
     }
 
-    private void walk(PandoricalComponent component, int scrollShift, int[] clip, Consumer<AbstractWidget> addWidget) {
+    private void walk(PandoricalComponent component, int scrollShift, int[] clip,
+                      List<ScrollPanelComponent> panels, Consumer<AbstractWidget> addWidget) {
         if (!component.isVisible()) return;
         int drawnY = component.getY() - scrollShift;
         boolean reachable = inside(clip, component, drawnY);
+        AbstractWidget stoodIn = null;
 
         if (component instanceof ButtonComponent button) {
             ButtonWidget widget = (ButtonWidget) widgets.computeIfAbsent(component, c -> {
@@ -66,6 +81,7 @@ final class ComponentWidgets {
             widget.active = button.isNavigable();
             widget.setVisible(reachable);
             widget.setMessage(button.spokenName());
+            if (button.isNavigable()) stoodIn = widget;
         } else if (component instanceof TextInputComponent input && input.box() != null) {
             AbstractWidget box = widgets.computeIfAbsent(component, c -> {
                 addWidget.accept(input.box());
@@ -73,17 +89,65 @@ final class ComponentWidgets {
             });
             input.drawnShift(scrollShift);
             box.setVisible(reachable);
+            stoodIn = box;
         }
+        if (stoodIn != null && !reachable && !panels.isEmpty()) scrolledOut.put(stoodIn, new Scrolled(component, panels));
 
         int childShift = scrollShift;
         int[] childClip = clip;
+        List<ScrollPanelComponent> childPanels = panels;
         if (component instanceof ScrollPanelComponent panel) {
             childShift = scrollShift + panel.scrollPixels();
             childClip = panel.getClipBounds();
+            childPanels = new ArrayList<>(panels.size() + 1);
+            childPanels.add(panel);
+            childPanels.addAll(panels);
         }
         for (PandoricalComponent child : component.getChildren()) {
-            walk(child, childShift, childClip, addWidget);
+            walk(child, childShift, childClip, childPanels, addWidget);
         }
+    }
+
+    /**
+     * Tab or an arrow key, asked before the screen moves focus: if the move would land on a stand-in
+     * scrolled out of its panel, its panels scroll it into view and focus goes there.
+     *
+     * <p>The game's own focus walk decides where the move goes, with the scrolled-out stand-ins shown
+     * for that one question and hidden again after, so Tab keeps tree order and the arrows keep the
+     * game's geometry. They are not left shown: a gamepad navigator, which moves the pointer onto
+     * every widget it can see, would land outside the panel, where a click reaches nothing.
+     */
+    boolean navigate(Screen screen, KeyEvent event, Consumer<AbstractWidget> addWidget, Consumer<ComponentPath> changeFocus) {
+        if (scrolledOut.isEmpty()) return false;
+        FocusNavigationEvent move = switch (event.key()) {
+            case InputConstants.KEY_TAB -> new FocusNavigationEvent.TabNavigation(!event.hasShiftDown());
+            case InputConstants.KEY_LEFT -> new FocusNavigationEvent.ArrowNavigation(ScreenDirection.LEFT);
+            case InputConstants.KEY_RIGHT -> new FocusNavigationEvent.ArrowNavigation(ScreenDirection.RIGHT);
+            case InputConstants.KEY_UP -> new FocusNavigationEvent.ArrowNavigation(ScreenDirection.UP);
+            case InputConstants.KEY_DOWN -> new FocusNavigationEvent.ArrowNavigation(ScreenDirection.DOWN);
+            default -> null;
+        };
+        if (move == null) return false;
+
+        scrolledOut.keySet().forEach(widget -> widget.setVisible(true));
+        ComponentPath path;
+        try {
+            path = screen.nextFocusPath(move);
+        } finally {
+            scrolledOut.keySet().forEach(widget -> widget.setVisible(false));
+        }
+        Scrolled target = path == null ? null : scrolledOut.get(path.leafComponent());
+        if (target == null) return false;
+
+        for (ScrollPanelComponent panel : target.panels()) {
+            panel.reveal(target.component().getY(), target.component().getY() + target.component().getHeight());
+        }
+        sync(screen, addWidget);
+        if (!path.leafComponent().isFocused()) {
+            ((AbstractWidget) path.leafComponent()).setVisible(true);
+            changeFocus.accept(path);
+        }
+        return true;
     }
 
     /**

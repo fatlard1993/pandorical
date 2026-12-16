@@ -1806,7 +1806,9 @@ Two things make up for that.
 For the keyboard, each button and text field is also a widget in `Screen.children()`, kept
 over where it is drawn every frame (`ComponentWidgets`). Tab and the arrow keys walk them in
 tree order, Enter or Space presses a button through the same path a click at its centre takes,
-and a white outline and the button's tooltip show which one has focus. The narrator reads a
+and a white outline and the button's tooltip show which one has focus. A move onto one scrolled
+out of its scroll panel scrolls the panel until it is in view, so a list is walked to its end;
+the game's own focus walk still picks where the move goes. The narrator reads a
 button's label, or its tooltip when it is a picture with none. A text field's own `EditBox`
 is the widget, so focusing it by click, Tab or the arrows makes it the screen's focus: it
 takes typing once Enter opens it, as the game's own fields do, Tab always moves on out of it,

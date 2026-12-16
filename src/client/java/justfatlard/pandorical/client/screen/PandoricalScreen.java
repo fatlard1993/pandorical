@@ -84,6 +84,9 @@ public class PandoricalScreen extends Screen implements NavigableScreen {
         if (components.keyPressed(event)) {
             return true;
         }
+        if (components.navigate(this, event, this::addWidget, this::changeFocus)) {
+            return true;
+        }
         return super.keyPressed(event);
     }
 

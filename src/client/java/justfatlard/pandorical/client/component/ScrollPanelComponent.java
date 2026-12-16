@@ -85,15 +85,32 @@ public class ScrollPanelComponent extends AbstractComponent {
         int steps = (int) pending;
         if (steps == 0) return true;
         pending -= steps;
-        int newOffset = Math.clamp(scrollOffset + steps, 0, totalItems - visibleItems);
-        if (newOffset != scrollOffset) {
-            scrollOffset = newOffset;
-            if (context != null && context.sendAction() != null) {
-                context.sendAction().accept(id, Map.of(
-                    "scroll_offset", String.valueOf(scrollOffset)
-                ));
-            }
-        }
+        scrollTo(scrollOffset + steps);
         return true;
+    }
+
+    /**
+     * Scrolls the least that brings a child spanning {@code top} to {@code bottom}, in built
+     * positions, inside the panel: for keyboard focus moving onto one scrolled out of view.
+     */
+    public void reveal(int top, int bottom) {
+        if (itemHeight <= 0) return;
+        int shift = scrollPixels();
+        if (top - shift < y) {
+            scrollTo(Math.floorDiv(top - y, itemHeight));
+        } else if (bottom - shift > y + height) {
+            scrollTo(Math.ceilDiv(bottom - y - height, itemHeight));
+        }
+    }
+
+    private void scrollTo(int offset) {
+        int newOffset = Math.clamp(offset, 0, Math.max(0, totalItems - visibleItems));
+        if (newOffset == scrollOffset) return;
+        scrollOffset = newOffset;
+        if (context != null && context.sendAction() != null) {
+            context.sendAction().accept(id, Map.of(
+                "scroll_offset", String.valueOf(scrollOffset)
+            ));
+        }
     }
 }

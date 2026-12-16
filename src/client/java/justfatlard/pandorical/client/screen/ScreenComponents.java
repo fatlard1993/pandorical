@@ -42,6 +42,13 @@ final class ScreenComponents {
         widgets.sync(screen, addWidget);
     }
 
+    /** Before the screen moves focus: whether it moved onto something its panels scrolled into view. */
+    boolean navigate(Screen screen, KeyEvent event,
+                     java.util.function.Consumer<net.minecraft.client.gui.components.AbstractWidget> addWidget,
+                     java.util.function.Consumer<net.minecraft.client.gui.ComponentPath> changeFocus) {
+        return widgets.navigate(screen, event, addWidget, changeFocus);
+    }
+
     void renderFocus(Screen screen, GuiGraphicsExtractor graphics) {
         widgets.renderFocus(screen, graphics);
     }
