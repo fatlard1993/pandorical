@@ -143,11 +143,8 @@ public final class ClientSettingsScreen extends Screen {
 			case "choice" -> {
 				List<String> ids = new ArrayList<>(item.options.keySet());
 				String shown = item.options.getOrDefault(item.value(), item.value());
-				yield List.of(Button.builder(Component.literal(shown), b -> {
-					int at = ids.indexOf(item.value());
-					int step = com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT) ? -1 : 1;
-					change(item, ids.get(Math.floorMod(at + step, ids.size())));
-				}).bounds(x, y, CONTROL_W, 20).build());
+				yield List.of(new ChoiceButton(x, y, CONTROL_W, Component.literal(shown),
+					step -> change(item, ids.get(Math.floorMod(ids.indexOf(item.value()) + step, ids.size())))));
 			}
 			case "number", "decimal" -> {
 				EditBox box = field(item, item.key, x + 22, y, CONTROL_W - 44, item.value());
@@ -354,5 +351,52 @@ public final class ClientSettingsScreen extends Screen {
 	@Override
 	public void onClose() {
 		minecraft.gui.setScreen(parent);
+	}
+
+	/**
+	 * A choice that steps both ways from any hands: a click or Enter forward, Shift with either
+	 * backward, a right-click backward (a pad's second button), and the left and right arrows while
+	 * it has focus.
+	 */
+	private static final class ChoiceButton extends Button.Plain {
+		private final java.util.function.IntConsumer step;
+
+		ChoiceButton(int x, int y, int width, Component shown, java.util.function.IntConsumer step) {
+			super(x, y, width, 20, shown, button -> {}, DEFAULT_NARRATION);
+			this.step = step;
+		}
+
+		@Override
+		public void onPress(net.minecraft.client.input.InputWithModifiers input) {
+			step.accept(input.hasShiftDown() || com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT) ? -1 : 1);
+		}
+
+		@Override
+		protected boolean isValidClickButton(net.minecraft.client.input.MouseButtonInfo info) {
+			return info.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT
+				|| info.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+		}
+
+		@Override
+		public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) step.accept(-1);
+			else onPress(event);
+		}
+
+		@Override
+		public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+			if (!isActive() || !isFocused()) return false;
+			if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT) {
+				playDownSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());
+				step.accept(-1);
+				return true;
+			}
+			if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT) {
+				playDownSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());
+				step.accept(1);
+				return true;
+			}
+			return super.keyPressed(event);
+		}
 	}
 }
