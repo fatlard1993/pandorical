@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -43,6 +44,13 @@ class HouseTest {
 		House.Data house = House.parse(FILE);
 		assertEquals(List.of("The brief comes in groups."), house.notesAfter("2026-12-01"));
 		assertEquals(List.of(), house.notesAfter("2026-12-14"));
+	}
+
+	@Test
+	void aKeyNamingNoLoadedModIsAStray() {
+		House.Data house = House.parse(FILE);
+		assertEquals(List.of("web-map"), House.strays(house, Set.of("simple-voice-chat", "blank")::contains));
+		assertEquals(List.of(), House.strays(house, Set.of("web-map", "simple-voice-chat")::contains));
 	}
 
 	@Test

@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 /**
  * What this server says in its own voice, from {@code config/pandorical/house.json}.
@@ -32,15 +33,16 @@ import java.util.TreeMap;
  *   "name": "The house",
  *   "overview": ["Nothing here punishes you for playing."],
  *   "notes": { "2026-12-01": ["We moved to Minecraft 26.4."] },
- *   "mods": { "web-map": ["The map is at map.example.net."] },
- *   "groups": { "simple-voice-chat": "Together" }
+ *   "mods": { "web-map-justfatlard": ["The map is at map.example.net."] },
+ *   "groups": { "voicechat": "Together" }
  * }
  * }</pre>
  *
  * <p>The overview heads the brief. Notes are keyed by date, written year first so they sort as
  * written, and a returning player is shown the ones dated after their last visit, ahead of every
  * mod's. A mod's lines are said under its own overview in the brief, and a group files a mod under
- * a heading of the house's choosing, over whatever the mod chose.
+ * a heading of the house's choosing, over whatever the mod chose. Both are keyed by mod id, which is
+ * not always the name a mod goes by, so a key naming no loaded mod is logged at start.
  *
  * <p>Read when the server starts, so an edit takes effect at the next restart. No file is a server
  * with nothing to add, and a file that will not read is logged and treated the same.
@@ -92,7 +94,10 @@ public final class House {
 		Path file = file();
 		if (!Files.isRegularFile(file)) return Data.EMPTY;
 		try {
-			return parse(Files.readString(file, StandardCharsets.UTF_8));
+			Data parsed = parse(Files.readString(file, StandardCharsets.UTF_8));
+			for (String id : strays(parsed, FabricLoader.getInstance()::isModLoaded))
+				Pandorical.LOGGER.warn("[pandorical] {} names {}, which is no loaded mod's id, so what it says of it is said nowhere", file, id);
+			return parsed;
 		} catch (Exception e) {
 			Pandorical.LOGGER.warn("[pandorical] could not read {}: {}", file, e.toString());
 			return Data.EMPTY;
@@ -130,6 +135,12 @@ public final class House {
 
 		return new Data(name.isEmpty() ? DEFAULT_NAME : name, lines(json.get("overview")),
 			Collections.unmodifiableNavigableMap(notes), Map.copyOf(mods), Map.copyOf(groups));
+	}
+
+	/** The keys under mods and groups that name no mod this game has loaded. */
+	static List<String> strays(Data house, Predicate<String> loaded) {
+		return java.util.stream.Stream.concat(house.mods().keySet().stream(), house.groups().keySet().stream())
+			.distinct().filter(id -> !loaded.test(id)).sorted().toList();
 	}
 
 	/** One string, or an array of them, as the mods' own files take them. */
