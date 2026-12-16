@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import justfatlard.pandorical.client.component.ButtonComponent;
+import justfatlard.pandorical.client.component.KeyboardFocusable;
 import justfatlard.pandorical.client.component.PandoricalComponent;
 import justfatlard.pandorical.client.component.ScrollPanelComponent;
 import justfatlard.pandorical.client.component.TextInputComponent;
@@ -82,6 +83,18 @@ final class ComponentWidgets {
             widget.setVisible(reachable);
             widget.setMessage(button.spokenName());
             if (button.isNavigable()) stoodIn = widget;
+        } else if (component instanceof KeyboardFocusable focusable) {
+            FocusWidget widget = (FocusWidget) widgets.computeIfAbsent(component, c -> {
+                FocusWidget made = new FocusWidget(focusable);
+                addWidget.accept(made);
+                return made;
+            });
+            int[] bounds = focusable.navBounds();
+            widget.setRectangle(bounds[2], bounds[3], bounds[0], bounds[1] - scrollShift);
+            widget.active = focusable.isNavigable();
+            widget.setVisible(reachable);
+            widget.setMessage(focusable.spokenName());
+            if (focusable.isNavigable()) stoodIn = widget;
         } else if (component instanceof TextInputComponent input && input.box() != null) {
             AbstractWidget box = widgets.computeIfAbsent(component, c -> {
                 addWidget.accept(input.box());
@@ -118,6 +131,8 @@ final class ComponentWidgets {
      * every widget it can see, would land outside the panel, where a click reaches nothing.
      */
     boolean navigate(Screen screen, KeyEvent event, Consumer<AbstractWidget> addWidget, Consumer<ComponentPath> changeFocus) {
+        // A focused component that works the arrows itself, as a canvas's cursor does, has them first.
+        if (screen.getFocused() instanceof FocusWidget focused && focused.isVisible() && focused.keyPressed(event)) return true;
         if (scrolledOut.isEmpty()) return false;
         FocusNavigationEvent move = switch (event.key()) {
             case InputConstants.KEY_TAB -> new FocusNavigationEvent.TabNavigation(!event.hasShiftDown());
@@ -169,13 +184,14 @@ final class ComponentWidgets {
     void renderFocus(Screen screen, GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
         if (!minecraft.getLastInputType().isKeyboard()) return;
-        if (!(screen.getFocused() instanceof ButtonWidget widget) || !widget.isVisible()) return;
+        if (!(screen.getFocused() instanceof AbstractWidget widget) || !widget.isVisible()) return;
+        if (!(widget instanceof ButtonWidget) && !(widget instanceof FocusWidget)) return;
         int x = widget.getX() - 1, y = widget.getY() - 1, w = widget.getWidth() + 2, h = widget.getHeight() + 2;
         graphics.fill(x, y, x + w, y + 1, 0xFFFFFFFF);
         graphics.fill(x, y + h - 1, x + w, y + h, 0xFFFFFFFF);
         graphics.fill(x, y, x + 1, y + h, 0xFFFFFFFF);
         graphics.fill(x + w - 1, y, x + w, y + h, 0xFFFFFFFF);
-        Component tip = widget.button.tooltip();
+        Component tip = widget instanceof ButtonWidget button ? button.button.tooltip() : null;
         if (tip != null) graphics.setTooltipForNextFrame(tip, widget.getX() + widget.getWidth(), widget.getY());
     }
 
@@ -184,6 +200,45 @@ final class ComponentWidgets {
         int centerX = component.getX() + component.getWidth() / 2;
         int centerY = drawnY + component.getHeight() / 2;
         return centerX >= clip[0] && centerX < clip[2] && centerY >= clip[1] && centerY < clip[3];
+    }
+
+    /** Stands in for a component that works its own keys while focused; never drawn, never under the mouse. */
+    private static final class FocusWidget extends AbstractWidget {
+        final KeyboardFocusable component;
+
+        FocusWidget(KeyboardFocusable component) {
+            super(component.getX(), component.getY(), component.getWidth(), component.getHeight(), Component.empty());
+            this.component = component;
+        }
+
+        @Override
+        public boolean keyPressed(KeyEvent event) {
+            return isFocused() && component.focusedKeyPressed(event.key(), event.keycode(), event.modifiers());
+        }
+
+        @Override
+        public void setFocused(boolean focused) {
+            boolean was = isFocused();
+            super.setFocused(focused);
+            if (was != focused) component.keyboardFocus(focused);
+        }
+
+        @Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {}
+
+        @Override
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            return false;
+        }
+
+        @Override
+        public void playDownSound(SoundManager sounds) {}
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            output.add(NarratedElementType.TITLE, getMessage());
+            component.narrateUsage(output);
+        }
     }
 
     /** Stands in for one button: never drawn, pressed by Enter or Space as a click at its centre. */

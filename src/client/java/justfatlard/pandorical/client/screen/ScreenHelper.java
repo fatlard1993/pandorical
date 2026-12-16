@@ -318,10 +318,11 @@ public final class ScreenHelper {
         int drawnY = component.getY() - scrollShift;
 
         if (component.isNavigable() && clickable(clip, component, drawnY)) {
+            int[] bounds = component.navBounds();
             into.add(new NavigableScreen.NavRegion(
                 component.getId(),
-                component.getX(), drawnY,
-                component.getWidth(), component.getHeight()));
+                bounds[0], bounds[1] - scrollShift,
+                bounds[2], bounds[3], component.navCell()));
         }
 
         int childShift = scrollShift;

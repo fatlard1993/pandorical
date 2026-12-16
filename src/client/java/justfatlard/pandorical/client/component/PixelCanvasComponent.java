@@ -1,5 +1,8 @@
 package justfatlard.pandorical.client.component;
 
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
 import justfatlard.pandorical.api.ComponentType;
 import justfatlard.pandorical.api.PixelCanvas;
@@ -17,7 +20,7 @@ import java.util.Map;
  * server's copy with the same {@link PixelCanvas#apply} the server ran; cells the server sends
  * replace that copy outright.
  */
-public class PixelCanvasComponent extends AbstractComponent {
+public class PixelCanvasComponent extends AbstractComponent implements KeyboardFocusable {
     private static final long REPORT_EVERY_MS = 50;
     private static final int FRAME_COLOR = 0xFF373737;
 
@@ -42,6 +45,11 @@ public class PixelCanvasComponent extends AbstractComponent {
     private boolean painting;
     private int lastCellX = -1;
     private int lastCellY = -1;
+
+    /** The keyboard's cell, shown in place of the pointer's while the canvas has keyboard focus. */
+    private int cursorX = -1;
+    private int cursorY = -1;
+    private boolean keyboardFocused;
 
     @Override
     public void init(ComponentDef def, ComponentContext context) {
@@ -176,9 +184,12 @@ public class PixelCanvasComponent extends AbstractComponent {
             }
         }
 
-        int hoverX = cellX(mouseX);
-        int hoverY = cellY(mouseY);
-        if (inGrid(hoverX, hoverY) && canPaint()) {
+        boolean byKeys = keyboardFocused && net.minecraft.client.Minecraft.getInstance().getLastInputType().isKeyboard();
+        int hoverX = byKeys ? cursorX : cellX(mouseX);
+        int hoverY = byKeys ? cursorY : cellY(mouseY);
+        if (byKeys && inGrid(hoverX, hoverY) && !canPaint()) {
+            outline(graphics, left + hoverX * size, top + hoverY * size, left + (hoverX + 1) * size, top + (hoverY + 1) * size);
+        } else if (inGrid(hoverX, hoverY) && canPaint()) {
             int x0 = Math.max(0, PixelCanvas.brushStart(hoverX, brush));
             int y0 = Math.max(0, PixelCanvas.brushStart(hoverY, brush));
             int x1 = Math.min(columns, PixelCanvas.brushStart(hoverX, brush) + brush);
@@ -312,8 +323,77 @@ public class PixelCanvasComponent extends AbstractComponent {
         rebuild();
     }
 
+    /** Only one with ink to paint with: a canvas only shown, as a skin's preview, is no stop. */
     @Override
     public boolean isNavigable() {
-        return true;
+        return ink >= 0 && ink < palette.length;
+    }
+
+    @Override
+    public int navCell() {
+        return cellSize();
+    }
+
+    @Override
+    public int[] navBounds() {
+        return new int[] {gridLeft(), gridTop(), cellSize() * columns, cellSize() * rows};
+    }
+
+    @Override
+    public Component spokenName() {
+        return Component.translatable("pandorical.canvas.narration", columns, rows);
+    }
+
+    @Override
+    public void narrateUsage(NarrationElementOutput output) {
+        output.add(NarratedElementType.USAGE, Component.translatable("pandorical.canvas.usage"));
+    }
+
+    @Override
+    public void keyboardFocus(boolean focused) {
+        keyboardFocused = focused;
+        if (focused && !inGrid(cursorX, cursorY)) {
+            cursorX = columns / 2;
+            cursorY = rows / 2;
+        }
+        if (!focused) report();
+    }
+
+    /**
+     * The arrows move the cell, and with Shift held paint the way they go; Space or Enter paints
+     * the cell, and with Shift picks its colour, as a right-click does. An arrow off the edge is
+     * not taken, so it moves focus on.
+     */
+    @Override
+    public boolean focusedKeyPressed(int key, int scanCode, int modifiers) {
+        // The key's own modifiers, or Shift down now: not every source of key events fills them in.
+        boolean shift = (modifiers & InputConstants.MOD_SHIFT) != 0
+            || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+        int dx = key == InputConstants.KEY_LEFT ? -1 : key == InputConstants.KEY_RIGHT ? 1 : 0;
+        int dy = key == InputConstants.KEY_UP ? -1 : key == InputConstants.KEY_DOWN ? 1 : 0;
+        if (dx != 0 || dy != 0) {
+            int nx = cursorX + dx;
+            int ny = cursorY + dy;
+            if (!inGrid(nx, ny)) return false;
+            if (shift && canPaint()) {
+                if (gathering.isEmpty()) dab(cursorX, cursorY);
+                dab(nx, ny);
+            }
+            cursorX = nx;
+            cursorY = ny;
+            return true;
+        }
+        if (key == InputConstants.KEY_SPACE || key == InputConstants.KEY_RETURN) {
+            if (!inGrid(cursorX, cursorY)) return true;
+            if (shift) {
+                context.sendAction().accept(id, Map.of(PixelCanvas.ACTION_PICK, String.valueOf(shown[cursorX + cursorY * columns] & 0xFF),
+                    PixelCanvas.ACTION_AT, cursorX + "," + cursorY));
+            } else if (canPaint()) {
+                dab(cursorX, cursorY);
+                report();
+            }
+            return true;
+        }
+        return false;
     }
 }

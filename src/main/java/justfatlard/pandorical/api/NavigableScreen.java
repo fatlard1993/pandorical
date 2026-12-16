@@ -15,8 +15,16 @@ public interface NavigableScreen {
 	 */
 	List<NavRegion> navRegions();
 
-	/** {@code id} is the id of the component the region came from. */
-	record NavRegion(String id, int x, int y, int width, int height) {
+	/**
+	 * {@code id} is the id of the component the region came from. A {@code cell} above zero makes
+	 * it a grid of square cells that size, such as a canvas: a navigator steps across it a cell at
+	 * a time, where it would otherwise land only on its centre.
+	 */
+	record NavRegion(String id, int x, int y, int width, int height, int cell) {
+		public NavRegion(String id, int x, int y, int width, int height) {
+			this(id, x, y, width, height, 0);
+		}
+
 		public int centerX() {
 			return x + width / 2;
 		}

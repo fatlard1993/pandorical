@@ -77,4 +77,14 @@ public interface PandoricalComponent {
      * @see justfatlard.pandorical.api.NavigableScreen
      */
     default boolean isNavigable() { return false; }
+
+    /**
+     * Above zero, the navigable region is a grid of cells this size, which a navigator steps
+     * across one at a time; see {@link justfatlard.pandorical.api.NavigableScreen.NavRegion#cell}.
+     * The region is then the grid's own bounds, from {@link #navBounds}.
+     */
+    default int navCell() { return 0; }
+
+    /** Where a navigator may land, as {x, y, width, height}: the whole component unless it says otherwise. */
+    default int[] navBounds() { return new int[] {getX(), getY(), getWidth(), getHeight()}; }
 }

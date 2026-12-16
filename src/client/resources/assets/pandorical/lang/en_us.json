@@ -108,5 +108,7 @@
   "structure.minecraft.village_plains": "Plains Village",
   "structure.minecraft.village_savanna": "Savanna Village",
   "structure.minecraft.village_snowy": "Snowy Village",
-  "structure.minecraft.village_taiga": "Taiga Village"
+  "structure.minecraft.village_taiga": "Taiga Village",
+  "pandorical.canvas.narration": "Canvas, %s by %s",
+  "pandorical.canvas.usage": "Arrow keys move. Space paints, Shift with the arrows paints as it moves, and Shift with Space picks the colour under the cell."
 }

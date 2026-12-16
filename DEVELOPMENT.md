@@ -1812,8 +1812,10 @@ the game's own focus walk still picks where the move goes. The narrator reads a
 button's label, or its tooltip when it is a picture with none. A text field's own `EditBox`
 is the widget, so focusing it by click, Tab or the arrows makes it the screen's focus: it
 takes typing once Enter opens it, as the game's own fields do, Tab always moves on out of it,
-and a controller's on-screen keyboard finds it. A mod's own component reaches the keyboard
-only through the pointer, for now; one that should be focusable belongs in `ComponentWidgets`.
+and a controller's on-screen keyboard finds it. A component with keys of its own, such as the
+pixel canvas, implements `KeyboardFocusable`: it gets a focus stop of its own, takes keys only
+while it has focus, and hands an arrow key back (by returning false) at its edge, so the walk
+moves on. Its `narrateUsage` says what the keys do, which the narrator reads after its name.
 
 For a navigator that moves the pointer, `NavigableScreen` (in the common API,
 `justfatlard.pandorical.api`) is how a screen says where its interactive parts are:
@@ -1829,6 +1831,11 @@ directions from `HeldInput` (client side): `isHeld(Hold.LEFT)` is true for the p
 movement key, an arrow key, or anything a mod has `feed`-ed it, as couch-controls feeds the stick.
 A screen that reads it says so with `reading(this, true)` while open, and `wanted()` tells a
 feeder to stop moving the pointer and feed instead.
+
+A region with a `cell` over 0 is a grid of that many pixels a side, as a canvas is: a
+navigator steps the pointer across it a cell at a time rather than jumping to the next region.
+A component gives its grid with `navCell()` and, when the grid is smaller than its bounds,
+`navBounds()`.
 
 Regions are geometry only, with no activate hook. A navigator moves the pointer onto one
 and clicks it through the screen's ordinary mouse path, so vanilla slots, vanilla widgets
