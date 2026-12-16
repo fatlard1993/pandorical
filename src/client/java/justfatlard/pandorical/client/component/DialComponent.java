@@ -1,5 +1,6 @@
 package justfatlard.pandorical.client.component;
 
+import justfatlard.pandorical.client.screen.HeldInput;
 import com.mojang.blaze3d.platform.InputConstants;
 import justfatlard.pandorical.api.ComponentType;
 import justfatlard.pandorical.protocol.ComponentDef;
@@ -19,10 +20,6 @@ public class DialComponent extends SpriteComponent {
     /** Travel above this in one frame is a pointer warp, as on screen open, not movement. */
     private static final double WARP_PIXELS = 300;
 
-    private static final int[] LEFT_KEYS = {InputConstants.KEY_A, InputConstants.KEY_LEFT};
-    private static final int[] RIGHT_KEYS = {InputConstants.KEY_D, InputConstants.KEY_RIGHT};
-    private static final int[] PUSH_KEYS = {InputConstants.KEY_SPACE, InputConstants.KEY_W,
-        InputConstants.KEY_UP, InputConstants.KEY_RETURN};
 
     private float sweep = 140F;
     /** 0 to 1. */
@@ -47,6 +44,7 @@ public class DialComponent extends SpriteComponent {
         readProps();
         lastMouseX = windowX(context.minecraft());
         holdCursor();
+        HeldInput.reading(this, visible);
     }
 
     private boolean cursorHidden;
@@ -67,6 +65,7 @@ public class DialComponent extends SpriteComponent {
 
     @Override
     public void removed() {
+        HeldInput.reading(this, false);
         if (cursorHidden) SDLMouse.SDL_ShowCursor();
         cursorHidden = false;
     }
@@ -76,6 +75,7 @@ public class DialComponent extends SpriteComponent {
         super.updateProps(changedProps);
         readProps();
         holdCursor();
+        HeldInput.reading(this, visible);
     }
 
     private void readProps() {
@@ -109,23 +109,14 @@ public class DialComponent extends SpriteComponent {
 
     private static float keyDirection() {
         float direction = 0F;
-        if (anyDown(LEFT_KEYS)) direction -= 1F;
-        if (anyDown(RIGHT_KEYS)) direction += 1F;
+        if (HeldInput.isHeld(HeldInput.Hold.LEFT)) direction -= 1F;
+        if (HeldInput.isHeld(HeldInput.Hold.RIGHT)) direction += 1F;
         return direction;
     }
 
-    private static boolean anyDown(int[] keys) {
-        for (int key : keys) {
-            if (InputConstants.isKeyDown(key)) return true;
-        }
-        return false;
-    }
-
-    private static boolean isPushKey(int keyCode) {
-        for (int key : PUSH_KEYS) {
-            if (key == keyCode) return true;
-        }
-        return false;
+    /** Up pushes as well as use: the pick goes in. */
+    private static boolean pushHeld() {
+        return HeldInput.isHeld(HeldInput.Hold.USE) || HeldInput.isHeld(HeldInput.Hold.UP);
     }
 
     @Override
@@ -184,15 +175,23 @@ public class DialComponent extends SpriteComponent {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!isPushKey(keyCode) || held) return false;
-        heldByKey = true;
-        press();
+        if (!HeldInput.counts(keyCode)) return false;
+        if (!held && pushHeld()) {
+            heldByKey = true;
+            press();
+        }
         return true;
     }
 
+    /** A push held from a pad arrives here, not as a key; and every held push lets go here. */
     @Override
     public void tick() {
         super.tick();
-        if (heldByKey && !anyDown(PUSH_KEYS)) release();
+        if (!held && pushHeld()) {
+            heldByKey = true;
+            press();
+        } else if (heldByKey && !pushHeld()) {
+            release();
+        }
     }
 }

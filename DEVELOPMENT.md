@@ -1824,6 +1824,12 @@ For a navigator that moves the pointer, `NavigableScreen` (in the common API,
 List<NavigableScreen.NavRegion> regions = ((NavigableScreen) screen).navRegions();
 ```
 
+A screen that is played rather than clicked, a lock pick's dial or the keys screen, reads held
+directions from `HeldInput` (client side): `isHeld(Hold.LEFT)` is true for the player's own
+movement key, an arrow key, or anything a mod has `feed`-ed it, as couch-controls feeds the stick.
+A screen that reads it says so with `reading(this, true)` while open, and `wanted()` tells a
+feeder to stop moving the pointer and feed instead.
+
 Regions are geometry only, with no activate hook. A navigator moves the pointer onto one
 and clicks it through the screen's ordinary mouse path, so vanilla slots, vanilla widgets
 and Pandorical components are all driven by one mechanism and none of them need to know
