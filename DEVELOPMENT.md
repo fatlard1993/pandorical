@@ -2375,6 +2375,15 @@ within 160 blocks moans now and then; and in the End the dragon's growl carries 
 past the 80 blocks its own reaches. Each player is looked around for every two seconds among the
 entities already loaded, so nothing is loaded to find one.
 
+### Naming a world
+
+`WorldNames.of(dimension)` is a world's name as it reads mid-sentence, a `Component` resolved in
+the player's own language: "the Nether", "the geode". `WorldNames.plain(dimension)` is the same as a
+string in the server's language, for text built as a string. The name is `dimension.<namespace>.<path>`
+in the lang file of the mod that adds the world, written with its "the"; the game's three are named
+by Pandorical. A world nobody named reads as "the" and its id in words, so a sentence never says
+"the the_nether". Write "in " + the name, never "in the " + it.
+
 ### Structure motifs
 
 The first time a player enters a kind of structure in a world, it plays

@@ -137,16 +137,10 @@ public final class LeaveOffers {
 	public static Component place(ServerLevel level, Vec3 at) {
 		RealmApi.Realm realm = Realms.INSTANCE.of(level.dimension());
 		BlockPos pos = BlockPos.containing(at);
-		return Component.empty().append(realm != null ? realm.name() : worldName(level.dimension()))
+		return Component.empty().append(realm != null ? realm.name() : justfatlard.pandorical.api.WorldNames.of(level.dimension()))
 			.append(" at " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
 	}
 
-	private static Component worldName(ResourceKey<Level> dimension) {
-		if (dimension == Level.OVERWORLD) return Component.literal("the Overworld");
-		if (dimension == Level.NETHER) return Component.literal("the Nether");
-		if (dimension == Level.END) return Component.literal("the End");
-		return Component.literal(dimension.identifier().getPath().replace('_', ' '));
-	}
 
 	static ConfirmationDialog dialog(Identifier id, Component realm, @Nullable Component asker, Component destination) {
 		Component text = asker == null
