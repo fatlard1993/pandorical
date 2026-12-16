@@ -101,7 +101,8 @@
 			"justfatlard.pandorical.gametest.DreamsCome",
 			"justfatlard.pandorical.gametest.ClosedOff",
 			"justfatlard.pandorical.gametest.PlayerListShowsFaces",
-			"justfatlard.pandorical.gametest.StagingLeftBehind"
+			"justfatlard.pandorical.gametest.StagingLeftBehind",
+			"justfatlard.pandorical.gametest.MenuKeyHeld"
 		]
 	},
 	"depends": {

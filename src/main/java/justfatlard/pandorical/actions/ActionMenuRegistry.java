@@ -175,8 +175,8 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 	 * and already has a finger on, and putting them here would be a slower way to do a fast thing.
 	 *
 	 * <p>The player list is left out for a different reason: the game shows it only while its key
-	 * is held, and a button holds a key for two ticks, so it would blink and be gone. The social
-	 * screen is the one that actually lists who is on.
+	 * is held, and a button holds a key only as long as the press that pressed it, so it would be
+	 * gone the moment the button was let go. The social screen is the one that actually lists who is on.
 	 */
 	private static ActionMenusS2C.Menu gameMenu() {
 		List<ActionMenusS2C.Button> buttons = new ArrayList<>();

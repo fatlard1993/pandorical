@@ -103,8 +103,34 @@ public final class ActionMenus {
 	/** Key mappings pressed by a button, and how many ticks until they are let go. */
 	private static final Map<KeyMapping, Integer> pressing = new HashMap<>();
 
-	/** How long a button holds a key down: long enough for a movement key to be seen. */
+	/** How long a button holds a key down at the least: long enough for a movement key to be seen. */
 	private static final int PRESS_TICKS = 2;
+
+	/** Inputs a mod presses buttons with, as couch-controls presses them with a pad's A, by source. */
+	private static final Map<String, java.util.function.BooleanSupplier> holdSources = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/**
+	 * Says when an input of a mod's own, one Pandorical cannot see, is still held down: a key a
+	 * button pressed stays down while it is, as it does for the mouse button, Enter or Space that
+	 * pressed it. Null takes the source away.
+	 */
+	public static void holdWhile(String source, java.util.function.BooleanSupplier held) {
+		if (held == null) holdSources.remove(source);
+		else holdSources.put(source, held);
+	}
+
+	/** The button that pressed a key still down: then the key is too, so a menu can hold one. */
+	private static boolean pressStillHeld(Minecraft mc) {
+		net.minecraft.client.input.MouseButtonInfo mouse =
+			((justfatlard.pandorical.client.mixin.MouseHandlerAccessor) mc.mouseHandler).pandorical$activeButton();
+		if (mouse != null && mouse.isLeftMouse()) return true;
+		if (InputConstants.isKeyDown(InputConstants.KEY_RETURN) || InputConstants.isKeyDown(InputConstants.KEY_NUMPADENTER)
+				|| InputConstants.isKeyDown(InputConstants.KEY_SPACE)) return true;
+		for (java.util.function.BooleanSupplier source : holdSources.values()) {
+			if (source.getAsBoolean()) return true;
+		}
+		return false;
+	}
 
 	private static boolean editorWanted;
 
@@ -506,11 +532,13 @@ public final class ActionMenus {
 		boolean wanted = menusKey != null && menusKey.consumeClick();
 		if (wanted && mc.player != null && mc.gui.screen() == null && openHub()) return;
 
+		boolean held = !pressing.isEmpty() && pressStillHeld(mc);
 		pressing.entrySet().removeIf(pressed -> {
 			if (pressed.getValue() > 1) {
 				pressed.setValue(pressed.getValue() - 1);
 				return false;
 			}
+			if (held) return false;
 			pressed.getKey().setDown(false);
 			return true;
 		});
