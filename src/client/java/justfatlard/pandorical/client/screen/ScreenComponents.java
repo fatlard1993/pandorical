@@ -24,6 +24,7 @@ final class ScreenComponents {
     private final UpdateMemory updateMemory = new UpdateMemory();
 
     private final ScreenChatBar chatBar = new ScreenChatBar();
+    private final ComponentWidgets widgets = new ComponentWidgets();
 
     /** On open and on every resize; the new tree takes over from the old. */
     void rebuild(List<ComponentDef> defs, ComponentContext context, int originX, int originY) {
@@ -33,6 +34,16 @@ final class ScreenComponents {
             components.add(ScreenHelper.buildComponent(def, context, originX, originY, componentIndex));
         }
         updateMemory.restore(componentIndex, previous);
+        widgets.reset(components);
+    }
+
+    /** Lays the buttons' and fields' widgets over where they are drawn now; see ComponentWidgets. */
+    void syncWidgets(Screen screen, java.util.function.Consumer<net.minecraft.client.gui.components.AbstractWidget> addWidget) {
+        widgets.sync(screen, addWidget);
+    }
+
+    void renderFocus(Screen screen, GuiGraphicsExtractor graphics) {
+        widgets.renderFocus(screen, graphics);
     }
 
     void clear() {

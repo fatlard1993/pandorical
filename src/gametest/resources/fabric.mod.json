@@ -79,6 +79,7 @@
 			"justfatlard.pandorical.gametest.NpcsCarryOver",
 			"justfatlard.pandorical.gametest.EntityBodies",
 			"justfatlard.pandorical.gametest.KeysHeld",
+			"justfatlard.pandorical.gametest.KeyboardReachesComponents",
 			"justfatlard.pandorical.gametest.CanvasLastStroke",
 			"justfatlard.pandorical.gametest.EffectTimersShow",
 			"justfatlard.pandorical.gametest.AmbienceListens",

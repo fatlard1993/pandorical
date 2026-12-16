@@ -1800,8 +1800,20 @@ the player is free to play. A mod can want both.
 ## Navigable screens
 
 A Pandorical screen builds its UI from server-sent component definitions rather than
-vanilla widgets, so `Screen.children()` reports it as empty and anything navigating by
-keyboard focus or a gamepad finds nothing to press. `NavigableScreen` (in the common API,
+vanilla widgets, so on its own it would give keyboard focus and a gamepad nothing to press.
+Two things make up for that.
+
+For the keyboard, each button and text field is also a widget in `Screen.children()`, kept
+over where it is drawn every frame (`ComponentWidgets`). Tab and the arrow keys walk them in
+tree order, Enter or Space presses a button through the same path a click at its centre takes,
+and a white outline and the button's tooltip show which one has focus. The narrator reads a
+button's label, or its tooltip when it is a picture with none. A text field's own `EditBox`
+is the widget, so focusing it by click, Tab or the arrows makes it the screen's focus: it
+takes typing once Enter opens it, as the game's own fields do, Tab always moves on out of it,
+and a controller's on-screen keyboard finds it. A mod's own component reaches the keyboard
+only through the pointer, for now; one that should be focusable belongs in `ComponentWidgets`.
+
+For a navigator that moves the pointer, `NavigableScreen` (in the common API,
 `justfatlard.pandorical.api`) is how a screen says where its interactive parts are:
 
 ```java

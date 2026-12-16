@@ -40,6 +40,7 @@ public class PandoricalScreen extends Screen implements NavigableScreen {
         );
 
         components.rebuild(screenDef.components(), context, screenX, screenY);
+        components.syncWidgets(this, this::addWidget);
     }
 
     @Override
@@ -56,7 +57,9 @@ public class PandoricalScreen extends Screen implements NavigableScreen {
         // Blur may run only once per frame, so the background is left to super.
         super.extractRenderState(graphics);
 
+        components.syncWidgets(this, this::addWidget);
         components.render(graphics, mouseX, mouseY, delta);
+        components.renderFocus(this, graphics);
         components.renderChat(this, graphics, mouseX, mouseY, delta);
     }
 

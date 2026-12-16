@@ -13,6 +13,8 @@ import java.util.Map;
 /** A vanilla EditBox that sends {@code {"text": ...}} on every change. */
 public class TextInputComponent extends AbstractComponent {
     private EditBox editBox;
+    /** How far the scroll panels it sits in have moved it up the screen. */
+    private int drawnShift;
 
     @Override
     public void init(ComponentDef def, ComponentContext context) {
@@ -65,14 +67,37 @@ public class TextInputComponent extends AbstractComponent {
 
     @Override
     protected void moved() {
-        if (editBox != null) editBox.setPosition(x, y);
+        if (editBox != null) editBox.setPosition(x, y - drawnShift);
+    }
+
+    /**
+     * The box is a widget on the screen too, so it stands where it is drawn, scroll and all, for
+     * the focus and pointer that find it there; drawing it, inside a panel already shifted by the
+     * same scroll, takes the shift back off.
+     */
+    public void drawnShift(int shift) {
+        if (shift == drawnShift) return;
+        drawnShift = shift;
+        moved();
+    }
+
+    /** The box itself, for the screen to focus and narrate as it would any. */
+    public EditBox box() {
+        return editBox;
     }
 
     @Override
     public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        if (editBox != null) {
+        if (editBox == null) return;
+        if (drawnShift == 0) {
             editBox.extractRenderState(graphics);
+            return;
         }
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(0, drawnShift);
+        editBox.extractRenderState(graphics);
+        pose.popMatrix();
     }
 
     @Override
@@ -89,7 +114,10 @@ public class TextInputComponent extends AbstractComponent {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (editBox != null && editBox.isFocused()) {
+        // Only while it is taking typing: a box the arrow keys landed on waits for Enter, as the
+        // game's own boxes do, and Tab always moves on, so the keyboard is never shut in a field.
+        if (keyCode == InputConstants.KEY_TAB) return false;
+        if (editBox != null && editBox.capturesInput()) {
             boolean handled = editBox.keyPressed(new KeyEvent(keyCode, scanCode, modifiers, false));
             // A focused field takes every key but escape, or the inventory key closes the screen.
             return handled || keyCode != InputConstants.KEY_ESCAPE;
@@ -99,7 +127,7 @@ public class TextInputComponent extends AbstractComponent {
 
     @Override
     public boolean charTyped(char chr, int modifiers) {
-        if (editBox != null && editBox.isFocused()) {
+        if (editBox != null && editBox.capturesInput()) {
             return editBox.charTyped(new CharacterEvent(chr));
         }
         return false;

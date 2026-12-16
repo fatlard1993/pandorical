@@ -143,4 +143,14 @@ public class ButtonComponent extends AbstractComponent {
     public boolean isNavigable() {
         return enabled;
     }
+
+    public Component tooltip() {
+        return tooltip;
+    }
+
+    /** What the narrator calls it: its label, or for a picture with no words, its tooltip. */
+    public Component spokenName() {
+        if (label != null && !label.isEmpty()) return Component.literal(label);
+        return tooltip != null ? tooltip : Component.empty();
+    }
 }

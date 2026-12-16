@@ -50,6 +50,7 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
 
         components.rebuild(screenDef.components(), context, this.leftPos, this.topPos);
         syncSlotWidgets();
+        components.syncWidgets(this, this::addWidget);
     }
 
     /**
@@ -75,6 +76,7 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
 
         // Over the slot items, under the tooltip.
         components.renderOverlays(context, mouseX, mouseY, delta);
+        components.renderFocus(this, context);
         components.renderChat(this, context, mouseX, mouseY, delta);
     }
 
@@ -87,6 +89,7 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
         int mouseX = context.mouseX();
         int mouseY = context.mouseY();
         float delta = context.partialTicks();
+        components.syncWidgets(this, this::addWidget);
         components.render(context, mouseX, mouseY, delta);
         super.extractContents(context);
     }
