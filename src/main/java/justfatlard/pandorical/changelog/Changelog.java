@@ -321,6 +321,18 @@ public final class Changelog implements ChangelogApi {
 		}
 		INSTANCE.pending.put(player.getUUID(), changes);
 
+		// Kept pending all the same, so asking for what's new still lists every update.
+		String summary = summaryOf(changes);
+		if (summary == null) return;
+		PandoricalApi.notices().offer(player, new NoticeApi.Notice(
+			"whats-new", KIND, "minecraft:written_book", summary,
+			List.of(new NoticeApi.Choice("show", "minecraft:spyglass", "Show me"),
+				new NoticeApi.Choice("dismiss", "minecraft:barrier", "Not now")),
+			0));
+	}
+
+	/** What the notice says of these changes, or null when nothing in them is worth offering. */
+	static @org.jspecify.annotations.Nullable String summaryOf(List<Change> changes) {
 		String news = null;
 		int added = 0;
 		int updated = 0;
@@ -329,15 +341,12 @@ public final class Changelog implements ChangelogApi {
 			switch (change.kind()) {
 				case HOUSE -> news = change.name();
 				case ADDED -> added++;
-				case UPDATED -> updated++;
+				case UPDATED -> { if (!change.lines().isEmpty()) updated++; }
 				case REMOVED -> removed++;
 			}
 		}
-		PandoricalApi.notices().offer(player, new NoticeApi.Notice(
-			"whats-new", KIND, "minecraft:written_book", summary(news, added, updated, removed),
-			List.of(new NoticeApi.Choice("show", "minecraft:spyglass", "Show me"),
-				new NoticeApi.Choice("dismiss", "minecraft:barrier", "Not now")),
-			0));
+		if (news == null && added == 0 && updated == 0 && removed == 0) return null;
+		return summary(news, added, updated, removed);
 	}
 
 	static String summary(int added, int updated, int removed) {

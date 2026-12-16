@@ -15,6 +15,26 @@ import org.junit.jupiter.api.Test;
 
 class WhatsNewScreenTest {
 
+	private static Changelog.Change updated(String name, String... lines) {
+		return new Changelog.Change(Changelog.Kind.UPDATED, name, name, "1.0.0", "1.0.1", List.of(lines));
+	}
+
+	@Test
+	void updatesWithNothingToTellFoldIntoOneLineAfterTheRest() {
+		List<Changelog.Change> changes = List.of(updated("A", "Doors swing together."), updated("B"), updated("C"), updated("D"));
+		var rows = WhatsNewScreen.rows(changes, true, 284);
+		assertEquals(3, rows.size());
+		assertEquals("And 3 more updated, with nothing you would notice.", ((WhatsNewScreen.Quiet) rows.get(2)).text());
+	}
+
+	@Test
+	void whenNoUpdateHasAnythingToTellTheLineSaysSoAlone() {
+		var rows = WhatsNewScreen.rows(List.of(updated("B"), updated("C")), true, 284);
+		assertEquals(2, rows.size());
+		assertEquals("2 mods updated, with nothing you would notice.", ((WhatsNewScreen.Quiet) rows.get(1)).text());
+		assertEquals("One mod updated, with nothing you would notice.", WhatsNewScreen.quiet(List.of(updated("B"))));
+	}
+
 	@Test
 	void aModAskedForWithNothingNewSaysOnlyTheVersionItsNotesBelongTo() {
 		var latest = new Changelog.Change(Changelog.Kind.UPDATED, "mod", "Mod", null, "1.3.2", List.of("A note"));

@@ -82,11 +82,13 @@ final class WhatsNewScreen {
 	private static void section(SimpleForm form, List<Changelog.Change> changes, Changelog.Kind kind, String heading) {
 		StringBuilder text = new StringBuilder();
 		for (Changelog.Change change : changes) {
-			if (change.kind() != kind) continue;
+			if (change.kind() != kind || isQuiet(change)) continue;
 			String versions = change.versions();
 			text.append('\n').append(change.name()).append(" (").append(versions).append(')');
 			for (String line : change.lines()) text.append("\n  - ").append(line);
 		}
+		String quiet = kind == Changelog.Kind.UPDATED ? quiet(changes) : null;
+		if (quiet != null) text.append('\n').append(quiet);
 		if (!text.isEmpty()) form.text(heading + text);
 	}
 
@@ -157,10 +159,39 @@ final class WhatsNewScreen {
 
 	private static void add(List<Row> rows, List<Changelog.Change> changes,
 			Changelog.Kind kind, String heading, int width) {
-		List<Changelog.Change> mine = changes.stream().filter(c -> c.kind() == kind).toList();
-		if (mine.isEmpty()) return;
+		List<Changelog.Change> mine = changes.stream().filter(c -> c.kind() == kind && !isQuiet(c)).toList();
+		String quiet = kind == Changelog.Kind.UPDATED ? quiet(changes) : null;
+		if (mine.isEmpty() && quiet == null) return;
 		rows.add(new Heading(heading));
 		for (Changelog.Change change : mine) rows.add(Entry.of(change, width));
+		if (quiet != null) rows.add(new Quiet(quiet));
+	}
+
+	/** The line that stands for every update with nothing to tell, or null with none. */
+	static @org.jspecify.annotations.Nullable String quiet(List<Changelog.Change> changes) {
+		long quiet = changes.stream().filter(WhatsNewScreen::isQuiet).count();
+		if (quiet == 0) return null;
+		boolean others = changes.stream().anyMatch(c -> c.kind() == Changelog.Kind.UPDATED && !isQuiet(c));
+		if (others) return "And " + (quiet == 1 ? "one" : String.valueOf(quiet)) + " more updated, with nothing you would notice.";
+		return (quiet == 1 ? "One mod" : quiet + " mods") + " updated, with nothing you would notice.";
+	}
+
+	static boolean isQuiet(Changelog.Change change) {
+		return change.kind() == Changelog.Kind.UPDATED && change.lines().isEmpty();
+	}
+
+	/** Every update with nothing to tell, said once after those that had something. */
+	record Quiet(String text) implements Row {
+		@Override public int height() { return LINE + ENTRY_GAP; }
+
+		@Override
+		public justfatlard.pandorical.protocol.ComponentDef draw(int n, int y, int width) {
+			return new justfatlard.pandorical.api.ComponentBuilder("quiet" + n,
+					justfatlard.pandorical.api.ComponentType.TEXT)
+				.bounds(0, y, width, LINE)
+				.prop(justfatlard.pandorical.api.ComponentType.PROP_TEXT, text)
+				.prop(justfatlard.pandorical.api.ComponentType.PROP_COLOR, VERSION_COLOR).build();
+		}
 	}
 
 	interface Row {
