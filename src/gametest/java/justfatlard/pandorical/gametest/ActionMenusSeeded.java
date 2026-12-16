@@ -67,6 +67,10 @@ public final class ActionMenusSeeded implements FabricClientGameTest {
 				"the promoted Point key is not on Keys: " + keys);
 			check(keys.stream().anyMatch(key -> key.startsWith("Open notices=" + ActionMenus.KEY + ":key.pandorical.action")),
 				"the notice tray's key, which nobody promoted, is not on Keys: " + keys);
+			// A dream's Wake is promoted, so it is on the server's menu too, in its bed.
+			check(context.computeOnClient(client -> ActionMenus.menuById("pandorical:server").buttons.stream()
+					.anyMatch(entry -> entry.label.equals("Wake from a dream") && entry.icon.equals("minecraft:red_bed"))),
+				"Wake from a dream is not on the server's menu");
 			check(context.computeOnClient(client -> ActionMenus.menuById("pandorical:menus").buttons.stream()
 					.anyMatch(entry -> "pandorical:keys".equals(entry.menu) && entry.icon.equals("minecraft:tripwire_hook"))),
 				"Keys does not wear its tripwire hook on Menus");

@@ -248,6 +248,8 @@ public final class Dreams implements DreamApi {
 			keyed = true;
 			PandoricalApi.keybinds().register(WAKE_KEY, KeybindApi.letter('U'), "Wake from a dream", player -> wake(player, Waking.PLAYER));
 			PandoricalApi.keybinds().bindByDefault(WAKE_KEY);
+			// U is a keyboard's, and a dreamer on a pad would otherwise have to type /wake.
+			PandoricalApi.actionMenus().promoteKeybind(WAKE_KEY, "minecraft:red_bed");
 			PandoricalApi.commandHelp().describe("/wake", "Wake from a dream, back to your bed with your things.");
 		}
 		declare(dream);
