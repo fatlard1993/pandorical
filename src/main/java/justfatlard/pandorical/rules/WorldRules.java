@@ -47,6 +47,11 @@ public final class WorldRules implements WorldRulesApi {
 	}
 
 	@Override
+	public void wornAs(java.util.function.Function<ItemStack, java.util.List<ItemStack>> countsAs) {
+		WornAs.add(countsAs);
+	}
+
+	@Override
 	public void wearAnything(boolean byDefault) {
 		wearAnythingByDefault = byDefault;
 	}

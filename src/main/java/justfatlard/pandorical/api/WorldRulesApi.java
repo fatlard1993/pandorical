@@ -35,4 +35,17 @@ public interface WorldRulesApi {
      * mod adds a plain item to it with a tag file and no dependency. Not a rule ops turn: always on.
      */
     void wornAsGold(java.util.function.Predicate<net.minecraft.world.item.ItemStack> isGold);
+
+    /**
+     * What something worn counts as besides itself, for an item that carries what it is worn as in
+     * its data rather than in what it is: worn, it is treated as each stack the answer gives wherever
+     * the game asks what is worn by item or tag. A carved pumpkin hides the wearer's gaze from
+     * endermen and the creaking, a turtle shell gives its breath above water, gold armour keeps
+     * piglins friendly, and an anvil puts on it what it would put on any of them. Most of the rest is
+     * read from components the item can carry itself: armour, durability and enchantments from
+     * {@code attribute_modifiers}, {@code max_damage} and {@code enchantments}, and a mob's head's
+     * halved sight from {@code mob_visibility}. Asked often, of anything worn: answer quickly, and with
+     * an empty list for what is not yours. Not a rule ops turn: always on.
+     */
+    void wornAs(java.util.function.Function<net.minecraft.world.item.ItemStack, java.util.List<net.minecraft.world.item.ItemStack>> countsAs);
 }

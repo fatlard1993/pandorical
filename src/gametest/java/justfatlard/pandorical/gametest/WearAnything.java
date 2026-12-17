@@ -42,7 +42,8 @@ import net.minecraft.world.item.Items;
  * refuses; with it on the slot takes a block, the chest slot still only a chestplate, and {@code /hat}
  * swaps the held item with the hat both ways. The hat list works as a block list and as an allow list,
  * with item and block tags; shift-clicking, an armour stand, a mob, an anvil and a dispenser each put
- * what may be worn on a head, the optional ones only when asked.
+ * what may be worn on a head, the optional ones only when asked. What a mod says something worn counts
+ * as is that, to an enderman's gaze, a piglin, an anvil and a turtle shell's breath, with the rule off.
  */
 public final class WearAnything implements FabricClientGameTest {
 
@@ -104,6 +105,7 @@ public final class WearAnything implements FabricClientGameTest {
 
 			wrong.addAll(server.computeOnServer(s -> gold(connection.getServerPlayer())));
 			server.runOnServer(s -> WorldRules.chooseWearAnything(s, false));
+			wrong.addAll(countedAs(context, server, connection));
 			if (!wrong.isEmpty()) throw new AssertionError(String.join("; ", wrong));
 		}
 		System.out.println("[pandorical test] PASSED WearAnything");
@@ -130,6 +132,70 @@ public final class WearAnything implements FabricClientGameTest {
 		}
 		player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
 		return wrong;
+	}
+
+	/**
+	 * Name tags made wearable on the head, which a mod says count, worn, as a carved pumpkin, a turtle
+	 * shell and a golden helmet, each by its name; a plain wearable name tag counts as nothing.
+	 */
+	private static List<String> countedAs(ClientGameTestContext context, TestServerContext server, TestServerConnection connection) {
+		List<String> wrong = new ArrayList<>();
+		server.runOnServer(s -> justfatlard.pandorical.api.PandoricalApi.rules().wornAs(stack -> {
+			if (!stack.is(Items.NAME_TAG)) return List.of();
+			return switch (stack.getHoverName().getString()) {
+				case "pumpkin" -> List.of(new ItemStack(Items.CARVED_PUMPKIN));
+				case "shell" -> List.of(new ItemStack(Items.TURTLE_HELMET));
+				case "golden" -> List.of(new ItemStack(Items.GOLDEN_HELMET));
+				default -> List.of();
+			};
+		}));
+		wrong.addAll(server.computeOnServer(s -> {
+			List<String> found = new ArrayList<>();
+			ServerPlayer player = connection.getServerPlayer();
+			player.setItemSlot(EquipmentSlot.HEAD, wearable("plain"));
+			if (!net.minecraft.world.entity.LivingEntity.PLAYER_NOT_WEARING_DISGUISE_ITEM.test(player)) found.add("a name tag counting as nothing hid the wearer's gaze");
+			if (net.minecraft.world.entity.monster.piglin.PiglinAi.isWearingSafeArmor(player)) found.add("a name tag counting as nothing was gold to a piglin");
+			player.setItemSlot(EquipmentSlot.HEAD, wearable("pumpkin"));
+			if (net.minecraft.world.entity.LivingEntity.PLAYER_NOT_WEARING_DISGUISE_ITEM.test(player)) found.add("a name tag counting as a carved pumpkin did not hide the wearer's gaze");
+			player.setItemSlot(EquipmentSlot.HEAD, wearable("golden"));
+			if (!net.minecraft.world.entity.monster.piglin.PiglinAi.isWearingSafeArmor(player)) found.add("a name tag counting as a golden helmet was not gold to a piglin");
+
+			player.setGameMode(GameType.SURVIVAL);
+			player.experienceLevel = 30;
+			Holder<Enchantment> respiration = s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.RESPIRATION);
+			AnvilMenu anvil = new AnvilMenu(0, player.getInventory());
+			anvil.getSlot(0).set(wearable("shell"));
+			anvil.getSlot(1).set(EnchantmentHelper.createBook(new EnchantmentInstance(respiration, 1)));
+			anvil.createResult();
+			if (EnchantmentHelper.getItemEnchantmentLevel(respiration, anvil.getSlot(2).getItem()) != 1) found.add("an anvil did not put respiration on a name tag counting as a turtle shell");
+			anvil.getSlot(0).set(wearable("plain"));
+			anvil.createResult();
+			if (EnchantmentHelper.getItemEnchantmentLevel(respiration, anvil.getSlot(2).getItem()) != 0) found.add("an anvil put respiration on a name tag counting as nothing");
+			anvil.getSlot(0).set(ItemStack.EMPTY);
+			anvil.getSlot(1).set(ItemStack.EMPTY);
+			player.setGameMode(GameType.CREATIVE);
+
+			player.removeEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING);
+			player.setItemSlot(EquipmentSlot.HEAD, wearable("shell"));
+			return found;
+		}));
+		context.waitTicks(3);
+		if (!server.computeOnServer(s -> connection.getServerPlayer().hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING))) {
+			wrong.add("a name tag counting as a turtle shell gave no breath above water");
+		}
+		server.runOnServer(s -> {
+			connection.getServerPlayer().setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+			connection.getServerPlayer().removeEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING);
+		});
+		return wrong;
+	}
+
+	/** A name tag by this name, worn on the head as a helmet is: what counts as equipped is what sits in its own slot. */
+	private static ItemStack wearable(String name) {
+		ItemStack tag = new ItemStack(Items.NAME_TAG);
+		tag.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(name));
+		tag.set(net.minecraft.core.component.DataComponents.EQUIPPABLE, net.minecraft.world.item.equipment.Equippable.builder(EquipmentSlot.HEAD).build());
+		return tag;
 	}
 
 	/** The hat list as a block list, as an allow list, and with a tag only blocks carry. */

@@ -7,6 +7,8 @@
 		"FarExplosionMixin",
 		"WearAnythingMixin",
 		"PiglinWornGoldMixin",
+		"GazeDisguiseMixin",
+		"TurtleShellMixin",
 		"HatAnvilMixin",
 		"HatArmorStandMixin",
 		"HatDispenserMixin",
