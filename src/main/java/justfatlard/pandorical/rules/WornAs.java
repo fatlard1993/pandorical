@@ -15,7 +15,8 @@ import java.util.function.Predicate;
 /**
  * What something worn counts as besides itself, where the game asks what is worn by what it is
  * rather than by what it carries: a carved pumpkin to an enderman's or a creaking's gaze, a turtle
- * shell for breathing, gold armour to a piglin, and the enchantments an anvil will put on it. A mob's
+ * shell for breathing, gold armour to a piglin, and the enchantments an anvil will put on it; and,
+ * held, a sword's sweep and the enchantments an enchanting table offers. A mob's
  * head needs none of this: the game reads its {@code mob_visibility} component, which any item can carry.
  */
 public final class WornAs {

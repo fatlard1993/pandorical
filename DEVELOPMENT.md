@@ -1893,6 +1893,14 @@ data with `BannerDecalApi.HIDDEN_ITEM_KEY` and Pandorical clients leave that dis
 PandoricalApi.rules().rainGrowth(true);
 PandoricalApi.rules().unattendedKillXp(true);
 
+// What an item counts as, for one that carries what it is in its data rather than in what it is.
+// Worn, it is gold to a piglin; worn or held, it is each stack the answer gives wherever the game
+// asks by item or tag: a carved pumpkin to an enderman's gaze, a turtle shell's breath, an anvil's
+// and an enchanting table's enchantments, a sword's sweep. Asked often: answer quickly, and with an
+// empty list for what is not yours. The rest (armour, damage, durability) the item carries itself.
+PandoricalApi.rules().wornAsGold(stack -> stack.is(MY_ITEM) && MyData.hasGold(stack));
+PandoricalApi.rules().wornAs(stack -> stack.is(MY_ITEM) ? MyData.countsAs(stack) : List.of());
+
 // Spare one block in one place from explosions: asked as the blast is about to break what it
 // found, so a block put down after it chose its area is asked about too. Keep it cheap.
 PandoricalApi.blasts().protect((level, pos) -> MyMarks.get(level).isProtected(pos));

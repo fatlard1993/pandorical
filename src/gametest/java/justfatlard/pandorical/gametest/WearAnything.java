@@ -146,6 +146,7 @@ public final class WearAnything implements FabricClientGameTest {
 				case "pumpkin" -> List.of(new ItemStack(Items.CARVED_PUMPKIN));
 				case "shell" -> List.of(new ItemStack(Items.TURTLE_HELMET));
 				case "golden" -> List.of(new ItemStack(Items.GOLDEN_HELMET));
+				case "sword" -> List.of(new ItemStack(Items.IRON_SWORD));
 				default -> List.of();
 			};
 		}));
@@ -173,6 +174,14 @@ public final class WearAnything implements FabricClientGameTest {
 			if (EnchantmentHelper.getItemEnchantmentLevel(respiration, anvil.getSlot(2).getItem()) != 0) found.add("an anvil put respiration on a name tag counting as nothing");
 			anvil.getSlot(0).set(ItemStack.EMPTY);
 			anvil.getSlot(1).set(ItemStack.EMPTY);
+
+			// Held: an enchanting table offers what counts as a sword a sword's enchantments, and nothing to what counts as nothing.
+			Holder<Enchantment> smite = s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SMITE);
+			var table = s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow();
+			if (EnchantmentHelper.getAvailableEnchantmentResults(30, wearable("sword"), table.stream()).stream().noneMatch(offer -> offer.enchantment().equals(smite))) {
+				found.add("an enchanting table offered a name tag counting as an iron sword no smite");
+			}
+			if (!EnchantmentHelper.getAvailableEnchantmentResults(30, wearable("plain"), table.stream()).isEmpty()) found.add("an enchanting table offered a name tag counting as nothing an enchantment");
 			player.setGameMode(GameType.CREATIVE);
 
 			player.removeEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING);
@@ -187,7 +196,48 @@ public final class WearAnything implements FabricClientGameTest {
 			connection.getServerPlayer().setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
 			connection.getServerPlayer().removeEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING);
 		});
+		// In survival: a creative swing does not sweep, whatever is in hand.
+		server.runOnServer(s -> connection.getServerPlayer().setGameMode(GameType.SURVIVAL));
+		if (!sweeps(context, server, connection, wearable("sword"))) wrong.add("a full swing of a name tag counting as an iron sword did not sweep");
+		if (sweeps(context, server, connection, wearable("plain"))) wrong.add("a full swing of a name tag counting as nothing swept");
+		server.runOnServer(s -> connection.getServerPlayer().setGameMode(GameType.CREATIVE));
 		return wrong;
+	}
+
+	/** Whether a full swing of this, on the ground, at one zombie also hurts another beside it. */
+	private static boolean sweeps(ClientGameTestContext context, TestServerContext server, TestServerConnection connection, ItemStack held) {
+		Zombie[] targets = new Zombie[2];
+		server.runOnServer(s -> {
+			ServerPlayer player = connection.getServerPlayer();
+			player.setItemInHand(InteractionHand.MAIN_HAND, held);
+			for (int i = 0; i < 2; i++) {
+				targets[i] = EntityTypes.ZOMBIE.create(s.overworld(), EntitySpawnReason.COMMAND);
+				targets[i].setNoAi(true);
+				// Kept from burning in the daylight: for a moment after each burn a zombie takes no
+				// hit that is not harder, and a sweep's is no harder, so it would pass unfelt.
+				targets[i].addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION));
+				targets[i].snapTo(player.getX() + i, player.getY(), player.getZ() + 2, 0, 0);
+				s.overworld().addFreshEntity(targets[i]);
+			}
+		});
+		int until = server.computeOnServer(MinecraftServer::getTickCount) + 2;
+		for (int i = 0; i < 400 && server.computeOnServer(MinecraftServer::getTickCount) < until; i++) context.waitTick();
+		return server.computeOnServer(s -> {
+			float beside = targets[1].getHealth();
+			// Charged, still, grounded and not sprinting, as a sweep asks: set rather than waited for,
+			// since on the server they follow the client's packets, not the test's waits.
+			ServerPlayer player = connection.getServerPlayer();
+			((justfatlard.pandorical.mixin.AttackChargeAccessor) player).pandorical$setAttackStrengthTicker(100);
+			player.setOnGround(true);
+			player.resetFallDistance();
+			player.setSprinting(false);
+			player.setKnownMovement(net.minecraft.world.phys.Vec3.ZERO);
+			player.attack(targets[0]);
+			boolean swept = targets[1].getHealth() < beside;
+			for (Zombie zombie : targets) zombie.discard();
+			connection.getServerPlayer().setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			return swept;
+		});
 	}
 
 	/** A name tag by this name, worn on the head as a helmet is: what counts as equipped is what sits in its own slot. */
