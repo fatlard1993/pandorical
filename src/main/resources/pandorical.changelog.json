@@ -5,6 +5,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.50.0": [
+      "Mods can say what something worn counts as: worn, it is that to an enderman's or a creaking's gaze, to a piglin looking for gold, for a turtle shell's breath, and to an anvil enchanting it.",
+      "Held, it counts the same: as a sword, it sweeps as one, and an enchanting table offers it a sword's enchantments."
+    ],
     "15.49.7": [
       "A key pressed from an action menu stays down while you hold the button that pressed it, so a key meant to be held, like sneak, can be held from a menu.",
       "The action menus have a Keys menu with a button for every key a server's mods have given you, so a key with no default, or none on a controller, can still be pressed.",
