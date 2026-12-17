@@ -5,6 +5,13 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.49.7": [
+      "A key pressed from an action menu stays down while you hold the button that pressed it, so a key meant to be held, like sneak, can be held from a menu.",
+      "The action menus have a Keys menu with a button for every key a server's mods have given you, so a key with no default, or none on a controller, can still be pressed.",
+      "Wake from a dream is a button on the server's action menu, so a dreamer on a controller need not type /wake.",
+      "A mouse button can open an action menu, and a server's key can be bound to one when it asks, as a key can.",
+      "Enter in a mod's text box can send it, as its button does, when the mod says which button that is."
+    ],
     "15.49.6": [
       "Where you are leaving from names another mod's world by its name, as the geode, where it gave the world's id.",
       "The first time you find a kind of structure it is named as players know it, as Plains Village or Ocean Monument, where it gave its id in words.",
