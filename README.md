@@ -4,6 +4,10 @@
 
 Install this if a server asked you to. It lets that server draw screens, overlays and blocks vanilla Minecraft has no way to show you.
 
+![A player on open grass under a server's drawing: a corner panel with three unread, a key prompt, a ration bar in place of the hunger bar, three marked chests, and a raft floating overhead](screenshots/server-drawn.jpg)
+
+Everything above the grass in that shot comes from the server: the corner panel and the prompt, the ration bar standing where the hunger bar would be, the marked chests, and the raft floating as one piece. The client installed one mod.
+
 Normally a modded server means every player installs every mod, matched version for version. Pandorical replaces that with one install. The server keeps its mods, you keep Pandorical. Its mods send the screens, overlays, blocks and keys; your client draws them. Add a mod to the server and you see it next time you log in, with nothing to download.
 
 It also tidies up vanilla on its own, wherever you play: dynamic lights, faces in chat, effect timers, clearer overlays and more, each a setting of yours (**On its own, in your game**, below). And it carries switches a server can turn on for everyone, from sleep that speeds the night along to a hat of anything (**What a server can switch on**).
@@ -26,11 +30,8 @@ It also tidies up vanilla on its own, wherever you play: dynamic lights, faces i
 
 None of that is content of Pandorical's own: no items, no blocks, no recipes, nothing added to a world. Everything above comes from a mod on the server.
 
-![Pointing at a sheep: it is outlined in the pointer's team colour, pink here, with a dotted line running to it from them](screenshots/pointing-at-things.png)
-![The notice tray: a teleport request and the village post, each waiting on an answer](notices.png)
-![A Pandorical server drawing to the client](screenshot.png)
-
-Everything above the grass in that shot comes from the server: the corner panel and the prompt, the ration bar standing where the hunger bar would be, the marked chests, and the raft floating as one piece. The client installed one mod.
+![Pointing at a sheep: pink marks, the pointer's team colour, sparkle over it, with a dotted trail running to it from the player who pointed](screenshots/pointing-at-things.jpg)
+![The notice tray: three notices waiting, a still-here check, a teleport request from the nether, and the village's post, each with its answers](screenshots/notices.jpg)
 
 ## Do I need it?
 
