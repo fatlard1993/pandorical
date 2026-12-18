@@ -88,6 +88,7 @@ Pandorical's own page has these server settings, each leaving the game as vanill
 
 - `immersivePortals` (off): a nether portal shows what is past it through the swirl and you step through in half a second instead of four, the change of world drawn as one swirl rather than a loading screen, with a squelch going in and coming out (it pairs portals too, unless an op has turned pairing off).
 - `pairNetherPortals` (off): each nether portal remembers the one its first traveller came out of, both ways round, and a trip home comes out where it went in.
+- `endReturn` (off): the End's exit portal puts you out beside the End portal you came in by rather than at your bed, and at your bed only if that portal is gone.
 - `clumpExperience` (off): XP orbs of any value merge into one that a touch takes whole.
 - `itemMergeRadius` (5, in tenths of a block, vanilla's reach, up to 160) and `itemMergeVerticalRadius` (0, level only, as vanilla): how far apart dropped stacks merge, across and above and below, never through a block. `itemsMergeOnDrop` (off) merges a stack the moment it lands rather than on its next look round. `itemsNeverMerge` lists item ids or `#tags`, of items or of the blocks they place, that never merge, and `itemsMergeFromAfar`, when not empty, lists the only ones that merge from further than vanilla. An item in the tag `#pandorical:drops_never_merge` never merges either, and one in `#pandorical:drops_merge_as_vanilla` merges only as close as vanilla's; Get It Together, Drops!'s `#getittogetherdrops:do_not_combine` and `#getittogetherdrops:ignore` count the same, so a data pack written for it still works.
 - `itemTrackingRange` (0, meaning vanilla's 96 blocks): how far off players are sent dropped items and orbs; vanilla clients see only the bigger orbs.
@@ -101,13 +102,14 @@ Pandorical's own page has these server settings, each leaving the game as vanill
   - `hatMobs` (off): a mob that picks up loot puts something that may be worn on its bare head rather than in its hand.
 
   Hats and Server Hats are replaced and not loaded beside it; Advanced Accessory System, which does more, is left to run alongside.
+- `pointing` (on), the one already on: **Z** and `/point` outline things for everyone, until an op turns it off.
 - `requestSeconds` (60, from 10 to 600): how long every mod's requests between players stand, a teleport or a follow, before they withdraw themselves.
 
 Each player has one setting of their own here, `showOnMaps` (on): turned off, they are left off every map that asks, the minimap and the web map, their home included.
 
 Mods mark places for every map through Pandorical: shared places, portals, ships, villages, photos. Each map that reads the marks (Map++'s minimap and Web Map) shows them without knowing the mod that made them, and every map keeps the same rules: a place kept for some players is on nobody else's map, a home is gone while its owner hides from maps, an area a mod hides (Web Map's hidden areas) has no marks on any map, and a player still held at the gate sees none.
 
-## The Mod Menu
+## The mod menu
 
 Every mod on the server, in-game. A **Mods** button on the pause menu and the options menu opens it on a Pandorical client: the mods down the left, and the chosen one on the right with its description, its settings if it has any, and its readme, read straight out of its jar: every mod in this suite ships its README beside its licence. `/pandorical mods` opens the same screen, or lists the mods as text on a vanilla client. The screen is built to the size of the window it will show in, so a readme gets the room the window has. The readme is rendered by block: titles with a rule beneath, list items hanging off their markers, code in an inset with its spacing kept, quotes with a bar down their side, tables as a list of their rows. A mod that added commands has a **Commands** tab listing every form of each with its arguments, the ones only an op may run under their own heading; a mod that claimed keys has a **Keys** tab showing what each is bound to now, where pressing its button and then a key rebinds it, and Escape clears it.
 
