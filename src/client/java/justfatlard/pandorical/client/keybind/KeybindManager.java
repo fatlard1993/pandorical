@@ -166,7 +166,7 @@ public final class KeybindManager {
 	 */
 	public static boolean captureMouse(int button) {
 		int slot = rebinding;
-		if (slot < 0 || button == 0) return false;
+		if (slot < 0 || button == InputConstants.MOUSE_BUTTON_LEFT) return false;
 		rebinding = -1;
 		Minecraft client = Minecraft.getInstance();
 		if (pool[slot] != null) {

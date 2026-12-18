@@ -45,7 +45,7 @@ public final class MouseButtonsBind implements FabricClientGameTest {
 					.filter(button -> button.getMessage().getString().startsWith("Opens with")).findFirst()
 					.orElseThrow(() -> new AssertionError("the menu editor has no key button"));
 				key.onPress(new net.minecraft.client.input.KeyEvent(257, 0, 0, false));
-				editor.mouseClicked(click(0), false);
+				editor.mouseClicked(click(InputConstants.MOUSE_BUTTON_LEFT), false);
 				String afterLeft = menu.key;
 				editor.mouseClicked(click(MIDDLE), false);
 				client.gui.setScreen(null);
@@ -71,7 +71,7 @@ public final class MouseButtonsBind implements FabricClientGameTest {
 				KeyMapping slot = KeybindManager.poolMapping(SLOT);
 				InputConstants.Key was = InputConstants.getKey(slot.saveString());
 				KeybindManager.handleRebindRequest(SLOT);
-				boolean tookLeft = KeybindManager.captureMouse(0);
+				boolean tookLeft = KeybindManager.captureMouse(InputConstants.MOUSE_BUTTON_LEFT);
 				boolean tookSide = KeybindManager.captureMouse(SIDE);
 				String name = slot.saveString();
 				slot.setKey(was);

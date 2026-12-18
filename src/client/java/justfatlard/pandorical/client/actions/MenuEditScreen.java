@@ -96,7 +96,7 @@ final class MenuEditScreen extends Screen {
 	/** A mouse button chosen as a key does. Not the left one, which is how the screen is used. */
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent click, boolean doubleClick) {
-		if (awaitingKey && click.button() != 0) {
+		if (awaitingKey && click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
 			choose(InputConstants.Type.MOUSE.getOrCreate(click.button()).getName());
 			return true;
 		}
