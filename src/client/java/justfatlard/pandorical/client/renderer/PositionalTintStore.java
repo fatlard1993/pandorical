@@ -12,10 +12,8 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.StampedLock;
 
 public final class PositionalTintStore {
@@ -53,18 +51,30 @@ public final class PositionalTintStore {
 		};
 	}
 
-	private static final Set<Block> positional =
-		Collections.newSetFromMap(new IdentityHashMap<>());
+	/** Each positional block, and its colour wherever nobody has painted. */
+	private static final Map<Block, Integer> positional = new ConcurrentHashMap<>();
 
-	public static void track(Block... blocks) {
-		positional.addAll(List.of(blocks));
+	public static void track(int fallback, Block... blocks) {
+		int unpainted = fallback == 0 ? UNTINTED : fallback;
+		for (Block block : blocks) positional.put(block, unpainted);
+	}
+
+	/**
+	 * Whether the block's tinted faces are left out here: its colour has no alpha. Vanilla's cutout
+	 * would drop them anyway, but Sodium makes every tint opaque, so they are never drawn instead.
+	 */
+	public static boolean hidesTinted(BlockState state, BlockPos pos) {
+		Integer unpainted = positional.get(state.getBlock());
+		if (unpainted == null) return false;
+		int argb = paintedAt(pos.asLong());
+		return ((argb == 0 ? unpainted : argb) >>> 24) == 0;
 	}
 
 	/** Set around a block's animateTick, read as each of its particles is created. Zero is none. */
 	private static int emitting;
 
 	public static void emitFrom(BlockState state, BlockPos pos) {
-		emitting = positional.contains(state.getBlock()) ? paintedAt(pos.asLong()) : 0;
+		emitting = positional.containsKey(state.getBlock()) ? paintedAt(pos.asLong()) : 0;
 	}
 
 	public static void doneEmitting() {

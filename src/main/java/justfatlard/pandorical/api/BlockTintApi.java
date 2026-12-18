@@ -32,6 +32,10 @@ public interface BlockTintApi {
     /**
      * As {@link #positional(String...)}, with a colour for every position nobody has painted,
      * e.g. for a grey texture the tint colours whole.
+     *
+     * <p>Where the colour, painted or fallback, has zero alpha, the block's tinted faces are not
+     * drawn at all, under vanilla's renderer and Sodium's alike: a fallback of {@code 0x00FFFFFF}
+     * keeps a coloured layer out of sight until a position is painted.
      */
     void positional(int fallbackArgb, String... blockIds);
 

@@ -164,6 +164,7 @@ public class PandoricalClient implements ClientModInitializer {
             ContextModels.register(new Strands());
             ContextModels.init();
         }
+        justfatlard.pandorical.client.renderer.TintHiding.init();
         if (!skipped("leafculling")) LeafCulling.init();
 
         if (!skipped("suppressor")) VanillaHudElementSuppressor.init();
@@ -354,7 +355,7 @@ public class PandoricalClient implements ClientModInitializer {
             .toArray(Block[]::new);
         if (blocks.length > 0) BlockColorRegistry.register(List.of(source), blocks);
         if (blocks.length > 0 && "positional".equals(entry.tintType())) {
-            PositionalTintStore.track(blocks);
+            PositionalTintStore.track(entry.constantColor(), blocks);
         }
     }
 
