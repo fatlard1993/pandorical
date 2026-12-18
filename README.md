@@ -1,6 +1,6 @@
 # Pandorical
 
-<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/pandorical"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Listed on ender index" height="20"></a>
+<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/pandorical"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Get it on ender index"></a>
 
 Install this if a server asked you to. It lets that server draw screens, overlays and blocks vanilla Minecraft has no way to show you.
 
