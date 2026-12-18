@@ -1,5 +1,7 @@
 # Pandorical
 
+<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/pandorical"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Listed on ender index" height="20"></a>
+
 Install this if a server asked you to. It lets that server draw screens, overlays and blocks vanilla Minecraft has no way to show you.
 
 Normally a modded server means every player installs every mod, matched version for version. Pandorical replaces that with one install. The server keeps its mods, you keep Pandorical. Its mods send the screens, overlays, blocks and keys; your client draws them. Add a mod to the server and you see it next time you log in, with nothing to download.
