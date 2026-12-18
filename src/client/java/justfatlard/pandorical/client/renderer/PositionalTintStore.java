@@ -8,6 +8,8 @@ import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.Block;
@@ -97,15 +99,39 @@ public final class PositionalTintStore {
 		emitting = 0;
 	}
 
-	/** Replaces the colour, keeping its brightest channel; multiplying leaves purple purple. */
+	/**
+	 * Replaces the colour, keeping its brightest channel; multiplying leaves purple purple. A
+	 * particle whose sprite has a grey twin in its atlas, {@code <sprite>_grey}, wears that: a tint
+	 * only multiplies, and blue over vanilla's orange flame is all but black.
+	 */
 	public static void tintParticle(Particle particle) {
 		if (emitting == 0 || !(particle instanceof SingleQuadParticle quad)) return;
 		var colours = (SingleQuadParticleAccessor) quad;
+		TextureAtlasSprite grey = greyTwin(colours.pandorical$sprite());
+		if (grey != null) colours.pandorical$setSprite(grey);
 		float bright = Math.max(colours.pandorical$rCol(), Math.max(colours.pandorical$gCol(), colours.pandorical$bCol()));
 		quad.setColor(
 			((emitting >> 16) & 0xFF) / 255F * bright,
 			((emitting >> 8) & 0xFF) / 255F * bright,
 			(emitting & 0xFF) / 255F * bright);
+	}
+
+	/** Each sprite's grey twin, or itself where it has none; dropped whenever atlases may change. */
+	private static final Map<TextureAtlasSprite, TextureAtlasSprite> GREY = new java.util.IdentityHashMap<>();
+
+	private static TextureAtlasSprite greyTwin(TextureAtlasSprite sprite) {
+		if (sprite == null) return null;
+		TextureAtlasSprite twin = GREY.computeIfAbsent(sprite, s -> {
+			// A sprite knows its atlas by texture path; the manager keys them otherwise.
+			TextureAtlas[] atlas = {null};
+			Minecraft.getInstance().getAtlasManager().forEach((id, each) -> {
+				if (each.location().equals(s.atlasLocation())) atlas[0] = each;
+			});
+			if (atlas[0] == null) return s;
+			TextureAtlasSprite found = atlas[0].getSprite(s.contents().name().withSuffix("_grey"));
+			return found == atlas[0].missingSprite() ? s : found;
+		});
+		return twin == sprite ? null : twin;
 	}
 
 	/** Zero removes. Chunk meshes keep the colour they were baked with until redrawn. */
@@ -132,6 +158,8 @@ public final class PositionalTintStore {
 		}
 		// The blocks tracked came from one server's tint groups and mean nothing on the next.
 		positional.clear();
+		// Its resource pack built the atlas the twins were found in.
+		GREY.clear();
 	}
 
 	private static void redraw(BlockPos pos) {
