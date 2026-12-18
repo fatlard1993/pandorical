@@ -36,7 +36,13 @@ import java.nio.file.StandardCopyOption;
  * <p>Run with {@code -Ppictures} and each shot is also written into the mod's own
  * {@code screenshots/} folder, which is where its README and its download pages take them from.
  * Without it, shots go only to the test's run folder, so an ordinary test run leaves the
- * repository as it found it.
+ * repository as it found it. The copy is the frame as taken, a 1920 by 1080 PNG, heavier than a
+ * README carries: run {@code mc-shots} on it before it is committed, which writes the JPEG (or
+ * PNG, if smaller) the README names. A frame that is only for looking over a change by eye is
+ * taken with {@code context.takeScreenshot}, which leaves it in the run folder.
+ *
+ * <p>While a world is staged, Pandorical's notice badge is held back from every frame, even one a
+ * test shows the HUD again for.
  */
 public final class Pictures {
 	private Pictures() {}
@@ -271,7 +277,9 @@ public final class Pictures {
 
 	/**
 	 * Stand the camera at {@code from} and point it at {@code at}. The camera is a spectator, so it
-	 * floats where it is put; its eye is 1.62 above the position given.
+	 * floats where it is put; its eye is 1.62 above the position given. It is moved by a console
+	 * command, which runs in the overworld: to picture another dimension, move the camera's player
+	 * there with {@code teleportTo} first.
 	 */
 	public static void look(TestServerContext server, Vec3 from, Vec3 at) {
 		double dx = at.x - from.x;
