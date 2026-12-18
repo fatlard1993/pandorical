@@ -38,6 +38,11 @@ public final class PixelCanvas {
     public static final String ACTION_BRUSH = "brush";
     /** Brush anchors as {@code x,y;x,y;...}, in the order the hand crossed them. */
     public static final String ACTION_ANCHORS = "anchors";
+    /**
+     * Sent as {@code 1} with the first report of a stroke: a press of the button, a run of arrows
+     * with Shift held, or a Space. A client from 15.50.0 or before never sends it.
+     */
+    public static final String ACTION_BEGINS = "begins";
     /** Sent alone, instead of a stroke: the palette index under a right-click. */
     public static final String ACTION_PICK = "pick";
     /**
@@ -137,8 +142,13 @@ public final class PixelCanvas {
      * brush it saw while crossing them.
      *
      * @param anchors flattened {@code x0, y0, x1, y1, ...}
+     * @param begins  whether this is the first report of a stroke, its first anchor where the hand went down
      */
-    public record Stroke(int seq, int ink, int brush, int[] anchors) {
+    public record Stroke(int seq, int ink, int brush, int[] anchors, boolean begins) {
+        public Stroke(int seq, int ink, int brush, int[] anchors) {
+            this(seq, ink, brush, anchors, false);
+        }
+
         /** The report in an action's data, or null when it is not one or is malformed. */
         public static Stroke fromAction(Map<String, String> data) {
             try {
@@ -155,7 +165,7 @@ public final class PixelCanvas {
                     anchors[i * 2] = Integer.parseInt(points[i].substring(0, comma));
                     anchors[i * 2 + 1] = Integer.parseInt(points[i].substring(comma + 1));
                 }
-                return new Stroke(seq, ink, brush, anchors);
+                return new Stroke(seq, ink, brush, anchors, "1".equals(data.get(ACTION_BEGINS)));
             } catch (NumberFormatException e) {
                 return null;
             }
@@ -172,6 +182,7 @@ public final class PixelCanvas {
             data.put(ACTION_INK, String.valueOf(ink));
             data.put(ACTION_BRUSH, String.valueOf(brush));
             data.put(ACTION_ANCHORS, points.toString());
+            if (begins) data.put(ACTION_BEGINS, "1");
             return data;
         }
     }

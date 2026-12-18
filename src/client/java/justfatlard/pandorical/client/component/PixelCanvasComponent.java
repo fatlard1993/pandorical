@@ -29,6 +29,7 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
     private int[] palette = new int[0];
     private int ink = -1;
     private int brush = 1;
+    private boolean alongRow;
 
     private byte[] confirmed = new byte[1];
     private int[] confirmedSupply = null;
@@ -45,6 +46,12 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
     private boolean painting;
     private int lastCellX = -1;
     private int lastCellY = -1;
+    /** The row the stroke began on, which a canvas stroking along rows keeps to. */
+    private int strokeRow = -1;
+    /** The next report is a stroke's first. */
+    private boolean beginning;
+    /** Arrows with Shift held are painting one stroke. */
+    private boolean keyStroke;
 
     /** The keyboard's cell, shown in place of the pointer's while the canvas has keyboard focus. */
     private int cursorX = -1;
@@ -89,6 +96,7 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
         rows = Math.max(1, parseInt(ComponentType.PROP_CANVAS_ROWS, 1));
         ink = parseInt(ComponentType.PROP_CANVAS_INK, -1);
         brush = Math.max(1, parseInt(ComponentType.PROP_CANVAS_BRUSH, 1));
+        alongRow = ComponentType.CANVAS_STROKE_ROW.equals(props.get(ComponentType.PROP_CANVAS_STROKE));
         String raw = props.getOrDefault(ComponentType.PROP_CANVAS_PALETTE, "");
         String[] entries = raw.isEmpty() ? new String[0] : raw.split(",");
         palette = new int[entries.length];
@@ -215,7 +223,7 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
 
     private void drag(int mouseX, int mouseY) {
         int cx = cellX(mouseX);
-        int cy = cellY(mouseY);
+        int cy = alongRow ? strokeRow : cellY(mouseY);
         if (!inGrid(cx, cy)) {
             lastCellX = -1;
             return;
@@ -265,9 +273,18 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
         if (gathering.size() / 2 >= PixelCanvas.MAX_ANCHORS_PER_REPORT) report();
     }
 
+    /** A new stroke from this cell: whatever was gathered goes as the last one's, and the next report begins this one. */
+    private void begin(int cy) {
+        report();
+        beginning = true;
+        strokeRow = cy;
+    }
+
     private void report() {
         if (gathering.isEmpty()) return;
-        PixelCanvas.Stroke stroke = gatheredStroke(nextSeq++);
+        PixelCanvas.Stroke gathered = gatheredStroke(nextSeq++);
+        PixelCanvas.Stroke stroke = new PixelCanvas.Stroke(gathered.seq(), gathered.ink(), gathered.brush(), gathered.anchors(), beginning);
+        beginning = false;
         gathering.clear();
         unacknowledged.add(stroke);
         lastReportAt = System.currentTimeMillis();
@@ -277,7 +294,12 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
     @Override
     public void tick() {
         super.tick();
+        if (keyStroke && !shiftHeld()) keyStroke = false;
         if (!gathering.isEmpty() && System.currentTimeMillis() - lastReportAt >= REPORT_EVERY_MS) report();
+    }
+
+    private static boolean shiftHeld() {
+        return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
     @Override
@@ -292,6 +314,8 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
         }
         if (button != InputConstants.MOUSE_BUTTON_LEFT || !canPaint()) return false;
         painting = true;
+        keyStroke = false;
+        begin(cy);
         lastCellX = cx;
         lastCellY = cy;
         dab(cx, cy);
@@ -356,28 +380,37 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
             cursorX = columns / 2;
             cursorY = rows / 2;
         }
-        if (!focused) report();
+        if (!focused) {
+            keyStroke = false;
+            report();
+        }
     }
 
     /**
-     * The arrows move the cell, and with Shift held paint the way they go; Space or Enter paints
-     * the cell, and with Shift picks its colour, as a right-click does. An arrow off the edge is
-     * not taken, so it moves focus on.
+     * The arrows move the cell, and with Shift held paint the way they go, as one stroke for as long
+     * as Shift stays down; on a canvas stroking along rows, up and down only move. Space or Enter
+     * paints the cell, and with Shift picks its colour, as a right-click does. An arrow off the edge
+     * is not taken, so it moves focus on.
      */
     @Override
     public boolean focusedKeyPressed(int key, int scanCode, int modifiers) {
         // The key's own modifiers, or Shift down now: not every source of key events fills them in.
-        boolean shift = (modifiers & InputConstants.MOD_SHIFT) != 0
-            || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+        boolean shift = (modifiers & InputConstants.MOD_SHIFT) != 0 || shiftHeld();
         int dx = key == InputConstants.KEY_LEFT ? -1 : key == InputConstants.KEY_RIGHT ? 1 : 0;
         int dy = key == InputConstants.KEY_UP ? -1 : key == InputConstants.KEY_DOWN ? 1 : 0;
         if (dx != 0 || dy != 0) {
             int nx = cursorX + dx;
             int ny = cursorY + dy;
             if (!inGrid(nx, ny)) return false;
-            if (shift && canPaint()) {
-                if (gathering.isEmpty()) dab(cursorX, cursorY);
+            if (shift && canPaint() && !(alongRow && dy != 0)) {
+                if (!keyStroke) {
+                    keyStroke = true;
+                    begin(cursorY);
+                    dab(cursorX, cursorY);
+                }
                 dab(nx, ny);
+            } else {
+                keyStroke = false;
             }
             cursorX = nx;
             cursorY = ny;
@@ -385,10 +418,12 @@ public class PixelCanvasComponent extends AbstractComponent implements KeyboardF
         }
         if (key == InputConstants.KEY_SPACE || key == InputConstants.KEY_RETURN) {
             if (!inGrid(cursorX, cursorY)) return true;
+            keyStroke = false;
             if (shift) {
                 context.sendAction().accept(id, Map.of(PixelCanvas.ACTION_PICK, String.valueOf(shown[cursorX + cursorY * columns] & 0xFF),
                     PixelCanvas.ACTION_AT, cursorX + "," + cursorY));
             } else if (canPaint()) {
+                begin(cursorY);
                 dab(cursorX, cursorY);
                 report();
             }

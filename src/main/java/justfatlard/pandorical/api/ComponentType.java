@@ -83,6 +83,14 @@ public final class ComponentType {
     public static final String PROP_CANVAS_INK = "ink";
     /** Pixel canvas: the brush's side, in cells. Default 1. */
     public static final String PROP_CANVAS_BRUSH = "brush";
+    /**
+     * Pixel canvas: {@link #CANVAS_STROKE_ROW} keeps each stroke to the row it began on, a line
+     * across however the hand wanders up and down, for a grid whose rows are things, as a piano
+     * roll's are; {@link #CANVAS_STROKE_FREE}, the default, goes where the hand goes.
+     */
+    public static final String PROP_CANVAS_STROKE = "stroke";
+    public static final String CANVAS_STROKE_FREE = "free";
+    public static final String CANVAS_STROKE_ROW = "row";
     /** Pixel canvas: ink left, per {@link PixelCanvas#encodeSupply}; absent means unlimited. */
     public static final String PROP_CANVAS_SUPPLY = "supply";
     /**
