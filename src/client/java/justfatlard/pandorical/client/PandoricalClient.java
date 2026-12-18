@@ -353,8 +353,10 @@ public class PandoricalClient implements ClientModInitializer {
             .map(id -> BuiltInRegistries.BLOCK.getValue(Identifier.parse(id)))
             .filter(Objects::nonNull)
             .toArray(Block[]::new);
-        if (blocks.length > 0) BlockColorRegistry.register(List.of(source), blocks);
-        if (blocks.length > 0 && "positional".equals(entry.tintType())) {
+        boolean positional = "positional".equals(entry.tintType());
+        if (blocks.length > 0) BlockColorRegistry.register(
+            positional ? List.of(source, PositionalTintStore.UNPAINTED_LOOK) : List.of(source), blocks);
+        if (blocks.length > 0 && positional) {
             PositionalTintStore.track(entry.constantColor(), blocks);
         }
     }

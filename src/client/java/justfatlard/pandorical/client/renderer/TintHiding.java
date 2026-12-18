@@ -21,16 +21,14 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Leaves out a positional block's tinted faces where its colour has no alpha, through the Fabric
- * renderer's quad emission so it holds under vanilla's renderer and Sodium's, which draws every
- * tint opaque. Which blocks are positional is only known once a server says, after models are
+ * Leaves out the faces a positional block does not show at a spot (see
+ * {@link PositionalTintStore#leftOut}), through the Fabric renderer's quad emission so it holds under
+ * vanilla's renderer and Sodium's. Which blocks are positional is only known once a server says, after models are
  * baked, so every model with a tinted face is wrapped and asks at each draw.
  */
 @Environment(EnvType.CLIENT)
 public final class TintHiding {
 	private TintHiding() {}
-
-	private static final QuadTransform UNTINTED_ONLY = quad -> quad.tintIndex() < 0;
 
 	public static void init() {
 		ModelLoadingPlugin.register(context -> context.modifyBlockModelAfterBake().register(
@@ -56,11 +54,12 @@ public final class TintHiding {
 	private record Hiding(BlockStateModel model) implements BlockStateModel {
 		@Override
 		public void emitQuads(QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, Predicate<@Nullable Direction> cullTest) {
-			if (!PositionalTintStore.hidesTinted(state, pos)) {
+			QuadTransform leftOut = PositionalTintStore.leftOut(state, pos);
+			if (leftOut == null) {
 				model.emitQuads(emitter, level, pos, state, random, cullTest);
 				return;
 			}
-			emitter.pushTransform(UNTINTED_ONLY);
+			emitter.pushTransform(leftOut);
 			try {
 				model.emitQuads(emitter, level, pos, state, random, cullTest);
 			} finally {

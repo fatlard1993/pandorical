@@ -1,6 +1,7 @@
 package justfatlard.pandorical.client.renderer;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadTransform;
 import justfatlard.pandorical.client.mixin.SingleQuadParticleAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
@@ -59,15 +60,30 @@ public final class PositionalTintStore {
 		for (Block block : blocks) positional.put(block, unpainted);
 	}
 
+	/** A positional block's unpainted look, its tint index 1: drawn as it is, white. */
+	public static final BlockTintSource UNPAINTED_LOOK = new BlockTintSource() {
+		@Override
+		public int color(BlockState state) {
+			return UNTINTED;
+		}
+	};
+
+	private static final QuadTransform NO_COLOUR_LAYER = quad -> quad.tintIndex() != 0;
+	private static final QuadTransform NO_UNPAINTED_LOOK = quad -> quad.tintIndex() != 1;
+	private static final QuadTransform NEITHER = quad -> quad.tintIndex() != 0 && quad.tintIndex() != 1;
+
 	/**
-	 * Whether the block's tinted faces are left out here: its colour has no alpha. Vanilla's cutout
-	 * would drop them anyway, but Sodium makes every tint opaque, so they are never drawn instead.
+	 * The faces a positional block leaves out here, or null for none: its colour layer (tint index
+	 * 0) where the colour has no alpha, and its unpainted look (tint index 1) where it is painted.
+	 * Vanilla's cutout would drop a layer without alpha anyway, but Sodium draws every tint opaque.
 	 */
-	public static boolean hidesTinted(BlockState state, BlockPos pos) {
+	public static QuadTransform leftOut(BlockState state, BlockPos pos) {
 		Integer unpainted = positional.get(state.getBlock());
-		if (unpainted == null) return false;
+		if (unpainted == null) return null;
 		int argb = paintedAt(pos.asLong());
-		return ((argb == 0 ? unpainted : argb) >>> 24) == 0;
+		boolean noLayer = ((argb == 0 ? unpainted : argb) >>> 24) == 0;
+		if (argb == 0) return noLayer ? NO_COLOUR_LAYER : null;
+		return noLayer ? NEITHER : NO_UNPAINTED_LOOK;
 	}
 
 	/** Set around a block's animateTick, read as each of its particles is created. Zero is none. */

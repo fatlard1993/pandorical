@@ -36,6 +36,10 @@ public interface BlockTintApi {
      * <p>Where the colour, painted or fallback, has zero alpha, the block's tinted faces are not
      * drawn at all, under vanilla's renderer and Sodium's alike: a fallback of {@code 0x00FFFFFF}
      * keeps a coloured layer out of sight until a position is painted.
+     *
+     * <p>Faces with {@code tintindex} 1 are the block's unpainted look: drawn untinted, and left
+     * out wherever a position is painted, so a coloured layer replaces them rather than sitting in
+     * front of them.
      */
     void positional(int fallbackArgb, String... blockIds);
 
