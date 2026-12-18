@@ -414,6 +414,8 @@ public class PandoricalClient implements ClientModInitializer {
                 // Pictures before settings: the server leaves room for one as it registers.
                 ClientSettings.INSTANCE.sendShapes();
                 ClientSettings.INSTANCE.send();
+                // Blocks left from an earlier version of this server: said once the player exists.
+                ContentManager.sayIfStale();
                 // Anything the configuration phase could not read has been waiting to be sent.
                 ClientNotices.flush();
                 // What is in the mods folder, including the jars the loader skipped.

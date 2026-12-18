@@ -52,6 +52,11 @@ public interface NotUnderstood {
      * that rule covers swing as the game draws them.
      */
     String SWING_RULE = "swing_rule";
+    /**
+     * A block this client built for an earlier version of the server, which a running game cannot
+     * rebuild. The value is the block's id; it draws wrong for that player until they restart.
+     */
+    String STALE_BLOCK = "stale_block";
 
     /** Told when a player's client reports a word it could not act on. */
     @FunctionalInterface

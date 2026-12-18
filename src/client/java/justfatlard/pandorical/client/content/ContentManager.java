@@ -98,6 +98,15 @@ public class ContentManager {
     // Lookups on an unfrozen registry may miss entries registered during this sync.
     private static final Map<Identifier, Block> registeredBlocks = new HashMap<>();
 
+    /** Blocks this connection found already registered, built for whatever server the game first joined. */
+    private static final Set<Identifier> reusedBlocks = new HashSet<>();
+
+    /**
+     * Blocks a server has changed since this game built them. A registry cannot take a block back,
+     * so only a restart rebuilds them; until the player is told, kept to say once they exist.
+     */
+    private static volatile List<String> staleBlocks = List.of();
+
     private static final int MAX_ASSET_CHUNKS = 8192;
 
     private static final int MAX_CONTENT_CHUNKS = 512;
@@ -116,6 +125,7 @@ public class ContentManager {
         configPhaseSynced = false;
         configReloadDone = false;
         registeredBlocks.clear();
+        reusedBlocks.clear();
         StandInSounds.forget();
         climbable.clear();
         interactive.clear();
@@ -1030,6 +1040,7 @@ public class ContentManager {
             if (BuiltInRegistries.BLOCK.containsKey(id)) {
                 Block existing = BuiltInRegistries.BLOCK.getValue(id);
                 registeredBlocks.put(id, existing);
+                reusedBlocks.add(id);
                 DynamicBlock.applyShapeData(existing, entry.shapes());
                 // A stand-in from an earlier connection wears what this server says it sounds of
                 StandInSounds.wear(entry.id(), existing);
@@ -1598,6 +1609,7 @@ public class ContentManager {
         if (pendingConfigContent == null) return;
 
         int remapped = 0;
+        List<String> stale = new ArrayList<>();
         for (SyncContentS2C.BlockEntry entry : pendingConfigContent.blocks()) {
             try {
                 Identifier id = Identifier.tryParse(entry.id());
@@ -1613,6 +1625,13 @@ public class ContentManager {
                 }
 
                 var possibleStates = block.getStateDefinition().getPossibleStates();
+                if (entry.stateIds().size() != possibleStates.size() && reusedBlocks.contains(id)) {
+                    stale.add(entry.id());
+                    coverStateIdsWithoutBlame(entry, block.defaultBlockState(),
+                        "built for an earlier version of this server (server=" + entry.stateIds().size()
+                            + ", client=" + possibleStates.size() + "); a restart rebuilds it");
+                    continue;
+                }
                 if (entry.stateIds().size() != possibleStates.size()) {
                     coverStateIdsWithFallback(entry, block.defaultBlockState(),
                         "state count mismatch (server=" + entry.stateIds().size()
@@ -1634,6 +1653,7 @@ public class ContentManager {
         }
 
         sweepUnmappedStateIds(pendingConfigContent.blocks());
+        staleBlocks = List.copyOf(stale);
 
         if (remapped > 0) {
             Pandorical.LOGGER.info("Remapped {} block state IDs to match server", remapped);
@@ -1649,6 +1669,27 @@ public class ContentManager {
      */
     private static BlockState fallbackState() {
         return Blocks.STONE.defaultBlockState();
+    }
+
+    /**
+     * Tells the player, and through {@link ClientNotices} the server's log, that this game holds
+     * blocks from an earlier version of the server. Pink and black blocks say nothing about the
+     * cure, and the cure is on the player's side. Waits for the player to exist, as joining can beat it.
+     */
+    public static void sayIfStale() {
+        List<String> stale = staleBlocks;
+        Minecraft mc = Minecraft.getInstance();
+        if (stale.isEmpty() || mc.player == null) return;
+        staleBlocks = List.of();
+        for (String id : stale) {
+            justfatlard.pandorical.client.ClientNotices.report(
+                justfatlard.pandorical.api.NotUnderstood.STALE_BLOCK, id);
+        }
+        mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+            "This server's mods have changed since you started Minecraft, so " + stale.size()
+                + (stale.size() == 1 ? " block draws" : " blocks draw")
+                + " wrong until you restart. Quit Minecraft fully and start it again to see them.")
+            .withStyle(net.minecraft.ChatFormatting.YELLOW));
     }
 
     private static String propertyNames(Block block) {
@@ -1674,6 +1715,15 @@ public class ContentManager {
                 + "so the client rebuilds the same state definition.",
             entry.id(), reason, entry.stateIds().size(),
             stand != null ? "its own default state" : "minecraft:stone");
+    }
+
+    /** As {@link #coverStateIdsWithFallback}, for a block whose mod is not at fault. */
+    private static void coverStateIdsWithoutBlame(SyncContentS2C.BlockEntry entry, BlockState stand, String reason) {
+        for (int serverId : entry.stateIds()) {
+            mapWithoutStealingReverseId(stand, serverId);
+        }
+        Pandorical.LOGGER.warn("Block '{}' is {}; its {} state ID(s) decode to its own default state until then.",
+            entry.id(), reason, entry.stateIds().size());
     }
 
     /**

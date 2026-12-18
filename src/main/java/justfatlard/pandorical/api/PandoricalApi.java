@@ -313,7 +313,9 @@ public final class PandoricalApi {
 
     /** @hidden */
     public static void reportNotUnderstood(ServerPlayer player, String kind, String value) {
-        String why = ClientKinds.of(player.getUUID()) == ClientKind.BEDROCK
+        String why = NotUnderstood.STALE_BLOCK.equals(kind)
+            ? "Their game still holds the block from before this server's mods changed; a restart of Minecraft fixes it."
+            : ClientKinds.of(player.getUUID()) == ClientKind.BEDROCK
             ? "Bedrock has nothing to do it with."
             : "Their Pandorical is older than this server, or the value is wrong.";
         Pandorical.LOGGER.warn("{}'s client could not act on {} \"{}\": that feature is absent for them. {}",
