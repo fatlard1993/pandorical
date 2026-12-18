@@ -16,6 +16,19 @@ public final class HudRenderer {
 
 	private static final Identifier ID = Identifier.fromNamespaceAndPath("pandorical", "hud_overlays");
 
+	/** Overlays the server has shown that are not drawn for now: the notice badge while a picture is staged. */
+	private static final java.util.Set<String> withheld = new java.util.HashSet<>();
+
+	/** Stop drawing an overlay, or start again, without forgetting it: the server's word on it still stands. */
+	public static void withhold(String overlayId, boolean held) {
+		if (held) withheld.add(overlayId);
+		else withheld.remove(overlayId);
+	}
+
+	public static boolean withheld(String overlayId) {
+		return withheld.contains(overlayId);
+	}
+
 	public static void register() {
 		HudElementRegistry.addLast(ID, HudRenderer::render);
 		Pandorical.LOGGER.info("Pandorical HUD renderer registered");
@@ -32,6 +45,7 @@ public final class HudRenderer {
 
 		for (HudOverlay overlay : HudManager.getActiveOverlays().values()) {
 			if (tabListShowing && yieldsToTabList(overlay)) continue;
+			if (withheld.contains(overlay.overlayId)) continue;
 			int baseX = resolveX(overlay, guiWidth);
 			int baseY = resolveY(overlay, guiHeight);
 

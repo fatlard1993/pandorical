@@ -65,7 +65,7 @@ public final class Pictures {
 	}
 
 	/**
-	 * Ready the frame: no HUD, crosshair, hand or chat; clear weather; the clock stopped at
+	 * Ready the frame: no HUD, crosshair, hand, chat or notice badge; clear weather; the clock stopped at
 	 * {@code time}; and far enough to see that the distance is land rather than fog.
 	 *
 	 * <p>Mob spawning is off, so a scene holds only what a test put in it.
@@ -90,6 +90,9 @@ public final class Pictures {
 		context.runOnClient(client -> {
 			leaveWithWorld(client);
 			if (!client.gui.hud.isHidden()) client.gui.hud.toggle();
+			// Not hidden with the HUD alone: a picture of a mod's own HUD shows the HUD again, and
+			// the badge came back with it over every such picture.
+			if (WhenPandorical.loaded()) WhenPandorical.holdBadge(true);
 			client.options.renderDistance().set(RENDER_DISTANCE);
 			// And tell the server, which sends chunks as far as the client last said it wants them:
 			// setting the option alone left it sending the old, small radius forever.
@@ -123,6 +126,7 @@ public final class Pictures {
 		stagedOn = connection;
 		unstage = () -> {
 			if (client.gui.hud.isHidden() != hidden) client.gui.hud.toggle();
+			if (WhenPandorical.loaded()) WhenPandorical.holdBadge(false);
 			client.options.renderDistance().set(distance);
 		};
 	}
@@ -448,12 +452,9 @@ public final class Pictures {
 				y = field(type, container, "topPos");
 				w = field(type, container, "imageWidth");
 				h = field(type, container, "imageHeight");
-			} else if (screen instanceof justfatlard.pandorical.client.screen.PandoricalScreen pandorical) {
-				var definition = justfatlard.pandorical.client.screen.PandoricalScreen.class.getDeclaredField("screenDef");
-				definition.setAccessible(true);
-				var def = (justfatlard.pandorical.protocol.OpenScreenS2C) definition.get(pandorical);
-				w = def.width();
-				h = def.height();
+			} else if (WhenPandorical.loaded() && WhenPandorical.panelSize(screen) instanceof int[] size) {
+				w = size[0];
+				h = size[1];
 				x = (screen.width - w) / 2;
 				y = (screen.height - h) / 2;
 			} else {

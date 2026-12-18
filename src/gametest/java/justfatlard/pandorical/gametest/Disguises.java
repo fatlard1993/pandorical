@@ -1,5 +1,6 @@
 package justfatlard.pandorical.gametest;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -67,7 +69,7 @@ public final class Disguises implements FabricClientGameTest {
 				&& ClientDisguises.disguise(boat) != null);
 
 			Pictures.look(server, Vec3.atBottomCenterOf(base).add(1.5, 0.8, 5), Vec3.atBottomCenterOf(base).add(1.5, 1.1, 0));
-			System.out.println("[pandorical test] picture " + Pictures.shoot(context, connection, "disguises").toAbsolutePath());
+			if (Pictures.wanted()) System.out.println("[pandorical test] picture " + take(context, connection, "disguises").toAbsolutePath());
 
 			// The picture is taken with the HUD hidden, and the game shows no name tag without it.
 			context.runOnClient(client -> {
@@ -115,5 +117,13 @@ public final class Disguises implements FabricClientGameTest {
 
 	private static void check(boolean holds, String otherwise) {
 		if (!holds) throw new AssertionError(otherwise);
+	}
+
+	/** Settled and taken, but left in the run folder: for looking over a change, not for the readme. */
+	private static Path take(ClientGameTestContext context, TestServerConnection connection, String name) {
+		Pictures.settle(context, connection);
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		context.waitTick();
+		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
 	}
 }

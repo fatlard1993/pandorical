@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityTypes;
@@ -15,6 +16,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import java.nio.file.Path;
 import java.util.UUID;
 
 /**
@@ -63,7 +65,7 @@ public final class PointingWorks implements FabricClientGameTest {
 			check(server.computeOnServer(s -> Pointing.pointing(player)), "nothing is being pointed at");
 			check(!server.computeOnServer(s -> Pointing.point(connection.getServerPlayer())), "a second press straight after the first pointed again");
 			context.waitTicks(3);
-			justfatlard.pandorical.gametest.Pictures.frame(context, connection, "pointing");
+			take(context, connection, "pointing");
 			context.waitTicks(70);
 			check(!server.computeOnServer(s -> Pointing.pointing(player)), "the point outlasted its time");
 			server.runCommand("team remove pointers");
@@ -72,5 +74,13 @@ public final class PointingWorks implements FabricClientGameTest {
 
 	private static void check(boolean holds, String otherwise) {
 		if (!holds) throw new AssertionError(otherwise);
+	}
+
+	/** Settled and taken, but left in the run folder: for looking over a change, not for the readme. */
+	private static Path take(ClientGameTestContext context, TestServerConnection connection, String name) {
+		Pictures.settle(context, connection);
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		context.waitTick();
+		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
 	}
 }

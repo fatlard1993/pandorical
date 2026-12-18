@@ -1,5 +1,6 @@
 package justfatlard.pandorical.gametest;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -12,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.monster.skeleton.SkeletonModel;
@@ -86,7 +88,7 @@ public final class EntityModels implements FabricClientGameTest {
 				&& client.level.getEntity(plain) != null);
 
 			Pictures.look(server, Vec3.atBottomCenterOf(base).add(0, 0.6, 5), Vec3.atBottomCenterOf(base).add(0, 1.1, 0));
-			System.out.println("[pandorical test] picture " + Pictures.shoot(context, connection, "entity-models").toAbsolutePath());
+			if (Pictures.wanted()) System.out.println("[pandorical test] picture " + take(context, connection, "entity-models").toAbsolutePath());
 
 			String drawn = context.computeOnClient(client -> {
 				List<String> wrong = new ArrayList<>();
@@ -179,5 +181,13 @@ public final class EntityModels implements FabricClientGameTest {
 
 	private static void check(boolean holds, String otherwise) {
 		if (!holds) throw new AssertionError(otherwise);
+	}
+
+	/** Settled and taken, but left in the run folder: for looking over a change, not for the readme. */
+	private static Path take(ClientGameTestContext context, TestServerConnection connection, String name) {
+		Pictures.settle(context, connection);
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		context.waitTick();
+		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
 	}
 }

@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -50,14 +51,14 @@ public final class ShieldLowered implements FabricClientGameTest {
 
 			offer(context, offHand, "0");
 			offer(context, mainHand, "0");
-			Path vanilla = Pictures.frame(context, connection, "shield-vanilla");
+			Path vanilla = take(context, connection, "shield-vanilla");
 			offer(context, offHand, "100");
 			check(context.computeOnClient(client -> ShieldHeight.drop(client.player.getOffhandItem(), InteractionHand.OFF_HAND)) > 0F,
 				"a shield lowered all the way is not drawn lower");
-			Path lowered = Pictures.frame(context, connection, "shield-lowered");
+			Path lowered = take(context, connection, "shield-lowered");
 			offer(context, offHand, "0");
 			offer(context, mainHand, "100");
-			Path otherHand = Pictures.frame(context, connection, "shield-other-hand-lowered");
+			Path otherHand = take(context, connection, "shield-other-hand-lowered");
 
 			double moved = difference(vanilla, lowered), stayed = difference(vanilla, otherHand);
 			check(moved > 4 * Math.max(stayed, 1.0),
@@ -69,6 +70,14 @@ public final class ShieldLowered implements FabricClientGameTest {
 			}
 		}
 		System.out.println("[pandorical test] PASSED ShieldLowered");
+	}
+
+	/** Settled and taken, left in the run folder: this test reads it, and the readme does not show it. */
+	private static Path take(ClientGameTestContext context, TestServerConnection connection, String name) {
+		Pictures.settle(context, connection);
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		context.waitTick();
+		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
 	}
 
 	private static ClientSettings.SettingImpl setting(ClientGameTestContext context, String key) {

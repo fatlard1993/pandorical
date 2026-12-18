@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -16,6 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,8 +25,8 @@ import java.util.List;
  * How long a frame takes with a big structure under way in view, and how it looks: a hull of two
  * thousand blocks, planks with glass windows along its sides and glowstone set in its deck, turned
  * and moved every tick while the camera watches. Prints the time per tick over the voyage, and
- * takes it by night, lit by its own lamps, and at the edge of a short view where the fog takes it.
- * With {@code -Ppictures} only: a measurement and pictures, not a check.
+ * takes it by night, lit by its own lamps, and at the edge of a short view where the fog takes it,
+ * into the run folder only. With {@code -Ppictures} only: a measurement and pictures, not a check.
  */
 public final class ShipFrames implements FabricClientGameTest {
 	private static final String ID = "pandorical-gametest:ship_frames";
@@ -75,7 +77,7 @@ public final class ShipFrames implements FabricClientGameTest {
 
 			// By night, lit by its own glowstone and seen through its windows.
 			server.runCommand("time set 18000");
-			Pictures.shoot(context, connection, "ship-frames-night");
+			take(context, connection, "ship-frames-night");
 			// At the edge of a short view, half in the fog.
 			server.runCommand("time set " + Pictures.MORNING);
 			// Two chunks, raised into open sky and seen from 30 blocks off its side, a little below:
@@ -84,7 +86,7 @@ public final class ShipFrames implements FabricClientGameTest {
 			server.runOnServer(s -> PandoricalApi.structures().updatePose(ID, new StructurePose(sky.getX(), sky.getY(), sky.getZ(), 0)));
 			context.runOnClient(client -> client.options.renderDistance().set(2));
 			Pictures.look(server, Vec3.atCenterOf(sky).add(LONG / 2.0, -6, 30), Vec3.atCenterOf(sky).add(LONG, 0, WIDE / 2.0));
-			Pictures.shoot(context, connection, "ship-frames-fog");
+			take(context, connection, "ship-frames-fog");
 		}
 	}
 
@@ -96,5 +98,13 @@ public final class ShipFrames implements FabricClientGameTest {
 			server.runOnServer(s -> PandoricalApi.structures().updatePose(ID, new StructurePose(x, at.getY(), at.getZ(), yaw)));
 			context.waitTick();
 		}
+	}
+
+	/** Settled and taken, but left in the run folder: for looking over a change, not for the readme. */
+	private static Path take(ClientGameTestContext context, TestServerConnection connection, String name) {
+		Pictures.settle(context, connection);
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		context.waitTick();
+		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
 	}
 }

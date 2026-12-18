@@ -39,7 +39,7 @@ public final class Notices implements NoticeApi {
 	private Notices() {}
 
 	private static final String TYPE = "pandorical:notices";
-	private static final String BADGE = "pandorical:notices_badge";
+	public static final String BADGE = "pandorical:notices_badge";
 	private static final String KEYBIND = "pandorical:notices";
 
 	private static final int WIDTH = 300;

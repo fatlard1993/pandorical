@@ -12,15 +12,18 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.client.Minecraft;
 
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
  * Pandorical's own settings page, as an op sees it on a server, top to bottom: the player's, the
- * client's and the server's settings, shot a screenful at a time, and with a section of each opened.
+ * client's and the server's settings, shot a screenful at a time, and with a section of each opened,
+ * into the run folder only.
  */
 public final class SettingsPagePictured implements FabricClientGameTest {
 	/** Pixels per line of the page, which scrolls a line at a time. */
@@ -72,7 +75,7 @@ public final class SettingsPagePictured implements FabricClientGameTest {
 		Integer at = context.computeOnClient(client -> yOf(client, "sectitle:" + opened));
 		if (at == null) return;
 		open(context, server, connection, Math.max(0, at / LINE - 1));
-		Pictures.frame(context, connection, name);
+		take(context, connection, name);
 	}
 
 	/** The page from the top, a screenful a picture, overlapping by a line or two. */
@@ -82,7 +85,7 @@ public final class SettingsPagePictured implements FabricClientGameTest {
 			open(context, server, connection, offset);
 			int[] pane = context.computeOnClient(SettingsPagePictured::pane);
 			check(pane != null, "the settings page has no scrolling pane");
-			Pictures.frame(context, connection, name + String.format("-%02d", shot));
+			take(context, connection, name + String.format("-%02d", shot));
 			int total = pane[0], visible = pane[1];
 			if (offset + visible >= total) return shot;
 			offset = Math.min(offset + visible - 2, total - visible);
@@ -163,5 +166,13 @@ public final class SettingsPagePictured implements FabricClientGameTest {
 
 	private static void check(boolean ok, String complaint) {
 		if (!ok) throw new AssertionError(complaint);
+	}
+
+	/** Settled and taken, but left in the run folder: for looking over a change, not for the readme. */
+	private static Path take(ClientGameTestContext context, TestServerConnection connection, String name) {
+		Pictures.settle(context, connection);
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		context.waitTick();
+		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
 	}
 }

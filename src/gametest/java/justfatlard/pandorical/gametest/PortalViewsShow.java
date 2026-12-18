@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -68,19 +69,19 @@ public final class PortalViewsShow implements FabricClientGameTest {
 			Vec3 middle = Vec3.atBottomCenterOf(base).add(0.5, 2, 0);
 			Pictures.look(server, middle.add(0, -1.2, -5), middle);
 			waitForView(context, true);
-			Path on = Pictures.frame(context, connection, "portal-view-front");
+			Path on = take(context, connection, "portal-view-front");
 			double plane = base.getZ() + 0.5;
 			Vec3 front = new Vec3(middle.x, middle.y, plane - 5), back = new Vec3(middle.x, middle.y, plane + 5);
 			allBeyond(context, front, plane);
 			allBeyond(context, back, plane);
-			// Two more views for the readme, read by nothing here: a pictures run's alone.
+			// Two more views, read by nothing here: a pictures run's alone, to look over.
 			if (Pictures.wanted()) {
 				Pictures.look(server, middle.add(-3.5, -1.2, -3.5), middle);
 				context.waitTicks(20);
-				Pictures.shoot(context, connection, "portal-view-angle");
+				take(context, connection, "portal-view-angle");
 				Pictures.look(server, middle.add(0, -1.2, 5), middle);
 				context.waitTicks(20);
-				Pictures.shoot(context, connection, "portal-view-back");
+				take(context, connection, "portal-view-back");
 			}
 
 			// Out of one face only: both sides of the near sheet show what stands in front of it
@@ -94,10 +95,18 @@ public final class PortalViewsShow implements FabricClientGameTest {
 			Pictures.look(server, middle.add(0, -1.2, -5), middle);
 			server.runOnServer(s -> ImmersivePortals.choose(s, false));
 			waitForView(context, false);
-			Path off = Pictures.frame(context, connection, "portal-view-off");
+			Path off = take(context, connection, "portal-view-off");
 			double changed = difference(on, off);
 			if (changed < 6.0) throw new AssertionError("the view changed the portal by only " + changed + " on average: it is not showing");
 		}
+	}
+
+	/** Settled and taken, left in the run folder: the readme shows none of these, and this test reads two. */
+	private static Path take(ClientGameTestContext context, TestServerConnection connection, String name) {
+		Pictures.settle(context, connection);
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		context.waitTick();
+		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
 	}
 
 	/** Every far block an eye here sees stands past the sheet from it; how many there are. */
