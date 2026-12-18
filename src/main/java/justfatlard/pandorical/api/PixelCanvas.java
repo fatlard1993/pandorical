@@ -40,7 +40,7 @@ public final class PixelCanvas {
     public static final String ACTION_ANCHORS = "anchors";
     /**
      * Sent as {@code 1} with the first report of a stroke: a press of the button, a run of arrows
-     * with Shift held, or a Space. A client from 15.50.0 or before never sends it.
+     * with Shift held, or a Space. A client from 15.49.7 or before never sends it.
      */
     public static final String ACTION_BEGINS = "begins";
     /** Sent alone, instead of a stroke: the palette index under a right-click. */
