@@ -1275,9 +1275,7 @@ public class ContentManager {
         Block vanillaShaped = VanillaShapedBlocks.forBase(baseBlock, props);
         if (vanillaShaped != null) return vanillaShaped;
 
-        boolean isSlab = baseBlock instanceof SlabBlock || isSlabFromProperties(rawPropSpecs);
-
-        if (isSlab) {
+        if (SlabStandIn.fits(baseBlock instanceof SlabBlock, rawPropSpecs)) {
             List<Property<?>> extraProps = new ArrayList<>();
             for (var prop : stateProps) {
                 String name = prop.getName();
@@ -1292,15 +1290,6 @@ public class ContentManager {
         }
 
         return DynamicBlock.create(props, stateProps);
-    }
-
-    private static boolean isSlabFromProperties(List<String> rawPropSpecs) {
-        for (String spec : rawPropSpecs) {
-            if (spec.startsWith("type:e:") && spec.contains("bottom") && spec.contains("top") && spec.contains("double")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // Inert stubs, so Fabric's registry sync accepts ids the client cannot rebuild.
