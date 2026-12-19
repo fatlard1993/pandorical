@@ -14,7 +14,8 @@ import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 
 /**
  * The mods screen does what a mod list is for: each mod's licence, links and icon reach it, a
- * search narrows the list and widening it brings every row back, and a link asks before it opens.
+ * search narrows the list and widening it brings every row back, a link asks before it opens, and
+ * the docs pages a mod packs open from its readme and go back to it.
  */
 public final class ModsScreenFinds implements FabricClientGameTest {
 
@@ -48,6 +49,13 @@ public final class ModsScreenFinds implements FabricClientGameTest {
 			check(context.computeOnClient(client -> ClientModIcons.drawable(
 				net.minecraft.resources.Identifier.parse(ModCatalog.ICON_PREFIX + "server-only"))),
 				"an icon the server sent for a mod the client lacks has nothing to draw");
+			// The docs pages a mod packs beside its readme, read from where the mod is loaded from
+			session.onServer(server -> {
+				var pages = ModCatalog.docs("pandorical-gametest").pages().stream().map(ModCatalog.Page::file).toList();
+				if (!pages.equals(List.of("steps.md", "extra.md")))
+					wrong.set("the test mod's docs pages were read as " + pages + ", not the page its readme links and then the other");
+			});
+			check(wrong.get() == null, wrong.get());
 			if (!session.full()) return;
 
 			session.onServer(server -> PandoricalApi.settings().open(session.player()));
@@ -78,6 +86,23 @@ public final class ModsScreenFinds implements FabricClientGameTest {
 			session.waitTicks(5);
 			check(!context.computeOnClient(client -> client.gui.screen() instanceof GametestModMenu.Config),
 				"a config screen opened on the server's word alone");
+			// Its readme opens the page it links, and lists the page it does not; Back comes home
+			click(context, "tab:readme");
+			session.waitTicks(10);
+			check(regions(context).contains("doc:steps.md"), "the readme's link to its docs page offers no Open: " + regions(context));
+			click(context, "doc:steps.md");
+			session.waitTicks(10);
+			check(regions(context).contains("docback"), "opening a docs page shows no Back: " + regions(context));
+			check(regions(context).contains("doc:"), "a docs page's link back to the readme offers no Open: " + regions(context));
+			check(!regions(context).contains("doc:steps.md"), "the readme still shows over the page it opened: " + regions(context));
+			click(context, "docback");
+			session.waitTicks(10);
+			check(regions(context).contains("doc:steps.md") && !regions(context).contains("docback"),
+				"Back from a docs page did not return to the readme: " + regions(context));
+			point(context, "doc:steps.md");
+			context.getInput().scroll(-20);
+			session.waitTicks(10);
+			check(regions(context).contains("doc:extra.md"), "a docs page the readme never links is not listed: " + regions(context));
 			click(context, "configure");
 			session.waitTicks(10);
 			check(context.computeOnClient(client -> client.gui.screen() instanceof GametestModMenu.Config),
@@ -112,6 +137,11 @@ public final class ModsScreenFinds implements FabricClientGameTest {
 	}
 
 	private static void click(ClientGameTestContext context, String componentId) {
+		point(context, componentId);
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+	}
+
+	private static void point(ClientGameTestContext context, String componentId) {
 		double[] at = context.computeOnClient(client -> {
 			if (!(client.gui.screen() instanceof NavigableScreen navigable)) return null;
 			for (NavigableScreen.NavRegion region : navigable.navRegions()) {
@@ -124,7 +154,6 @@ public final class ModsScreenFinds implements FabricClientGameTest {
 		if (at == null) throw new AssertionError("no component " + componentId + " on the screen");
 		context.getInput().setCursorPos(at[0], at[1]);
 		context.waitTick();
-		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
 	}
 
 	private static void check(boolean ok, String complaint) {

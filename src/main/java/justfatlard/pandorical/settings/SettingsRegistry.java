@@ -128,6 +128,14 @@ public final class SettingsRegistry implements SettingsApi {
     /** The client reports every scroll, so a rebuilt list comes back at the same place. */
     private final Map<UUID, Integer> listScroll = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> paneScroll = new ConcurrentHashMap<>();
+    /**
+     * The docs pages a player has opened from a mod's readme, the one showing last, so Back returns
+     * to the page they came from. The readme tab shows the last; none, or another mod's, is the readme.
+     */
+    private final Map<UUID, Trail> trails = new ConcurrentHashMap<>();
+    private record Trail(String mod, List<String> pages) {}
+    /** Pages deep a trail goes before its oldest is dropped: Back is for retracing, not a history. */
+    private static final int MOST_TRAIL = 16;
     /** What the player has typed in the search box, kept while they open one mod after another. */
     private final Map<UUID, String> searches = new ConcurrentHashMap<>();
     /** The list as last built, so a search can hide and move its rows without rebuilding the screen. */
@@ -198,6 +206,7 @@ public final class SettingsRegistry implements SettingsApi {
         shown.remove(player);
         listScroll.remove(player);
         paneScroll.remove(player);
+        trails.remove(player);
         removals.forget(player);
     }
 
@@ -217,6 +226,7 @@ public final class SettingsRegistry implements SettingsApi {
             removals.forget(player.getUUID());
             listScroll.remove(player.getUUID());
             paneScroll.remove(player.getUUID());
+            trails.remove(player.getUUID());
             drafts.remove(player.getUUID());
             refusals.remove(player.getUUID());
         });
@@ -622,6 +632,7 @@ public final class SettingsRegistry implements SettingsApi {
 
     /** Room for the "Add" button beside a command that can be one. */
     private static final int ADD_W = 34;
+    private static final int OPEN_W = 36;
 
     /** Whether this file is one the player's own client named, and so one it may be asked about. */
     private static boolean reportedByClient(ServerPlayer player, String file) {
@@ -890,6 +901,14 @@ public final class SettingsRegistry implements SettingsApi {
     }
 
     private int readmePane(ServerPlayer player, ModCatalog.ModInfo mod, List<ComponentDef> out, Layout at) {
+        ModCatalog.Docs docs = ModCatalog.docs(mod.id());
+        Trail trail = trails.get(player.getUUID());
+        if (trail != null && !trail.mod().equals(mod.id())) {
+            trails.remove(player.getUUID());
+            trail = null;
+        }
+        ModCatalog.Page open = trail == null ? null : docs.page(trail.pages().getLast());
+        if (open != null) return docPane(player, docs, open, trail, out, at);
         Readme readme = new Readme(out, at);
         if (!mod.description().isEmpty()) readme.paragraph(mod.description(), LABEL_COLOR, 0);
         var facts = factsOf(player, mod.id());
@@ -916,37 +935,90 @@ public final class SettingsRegistry implements SettingsApi {
         List<ModCatalog.Line> lines = isOp(player) ? mod.readme() : ModCatalog.forPlayers(mod.readme());
         // A level-1 title repeats the mod name shown above the pane.
         int first = !lines.isEmpty() && lines.get(0).kind() == ModCatalog.Kind.HEADING && lines.get(0).level() == 1 ? 1 : 0;
-        for (int i = first; i < lines.size(); i++) {
-            if (readme.n >= MOST_LINES) {
-                readme.text(0, readme.y, "\u2026", HINT_COLOR, at.proseW());
-                readme.y += LINE;
-                break;
-            }
-            ModCatalog.Line line = lines.get(i);
-            switch (line.kind()) {
-                case HEADING -> readme.heading(line.level(), line.text());
-                case TEXT -> readme.paragraph(line.text(), LABEL_COLOR, 0);
-                case BULLET -> readme.item("\u2022", line.level(), line.text());
-                case NUMBERED -> {
-                    int space = line.text().indexOf(' ');
-                    readme.item(space < 0 ? line.text() : line.text().substring(0, space), line.level(),
-                        space < 0 ? "" : line.text().substring(space + 1));
-                }
-                case QUOTE -> readme.quote(line.text());
-                case RULE -> readme.rule();
-                case CODE -> {
-                    int end = i;
-                    while (end + 1 < lines.size() && lines.get(end + 1).kind() == ModCatalog.Kind.CODE) end++;
-                    readme.code(lines.subList(i, end + 1));
-                    i = end;
-                }
-            }
+        write(readme, lines, first, docs.readmeLinks(), docs);
+        // A page the readme as shown never links is still the mod's to read, so it is listed after.
+        java.util.Set<String> linked = new java.util.HashSet<>();
+        for (var entry : docs.readmeLinks().entrySet()) {
+            if (entry.getKey() < lines.size()) linked.addAll(entry.getValue());
+        }
+        List<ModCatalog.Page> more = new ArrayList<>();
+        for (ModCatalog.Page page : docs.pages()) {
+            if (!linked.contains(page.file())) more.add(page);
+        }
+        if (!more.isEmpty() && readme.n < MOST_LINES) {
+            readme.heading(2, linked.isEmpty() ? "Pages" : "More pages");
+            for (ModCatalog.Page page : more) readme.linked(List.of(page.file()), docs, () -> readme.item("\u2022", 0, page.title()));
         }
         if (out.isEmpty()) {
             readme.text(0, 2, "This mod shipped no readme.", HINT_COLOR, at.proseW());
             readme.y = LINE + 2;
         }
         return Math.max(readme.y, 1);
+    }
+
+    /**
+     * A docs page, opened from the readme or from another page. Back retraces the way the player
+     * came, and the page's own links to the readme or to other pages open them here as well.
+     */
+    private int docPane(ServerPlayer player, ModCatalog.Docs docs, ModCatalog.Page page, Trail trail,
+            List<ComponentDef> out, Layout at) {
+        Readme readme = new Readme(out, at);
+        ModCatalog.Page back = trail.pages().size() > 1 ? docs.page(trail.pages().get(trail.pages().size() - 2)) : null;
+        String label = "Back";
+        out.add(new ComponentBuilder("docback", ComponentType.BUTTON)
+            .bounds(0, 0, Glyphs.width(label) + 16, 20)
+            .prop(ComponentType.PROP_LABEL, label)
+            .prop(ComponentType.PROP_TOOLTIP, back == null ? "Back to the readme" : "Back to " + back.title()).build());
+        readme.y = 26;
+        List<ModCatalog.Line> lines = isOp(player) ? page.lines() : ModCatalog.forPlayers(page.lines());
+        write(readme, lines, 0, page.links(), docs);
+        return Math.max(readme.y, 1);
+    }
+
+    /**
+     * The page an Open button names: {@code doc:<file>}, with {@code ~<n>} after a page's second and
+     * later buttons, and no file for the readme.
+     */
+    static String pageNamed(String componentId) {
+        String rest = componentId.substring("doc:".length());
+        int end = rest.lastIndexOf(".md");
+        return end < 0 ? ModCatalog.FRONT_PAGE : rest.substring(0, end + ".md".length());
+    }
+
+    /** Markdown lines from {@code first}, each with an Open button for every page it links. */
+    private void write(Readme readme, List<ModCatalog.Line> lines, int first, Map<Integer, List<String>> links,
+            ModCatalog.Docs docs) {
+        for (int i = first; i < lines.size(); i++) {
+            if (readme.n >= MOST_LINES) {
+                readme.text(0, readme.y, "\u2026", HINT_COLOR, readme.at.proseW());
+                readme.y += LINE;
+                break;
+            }
+            ModCatalog.Line line = lines.get(i);
+            List<String> pages = links.getOrDefault(i, List.of());
+            if (line.kind() == ModCatalog.Kind.CODE) {
+                int end = i;
+                while (end + 1 < lines.size() && lines.get(end + 1).kind() == ModCatalog.Kind.CODE) end++;
+                readme.code(lines.subList(i, end + 1));
+                i = end;
+                continue;
+            }
+            readme.linked(pages, docs, () -> {
+                switch (line.kind()) {
+                    case HEADING -> readme.heading(line.level(), line.text());
+                    case TEXT -> readme.paragraph(line.text(), LABEL_COLOR, 0);
+                    case BULLET -> readme.item("\u2022", line.level(), line.text());
+                    case NUMBERED -> {
+                        int space = line.text().indexOf(' ');
+                        readme.item(space < 0 ? line.text() : line.text().substring(0, space), line.level(),
+                            space < 0 ? "" : line.text().substring(space + 1));
+                    }
+                    case QUOTE -> readme.quote(line.text());
+                    case RULE -> readme.rule();
+                    case CODE -> { }
+                }
+            });
+        }
     }
 
     /** What a mod says about itself: the server's own reading where it is installed here, else the player's client's. */
@@ -1000,6 +1072,12 @@ public final class SettingsRegistry implements SettingsApi {
         private final Layout at;
         int y;
         int n;
+        /** Width kept clear at the right of the text, for the Open buttons beside a line that links pages. */
+        private int reserve;
+        /** Where the text of a line with Open buttons began, below any space a heading leaves above it. */
+        private int firstRow = -1;
+        /** A page linked twice gets a second button, and each button its own id. */
+        private final java.util.Set<String> ids = new java.util.HashSet<>();
 
         Readme(List<ComponentDef> out, Layout at) {
             this.out = out;
@@ -1020,9 +1098,11 @@ public final class SettingsRegistry implements SettingsApi {
         }
 
         private int lines(String text, String color, int indent) {
-            List<String> wrapped = Glyphs.wrap(text, at.proseW() - indent);
+            int width = at.proseW() - reserve - indent;
+            List<String> wrapped = Glyphs.wrap(text, width);
+            if (reserve > 0 && firstRow < 0) firstRow = y;
             for (String line : wrapped) {
-                text(indent, y, line, color, at.proseW() - indent);
+                text(indent, y, line, color, width);
                 y += LINE;
             }
             return wrapped.size();
@@ -1054,6 +1134,35 @@ public final class SettingsRegistry implements SettingsApi {
                 lines(text, LABEL_COLOR, indent + hang);
             }
             y += 2;
+        }
+
+        /**
+         * Writes a line with an Open button beside it for each page it links, one under another down
+         * its right edge, the text wrapped short of them.
+         */
+        void linked(List<String> pages, ModCatalog.Docs docs, Runnable write) {
+            if (pages.isEmpty()) {
+                write.run();
+                return;
+            }
+            reserve = OPEN_W + GUTTER;
+            firstRow = -1;
+            int top = y;
+            write.run();
+            reserve = 0;
+            int bottom = y;
+            int at_y = firstRow < 0 ? top : firstRow;
+            for (String file : pages) {
+                ModCatalog.Page page = docs.page(file);
+                String id = "doc:" + file;
+                for (int k = 2; !ids.add(id); k++) id = "doc:" + file + "~" + k;
+                out.add(new ComponentBuilder(id, ComponentType.BUTTON)
+                    .bounds(at.proseW() - OPEN_W, at_y - 3, OPEN_W, LINE + 5)
+                    .prop(ComponentType.PROP_LABEL, "Open")
+                    .prop(ComponentType.PROP_TOOLTIP, page == null ? "The readme" : page.title()).build());
+                at_y += LINE + 7;
+            }
+            y = Math.max(bottom, at_y - 2);
         }
 
         void quote(String text) {
@@ -1176,6 +1285,27 @@ public final class SettingsRegistry implements SettingsApi {
             ModPages.run(player, button);
             return;
         }
+        if (componentId.startsWith("doc:") || componentId.equals("docback")) {
+            Shown was = shown.get(player.getUUID());
+            if (was == null || was.mod() == null) return;
+            Trail trail = trails.get(player.getUUID());
+            List<String> pages = new ArrayList<>(trail != null && trail.mod().equals(was.mod()) ? trail.pages() : List.of());
+            if (componentId.equals("docback")) {
+                if (!pages.isEmpty()) pages.remove(pages.size() - 1);
+            } else {
+                String file = pageNamed(componentId);
+                // Only a page this mod packed: the press names it, the catalog says whether it is one.
+                if (file.equals(ModCatalog.FRONT_PAGE)) pages.clear();
+                else if (ModCatalog.docs(was.mod()).page(file) == null) return;
+                else pages.add(file);
+                if (pages.size() > MOST_TRAIL) pages.remove(0);
+            }
+            if (pages.isEmpty()) trails.remove(player.getUUID());
+            else trails.put(player.getUUID(), new Trail(was.mod(), List.copyOf(pages)));
+            paneScroll.remove(player.getUUID());
+            open(player, was.mod(), "readme");
+            return;
+        }
         if (componentId.startsWith("addcmd:")) {
             if (!canAddToMenus(player)) return;
             // The client owns action menus, so it is the client that asks which one and adds it.
@@ -1225,6 +1355,7 @@ public final class SettingsRegistry implements SettingsApi {
             String mod = verb.equals("mod") ? componentId.substring(colon + 1) : was == null ? null : was.mod();
             String tab = verb.equals("tab") ? componentId.substring(colon + 1) : was == null ? null : was.tab();
             paneScroll.remove(player.getUUID());
+            trails.remove(player.getUUID());
             open(player, mod, tab);
             return;
         }

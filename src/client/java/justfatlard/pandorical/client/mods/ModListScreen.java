@@ -42,7 +42,8 @@ public final class ModListScreen extends Screen {
 	private static final int DIM = 0xFF707070;
 
 	private record Entry(String id, String name, String version, String authors, String description,
-			List<ModCatalog.Line> readme, ClientModAboutC2S.@Nullable About about, @Nullable String file, boolean on) {}
+			List<ModCatalog.Line> readme, List<ModCatalog.Page> pages, ClientModAboutC2S.@Nullable About about,
+			@Nullable String file, boolean on) {}
 
 	private record Shown(String text, int color, int indent) {}
 
@@ -85,13 +86,14 @@ public final class ModListScreen extends Screen {
 			}
 			// Switched off since launch: still running, but listed once, as off, where Enable is
 			if (file == null && switchedOff) continue;
+			ModCatalog.Written written = ModCatalog.writtenOf(container);
 			out.add(new Entry(meta.getId(), meta.getName(), meta.getVersion().getFriendlyString(), String.join(", ", names),
-				meta.getDescription(), ModCatalog.readmeOf(container), ClientModIcons.aboutOf(container), file, true));
+				meta.getDescription(), written.readme(), written.docs().pages(), ClientModIcons.aboutOf(container), file, true));
 		}
 		out.sort(Comparator.comparing(entry -> entry.name().toLowerCase(Locale.ROOT)));
 		List<Entry> off = new ArrayList<>();
 		for (var f : files) {
-			if (!f.enabled()) off.add(new Entry(f.id(), f.name(), f.version(), "", "", List.of(), null, f.file(), false));
+			if (!f.enabled()) off.add(new Entry(f.id(), f.name(), f.version(), "", "", List.of(), List.of(), null, f.file(), false));
 		}
 		off.sort(Comparator.comparing(entry -> entry.name().toLowerCase(Locale.ROOT)));
 		out.addAll(off);
@@ -187,13 +189,18 @@ public final class ModListScreen extends Screen {
 			.bounds(width / 2 - 50, height - 26, 100, 20).build());
 	}
 
+	/** The chosen mod's pane, a line of text per row as drawn. */
+	public List<String> paneText() {
+		return lines.stream().map(Shown::text).toList();
+	}
+
 	private int button(int x, int y, String label, Runnable press) {
 		int w = Math.min(font.width(label) + 12, paneW());
 		addRenderableWidget(Button.builder(Component.literal(label), b -> press.run()).bounds(x, y, w, 20).build());
 		return x + w + 4;
 	}
 
-	/** Description, licence, contributors and readme, wrapped to the pane. */
+	/** Description, licence, contributors, readme and docs pages, wrapped to the pane. */
 	private List<Shown> describe(Entry entry) {
 		List<Shown> out = new ArrayList<>();
 		int w = paneW() - 8;
@@ -206,8 +213,17 @@ public final class ModListScreen extends Screen {
 		}
 		List<ModCatalog.Line> readme = entry.readme();
 		int first = !readme.isEmpty() && readme.get(0).kind() == ModCatalog.Kind.HEADING && readme.get(0).level() == 1 ? 1 : 0;
-		for (int i = first; i < readme.size(); i++) {
-			ModCatalog.Line line = readme.get(i);
+		write(out, readme.subList(first, readme.size()), w);
+		// Its docs pages follow the readme whole, each under its own title, as the readme links them.
+		for (ModCatalog.Page page : entry.pages()) {
+			out.add(new Shown("", WHITE, 0));
+			write(out, page.lines(), w);
+		}
+		return out;
+	}
+
+	private void write(List<Shown> out, List<ModCatalog.Line> lines, int w) {
+		for (ModCatalog.Line line : lines) {
 			switch (line.kind()) {
 				case HEADING -> {
 					out.add(new Shown("", WHITE, 0));
@@ -221,7 +237,6 @@ public final class ModListScreen extends Screen {
 				case RULE -> out.add(new Shown("", GREY, 0));
 			}
 		}
-		return out;
 	}
 
 	private void wrap(List<Shown> out, String text, int color, int indent, int width) {

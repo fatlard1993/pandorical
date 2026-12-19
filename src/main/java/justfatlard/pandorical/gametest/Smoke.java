@@ -174,17 +174,45 @@ public final class Smoke {
 		}
 		java.nio.file.Path readme = readmeOf(mod.get());
 		if (readme != null) {
-			try {
-				for (var line : justfatlard.pandorical.settings.ModCatalog.flatten(java.nio.file.Files.readString(readme))) {
-					if (line.kind() != justfatlard.pandorical.settings.ModCatalog.Kind.CODE && DASH.matcher(line.text()).find()) {
-						out.add("README \"" + line.text() + "\"");
-					}
-				}
-			} catch (java.io.IOException | RuntimeException unread) {
-				out.add(readme + " could not be read: " + unread.getMessage());
-			}
+			dashedIn(readme, "README", out);
+			for (java.nio.file.Path page : docsOf(readme)) dashedIn(page, "docs/" + page.getFileName(), out);
 		}
 		return out;
+	}
+
+	private static void dashedIn(java.nio.file.Path markdown, String where, List<String> out) {
+		try {
+			for (var line : justfatlard.pandorical.settings.ModCatalog.flatten(java.nio.file.Files.readString(markdown))) {
+				if (line.kind() != justfatlard.pandorical.settings.ModCatalog.Kind.CODE && DASH.matcher(line.text()).find()) {
+					out.add(where + " \"" + line.text() + "\"");
+				}
+			}
+		} catch (java.io.IOException | RuntimeException unread) {
+			out.add(markdown + " could not be read: " + unread.getMessage());
+		}
+	}
+
+	/**
+	 * The docs pages beside a README, which the mod's page shows as well: {@code docs_<archivesName>/}
+	 * beside {@code README_<archivesName>.md} in a jar, and a project's {@code docs/} when its build
+	 * packs them.
+	 */
+	private static List<java.nio.file.Path> docsOf(java.nio.file.Path readme) {
+		String name = readme.getFileName().toString();
+		if (name.equals("README.md")) {
+			try {
+				if (!java.nio.file.Files.readString(readme.resolveSibling("build.gradle")).contains("from(\"docs\")")) return List.of();
+			} catch (java.io.IOException | RuntimeException unread) {
+				return List.of();
+			}
+		}
+		java.nio.file.Path folder = readme.resolveSibling("docs" + name.substring("README".length(), name.length() - ".md".length()));
+		if (!java.nio.file.Files.isDirectory(folder)) return List.of();
+		try (var files = java.nio.file.Files.list(folder)) {
+			return files.filter(p -> p.getFileName().toString().endsWith(".md")).sorted().toList();
+		} catch (java.io.IOException unlisted) {
+			return List.of();
+		}
 	}
 
 	/** Every string in a changelog, its overview and its notes alike, that joins with a dash. */

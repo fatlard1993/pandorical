@@ -10,8 +10,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The client's own mod list, with no server at all: a Mods button on the title screen, a search
- * that narrows the list, and Configure opening a config screen a mod declared for Mod Menu, which
- * returns to the list when it closes.
+ * that narrows the list, a mod's docs pages after its readme, and Configure opening a config screen
+ * a mod declared for Mod Menu, which returns to the list when it closes.
  */
 public final class ModListOffline implements FabricClientGameTest {
 	private static final String TEST_MOD = "Pandorical launch gate";
@@ -74,6 +74,10 @@ public final class ModListOffline implements FabricClientGameTest {
 		context.waitTicks(2);
 		click(context, TEST_MOD);
 		context.waitTicks(2);
+		String pane = context.computeOnClient(client -> client.gui.screen() instanceof ModListScreen list
+			? String.join(" ", list.paneText()) : "");
+		check(pane.contains("Steps") && pane.contains("It launches a client") && pane.contains("A page the readme never links"),
+			"the mod list does not show the test mod's docs pages after its readme: " + pane);
 		click(context, "Configure");
 		context.waitTicks(2);
 		check(context.computeOnClient(client -> client.gui.screen() instanceof GametestModMenu.Config),

@@ -1490,6 +1490,26 @@ player installs and tunes it, so it puts the same text under `## Setting it up`,
 Either heading is matched at level one or two, whatever its case; a `###` of the same words is
 part of the play.
 
+**Its docs pages.** A readme kept short as a front page links its reference out to `docs/*.md`, and
+those ride in the jar too, beside it as `docs_<archives name>/`, named as the readme is with `docs`
+for `README`:
+
+```groovy
+from("docs") {
+	include "*.md"
+	into { "docs_${project.base.archivesName.get()}" }
+}
+```
+
+On the mods screen each line of the readme that links a page (`[Smoking](docs/smoking.md)`) has an
+Open button beside it, and a page links its neighbours (`[Meat](meat.md)`) and the readme
+(`[the readme](../README.md)`) the same way; Back retraces the way the player came. A page the
+readme as shown never links is listed after it under More pages, so none is out of reach, and
+each page is cut at the owners' heading as the readme is. Pictures and links to anywhere else read
+as their text, as in the readme. A client's own mods list, from the title screen, shows the pages
+after the readme. A client-only mod's pages are not on the server's screen: a client reports its
+readme, not its pages.
+
 **The server's own word.** The `README.md` in a server's game directory lets whoever runs it speak
 before the mods do, cut at the same heading a mod's readme is: its title and text head the brief,
 and the dated items of a `News` section are shown ahead of every mod's in what changed. ender lays
@@ -2543,10 +2563,10 @@ Pandorical, by any dependency, is let be, as it has nowhere to say it. `EveryMod
 for every mod as well.
 
 It fails, at either level, when an entry in the mod's own English lang file, a note of its changelog
-or a line of its README outside code joins with a dash: an em or en dash, or a hyphen standing between words. The suite's
+or a line of its README or of a docs page it packs outside code joins with a dash: an em or en dash, or a hyphen standing between words. The suite's
 text uses a colon, a comma or a full stop, and the README is in-game text too, as the mod's page
 shows it. A mod run from its build folders has no README beside it, so the one in its project is
-read. `EveryModNamed` checks every mod's. Text written into a mod's code is not checked here, as
+read, and its `docs/` when its build packs them. `EveryModNamed` checks every mod's. Text written into a mod's code is not checked here, as
 only a reading tells a dash in a sentence from a minus in a sum: `mc-dashes` lists it to read.
 
 A test client is told not to throttle itself when idle (`inactivityFpsLimit` is set to
