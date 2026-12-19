@@ -12,6 +12,8 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrays;
+import justfatlard.pandorical.client.contextmodel.ContextModels;
+import justfatlard.pandorical.client.contextmodel.DrawnApart;
 import justfatlard.pandorical.client.item.CellsItemRenderer;
 import justfatlard.pandorical.client.structure.StructureManager.ClientStructure;
 import justfatlard.pandorical.client.structure.StructureManager.RelPosKey;
@@ -22,7 +24,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -318,7 +319,8 @@ public final class StructureMesh implements AutoCloseable {
 					if (StructureRenderer.DrawList.walledIn(blocks, drawings, rel, state)) continue;
 					BlockPos at = new BlockPos(rel.x(), rel.y(), rel.z());
 					sink.block(state, ModelBlockRenderer.forceOpaque(key.cutoutLeaves(), state));
-					blockRenderer.tesselateBlock(sink, rel.x(), rel.y(), rel.z(), view, at, state, models.get(state), state.getSeed(at));
+					blockRenderer.tesselateBlock(sink, rel.x(), rel.y(), rel.z(), view, at, state,
+						ContextModels.resolve(models.get(state), state, view, at), state.getSeed(at));
 				}
 				if (sink.quads == before) continue;
 				if (x0 == Integer.MAX_VALUE) { y0 = rel.y(); y1 = rel.y(); }
@@ -381,7 +383,7 @@ public final class StructureMesh implements AutoCloseable {
 	 */
 	private static void bakeCells(Sink sink, ModelBlockRenderer renderer, BlockStateModelSet models, ClientLevel level,
 			RelPosKey rel, StructureDrawing drawing, BlockPos world, boolean cutoutLeaves) {
-		MovingBlockRenderState alone = new MovingBlockRenderState();
+		DrawnApart alone = new DrawnApart(drawing.neighbours());
 		alone.blockPos = world;
 		alone.biome = level.getBiome(world);
 		alone.cardinalLighting = level.cardinalLighting();
@@ -391,13 +393,15 @@ public final class StructureMesh implements AutoCloseable {
 		for (CellsItemRenderer.Cell at : drawing.showing()) {
 			BlockState state = at.state();
 			alone.blockState = state;
+			alone.at = new BlockPos(at.x(), at.y(), at.z());
 			poseStack.setIdentity();
 			poseStack.translate(rel.x(), rel.y() + drawing.lift(), rel.z());
 			poseStack.scale(cell, cell, cell);
 			poseStack.translate(at.x(), at.y(), at.z());
 			sink.cell(poseStack, ModelBlockRenderer.forceOpaque(cutoutLeaves, state), state, at, drawing.textureSpan());
 			BlockPos seed = new BlockPos(rel.x() * 16 + at.x(), rel.y() * 16 + at.y(), rel.z() * 16 + at.z());
-			renderer.tesselateBlock(sink, 0.0F, 0.0F, 0.0F, alone, world, state, models.get(state), state.getSeed(seed));
+			renderer.tesselateBlock(sink, 0.0F, 0.0F, 0.0F, alone, world, state,
+				ContextModels.resolve(models.get(state), state, alone, world), state.getSeed(seed));
 		}
 	}
 

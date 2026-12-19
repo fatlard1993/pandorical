@@ -133,7 +133,60 @@ public final class ContextModels {
 			});
 	}
 
+	/**
+	 * A level for a block drawn apart from its neighbours and lit where it is drawn: a block of a
+	 * structure, a cell of a build. A model is picked against the neighbours it names, at its place
+	 * among them.
+	 */
+	public interface Displaced {
+		BlockAndTintGetter neighbours();
+
+		BlockPos at();
+	}
+
+	/** What a block drawn against the empty level stands among, while {@link #drawAmong} runs. */
+	private static final ThreadLocal<@Nullable Displaced> AMONG = new ThreadLocal<>();
+
+	/**
+	 * Draws with a block drawn against the empty level standing among these neighbours: a block
+	 * item's model is emitted against nothing, so a build drawn as an item says where each cell is.
+	 */
+	public static void drawAmong(Displaced cell, Runnable draw) {
+		Displaced was = AMONG.get();
+		AMONG.set(cell);
+		try {
+			draw.run();
+		} finally {
+			AMONG.set(was);
+		}
+	}
+
+	/**
+	 * The model a block's neighbours pick, for a renderer that draws a model by its parts rather
+	 * than through the Fabric renderer: vanilla's block renderer, which a structure's mesh is baked
+	 * with, never asks a wrapped model to pick. A pick made of pieces that are turned or cut is
+	 * drawn right only through the Fabric renderer, so there the block keeps its own model.
+	 */
+	public static BlockStateModel resolve(BlockStateModel model, BlockState state, BlockAndTintGetter level, BlockPos pos) {
+		if (!(model instanceof Contextual contextual)) return model;
+		BlockStateModel picked = pick(contextual.own(), state, level, pos);
+		return drawnByParts(picked) ? picked : contextual.own();
+	}
+
+	private static boolean drawnByParts(BlockStateModel model) {
+		if (model instanceof Turned || model instanceof Sliced) return false;
+		if (model instanceof Assembled assembled) {
+			for (BlockStateModel piece : assembled.pieces()) if (!drawnByParts(piece)) return false;
+		}
+		return true;
+	}
+
 	private static BlockStateModel pick(BlockStateModel own, BlockState state, BlockAndTintGetter level, BlockPos pos) {
+		Displaced among = level instanceof Displaced displaced ? displaced : level == BlockAndTintGetter.EMPTY ? AMONG.get() : null;
+		if (among != null) {
+			level = among.neighbours();
+			pos = among.at();
+		}
 		Lookup lookup = key -> ((FabricModelManager) Minecraft.getInstance().getModelManager()).getModel(key);
 		for (Provider provider : PROVIDERS) {
 			BlockStateModel chosen = provider.pick(state, level, pos, lookup);
@@ -142,7 +195,7 @@ public final class ContextModels {
 		return own;
 	}
 
-	/** A block's own model wherever no provider picks another; out of the world, always its own. */
+	/** A block's own model wherever no provider picks another; out of the world, its own unless drawn among neighbours. */
 	private record Contextual(BlockStateModel own) implements BlockStateModel {
 		@Override
 		public void emitQuads(QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, Predicate<@Nullable Direction> cullTest) {

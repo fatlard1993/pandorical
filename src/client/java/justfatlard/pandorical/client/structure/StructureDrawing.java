@@ -1,5 +1,6 @@
 package justfatlard.pandorical.client.structure;
 
+import justfatlard.pandorical.client.item.CellNeighbours;
 import justfatlard.pandorical.client.item.CellsItemRenderer;
 import justfatlard.pandorical.protocol.SetStructureDrawingsS2C;
 import net.minecraft.world.level.block.Rotation;
@@ -15,8 +16,13 @@ import java.util.List;
  * @param showing     the cells to draw, in the build's own grid, turned; empty draws nothing
  * @param textureSpan how many cells one copy of a texture spans, in that grid; 1 draws each cell
  *                    with its own textures (see {@link TextureSpan})
+ * @param neighbours  the showing cells by where they stand, for a cell's model picked by its neighbours
  */
-public record StructureDrawing(int n, float lift, List<CellsItemRenderer.Cell> showing, int textureSpan) {
+public record StructureDrawing(int n, float lift, List<CellsItemRenderer.Cell> showing, int textureSpan, CellNeighbours neighbours) {
+    StructureDrawing(int n, float lift, List<CellsItemRenderer.Cell> showing, int textureSpan) {
+        this(n, lift, showing, textureSpan, new CellNeighbours(showing));
+    }
+
     /** What an entry draws, its textures spanning this many cells; nothing for one whose layout does not add up. */
     static StructureDrawing of(SetStructureDrawingsS2C.Entry entry, int textureSpan) {
         int span = Math.max(1, textureSpan);

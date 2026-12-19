@@ -143,8 +143,21 @@ public final class ConnectedFaces implements ContextModels.Provider {
 			pane(state, level, pos, models, pieces);
 		} else {
 			sheet(block, level, pos, models, pieces);
+			if (pieces.isEmpty() && enclosed(block, level, pos)) {
+				ExtraModelKey<BlockStateModel> key = KEYS.get(new Piece(block, "up", Quadrant.R0));
+				BlockStateModel like = key == null ? null : models.get(key);
+				if (like != null) return new Unseen(like);
+			}
 		}
 		return pieces.isEmpty() ? null : new Assembled(pieces);
+	}
+
+	/** The same block on every side: the inside of a solid lump of glass, with no face to show. */
+	private static boolean enclosed(Block block, BlockAndTintGetter level, BlockPos pos) {
+		for (Direction face : Direction.values()) {
+			if (level.getBlockState(pos.relative(face)).getBlock() != block) return false;
+		}
+		return true;
 	}
 
 	private static void sheet(Block block, BlockAndTintGetter level, BlockPos pos, ContextModels.Lookup models, List<BlockStateModel> pieces) {

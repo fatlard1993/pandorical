@@ -3,6 +3,7 @@ package justfatlard.pandorical.client.structure;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import justfatlard.pandorical.Pandorical;
+import justfatlard.pandorical.client.contextmodel.DrawnApart;
 import justfatlard.pandorical.api.RelPos;
 import justfatlard.pandorical.structure.DryCells;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
@@ -10,6 +11,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -170,20 +172,31 @@ public final class StructureRenderer {
      */
     private static final class Shown {
         final Spot spot;
-        final MovingBlockRenderState state = new MovingBlockRenderState();
+        final MovingBlockRenderState state;
         /** 1 for a block; 1/n for a cell, which stands at {@link #cellX} and so on in cells. */
         final float cell;
         final float lift;
         final int cellX, cellY, cellZ;
 
-        Shown(Spot spot, BlockState block) {
-            this(spot, block, 1.0F, 0.0F, 0, 0, 0);
+        Shown(Spot spot, BlockState block, Aboard aboard) {
+            this(spot, block, apart(aboard, new BlockPos(spot.x, spot.y, spot.z)), 1.0F, 0.0F, 0, 0, 0);
             // Seeded by relative position, so model variants hold still while the structure moves.
             state.randomSeedPos = new BlockPos(spot.x, spot.y, spot.z);
         }
 
-        Shown(Spot spot, BlockState block, float cell, float lift, int cellX, int cellY, int cellZ) {
+        Shown(Spot spot, StructureDrawing drawing, justfatlard.pandorical.client.item.CellsItemRenderer.Cell at) {
+            this(spot, at.state(), apart(drawing.neighbours(), new BlockPos(at.x(), at.y(), at.z())), 1.0F / drawing.n(), drawing.lift(), at.x(), at.y(), at.z());
+        }
+
+        private static DrawnApart apart(BlockAndTintGetter neighbours, BlockPos at) {
+            DrawnApart drawn = new DrawnApart(neighbours);
+            drawn.at = at;
+            return drawn;
+        }
+
+        private Shown(Spot spot, BlockState block, MovingBlockRenderState state, float cell, float lift, int cellX, int cellY, int cellZ) {
             this.spot = spot;
+            this.state = state;
             this.cell = cell;
             this.lift = lift;
             this.cellX = cellX;
@@ -220,6 +233,7 @@ public final class StructureRenderer {
             Map<StructureManager.RelPosKey, StructureDrawing> drawings = structure.drawings;
             List<Shown> shown = new ArrayList<>();
             List<Spot> spots = new ArrayList<>();
+            Aboard aboard = new Aboard(all, drawings);
             int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
             int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
             for (Map.Entry<StructureManager.RelPosKey, BlockState> entry : all.entrySet()) {
@@ -233,14 +247,13 @@ public final class StructureRenderer {
                     if (drawing.showing().isEmpty()) continue;
                     Spot spot = new Spot(rel);
                     spots.add(spot);
-                    float cell = 1.0F / drawing.n();
                     for (justfatlard.pandorical.client.item.CellsItemRenderer.Cell at : drawing.showing()) {
-                        shown.add(new Shown(spot, at.state(), cell, drawing.lift(), at.x(), at.y(), at.z()));
+                        shown.add(new Shown(spot, drawing, at));
                     }
                 } else if (!walledIn(all, drawings, rel, state)) {
                     Spot spot = new Spot(rel);
                     spots.add(spot);
-                    shown.add(new Shown(spot, state));
+                    shown.add(new Shown(spot, state, aboard));
                 }
             }
             for (RelPos cell : dry.tops()) {

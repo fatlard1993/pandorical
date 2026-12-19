@@ -9,12 +9,16 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.model.BlockDisplayContext;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import justfatlard.pandorical.client.contextmodel.ContextModels;
+import justfatlard.pandorical.client.contextmodel.DrawnApart;
 import justfatlard.pandorical.client.mixin.BlockModelRenderStateAccessor;
 import justfatlard.pandorical.client.structure.TextureSpan;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
@@ -87,6 +91,7 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
         final int textureSpan;
         /** Each showing cell's model parts as last drawn with the span, kept while the models are the same. */
         private final SpannedPart[][] spanned;
+        private @Nullable CellNeighbours neighbours;
 
         Cells(int n, List<Cell> showing) {
             this(n, showing, 1);
@@ -106,11 +111,18 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
         public List<Cell> showing() {
             return showing;
         }
+
+        CellNeighbours neighbours() {
+            if (neighbours == null) neighbours = new CellNeighbours(showing);
+            return neighbours;
+        }
     }
 
     private final String key;
     private final BlockModelResolver resolver;
     private final BlockModelRenderState scratch = new BlockModelRenderState();
+    /** Where the cell being drawn stands among the others, for a model picked by its neighbours. */
+    private final DrawnApart among = new DrawnApart(BlockAndTintGetter.EMPTY);
     /** A cell's model parts as collected to be cut across the span; reused, as the cells are drawn one at a time. */
     private final List<BlockStateModelPart> collected = new ArrayList<>();
     /** The seed the resolver draws an item's block with, so a block with variants shows the same one spanned. */
@@ -191,7 +203,9 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
             poseStack.pushPose();
             poseStack.translate(cell.x(), cell.y(), cell.z());
             scratch.clear();
-            resolver.update(scratch, cell.state(), DISPLAY);
+            among.neighbours = cells.neighbours();
+            among.at = new BlockPos(cell.x(), cell.y(), cell.z());
+            ContextModels.drawAmong(among, () -> resolver.update(scratch, cell.state(), DISPLAY));
             if (cells.spanned == null || !submitSpanned(cells, i, cell, poseStack, collector, light, overlay, outlineColor)) {
                 scratch.submit(poseStack, collector, light, overlay, outlineColor);
             }
@@ -217,7 +231,7 @@ public final class CellsItemRenderer implements SpecialModelRenderer<CellsItemRe
         RenderType type = drawn.pandorical$renderType();
         if (type == null) return false;
         collected.clear();
-        Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(cell.state())
+        ContextModels.resolve(Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(cell.state()), cell.state(), among, among.at)
             .collectParts(scratch.scratchRandomSource(SEED), collected);
         if (collected.isEmpty()) return false;
         SpannedPart[] kept = cells.spanned[index];
