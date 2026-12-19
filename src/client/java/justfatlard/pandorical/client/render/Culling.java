@@ -120,12 +120,13 @@ public final class Culling {
 
 	/**
 	 * Whether the camera is in front of text drawn with {@code pose}, the camera standing at the
-	 * pose's origin as it does for a block entity. Text faces along its own negative z.
+	 * pose's origin as it does for a block entity. Text faces along its own positive z, the side of
+	 * the board it is offset to.
 	 */
 	public static boolean textFacesCamera(Matrix4f pose, boolean front) {
 		if (!unseen()) return true;
 		Vector3f camera = new Matrix4f(pose).invert().transformPosition(new Vector3f());
-		boolean seen = camera.z < 0F;
+		boolean seen = camera.z > 0F;
 		if (!seen) (front ? SIGN_FRONTS : SIGN_BACKS).incrementAndGet();
 		return seen;
 	}

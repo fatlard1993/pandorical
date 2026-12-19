@@ -56,13 +56,13 @@ public final class CullingUnseen implements FabricClientGameTest {
 				entity.setText(written("back"), SignTextSlot.BACK);
 			}
 		});
-		// A standing sign at rotation 0 shows its front to the south.
-		look(context, server, sign.south(4), NORTH);
+		// A standing sign at rotation 0 has its front text on the north face of its board.
+		look(context, server, sign.north(4), SOUTH);
 		long[] inFront = during(context, Culling.SIGN_FRONTS, Culling.SIGN_BACKS);
 		if (inFront[0] != 0) throw new AssertionError("a sign's front text was left out with the camera in front of it");
 		if (inFront[1] == 0) throw new AssertionError("a sign's back text was drawn with the camera in front of it");
 
-		look(context, server, sign.north(4), SOUTH);
+		look(context, server, sign.south(4), NORTH);
 		long[] behind = during(context, Culling.SIGN_FRONTS, Culling.SIGN_BACKS);
 		if (behind[1] != 0) throw new AssertionError("a sign's back text was left out with the camera behind it");
 		if (behind[0] == 0) throw new AssertionError("a sign's front text was drawn with the camera behind it");
