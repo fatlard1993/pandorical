@@ -126,7 +126,8 @@ public abstract class InventoryScreenMixin extends AbstractContainerScreen<Inven
                 over || focused ? BUTTON_HOVER : BUTTON_FACE);
             String name = ClientInventoryButtons.nameOf(button);
             if (name != null && !name.isEmpty() && (over || focused)) {
-                graphics.setTooltipForNextFrame(net.minecraft.network.chat.Component.literal(name), over ? mouseX : bx + size, over ? mouseY : by);
+                justfatlard.pandorical.client.screen.WidgetTooltip.show(graphics, net.minecraft.network.chat.Component.literal(name),
+                    bx, by, size, size, mouseX, mouseY, !over);
             }
 
             // A face is a sprite id or a character to draw; only a sprite id contains a colon.

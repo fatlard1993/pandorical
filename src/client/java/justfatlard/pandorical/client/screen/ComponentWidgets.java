@@ -192,7 +192,8 @@ final class ComponentWidgets {
         graphics.fill(x, y, x + 1, y + h, 0xFFFFFFFF);
         graphics.fill(x + w - 1, y, x + w, y + h, 0xFFFFFFFF);
         Component tip = widget instanceof ButtonWidget button ? button.button.tooltip() : null;
-        if (tip != null) graphics.setTooltipForNextFrame(tip, widget.getX() + widget.getWidth(), widget.getY());
+        if (tip != null) WidgetTooltip.show(graphics, tip, widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight(),
+            widget.getX(), widget.getY(), true);
     }
 
     private static boolean inside(int[] clip, PandoricalComponent component, int drawnY) {

@@ -64,7 +64,9 @@ public class ButtonComponent extends AbstractComponent {
     @Override
     public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         hovered = isMouseOver(mouseX, mouseY) && enabled;
-        if (tooltip != null && isMouseOver(mouseX, mouseY)) graphics.setTooltipForNextFrame(tooltip, mouseX, mouseY);
+        if (tooltip != null && isMouseOver(mouseX, mouseY)) {
+            justfatlard.pandorical.client.screen.WidgetTooltip.show(graphics, tooltip, x, y, width, height, mouseX, mouseY, false);
+        }
 
         boolean pressed = enabled && "pressed".equals(style);
         Identifier face = !enabled || pressed ? SPRITE_DISABLED : hovered ? SPRITE_HOVER : SPRITE_NORMAL;
