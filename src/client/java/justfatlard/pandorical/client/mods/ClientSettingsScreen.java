@@ -71,6 +71,12 @@ public final class ClientSettingsScreen extends Screen {
 	private int right() { return Math.min(width - 8, width / 2 + 170); }
 	private int bottom() { return height - 32; }
 
+	/** Vanilla tabs on from the focused field after a rebuild when the last input was a key, so a field that rebuilds as it is typed in would lose the caret after one character. */
+	@Override
+	protected void setInitialFocus() {
+		if (getFocused() == null) super.setInitialFocus();
+	}
+
 	@Override
 	protected void init() {
 		labels.clear();

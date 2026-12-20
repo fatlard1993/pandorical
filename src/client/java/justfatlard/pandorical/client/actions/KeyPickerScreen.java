@@ -37,6 +37,12 @@ final class KeyPickerScreen extends Screen {
 		return out;
 	}
 
+	/** Vanilla tabs on from the focused field after a rebuild when the last input was a key, so a field that rebuilds as it is typed in would lose the caret after one character. */
+	@Override
+	protected void setInitialFocus() {
+		if (getFocused() == null) super.setInitialFocus();
+	}
+
 	@Override
 	protected void init() {
 		EditBox search = new EditBox(font, width / 2 - 100, 30, 200, 20, Component.literal("Search"));
