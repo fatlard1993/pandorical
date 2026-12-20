@@ -57,7 +57,7 @@ final class MenuEditScreen extends Screen {
 				int index = i;
 				String shown = entry.label.isEmpty() ? "(no label)" : entry.label;
 				IconButton icon = addRenderableWidget(new IconButton(x, y, IconButton.iconOf(entry.icon),
-					Component.literal(shown),
+					Component.literal(shown), ActionMenus.MENU.equals(entry.type),
 					b -> minecraft.gui.setScreen(new ButtonEditScreen(this, menu, index))));
 				if (menu.builtin) icon.active = false;
 			} else {

@@ -45,7 +45,7 @@ final class ActionMenuScreen extends Screen {
 		for (int i = 0; i < count; i++) {
 			ActionMenus.Entry entry = menu.buttons.get(i);
 			addRenderableWidget(new IconButton(left + (i % cols) * step, top + (i / cols) * step,
-				IconButton.iconOf(entry.icon), Component.literal(entry.label), b -> {
+				IconButton.iconOf(entry.icon), Component.literal(entry.label), ActionMenus.MENU.equals(entry.type), b -> {
 					if (ActionMenus.MENU.equals(entry.type)) {
 						ActionMenus.Menu next = ActionMenus.menuById(entry.menu);
 						if (next != null && !next.buttons.isEmpty()) minecraft.gui.setScreen(new ActionMenuScreen(next, this));

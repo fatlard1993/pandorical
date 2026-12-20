@@ -12,7 +12,10 @@ import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 import net.minecraft.client.gui.GuiPipeline;
-/** A square button with an item or a sprite drawn on it and its name on hover. */
+/**
+ * A square button with an item or a sprite drawn on it and its name on hover. One that opens
+ * another menu rather than doing something wears a chevron in its corner, so the two read apart.
+ */
 final class IconButton extends Button {
 	static final int SIZE = 24;
 
@@ -27,11 +30,19 @@ final class IconButton extends Button {
 	}
 
 	private final Icon icon;
+	private final boolean opensMenu;
 
-	IconButton(int x, int y, Icon icon, Component label, OnPress onPress) {
+	IconButton(int x, int y, Icon icon, Component label, boolean opensMenu, OnPress onPress) {
 		super(x, y, SIZE, SIZE, label, onPress, DEFAULT_NARRATION);
 		this.icon = icon;
-		if (!label.getString().isEmpty()) setTooltip(Tooltip.create(label));
+		this.opensMenu = opensMenu;
+		if (label.getString().isEmpty()) return;
+		if (opensMenu) setTooltip(Tooltip.create(label.copy().append(" \u203A"), label.copy().append(", sub-menu")));
+		else setTooltip(Tooltip.create(label));
+	}
+
+	IconButton(int x, int y, Icon icon, Component label, OnPress onPress) {
+		this(x, y, icon, label, false, onPress);
 	}
 
 	IconButton(int x, int y, ItemStack icon, Component label, OnPress onPress) {
@@ -45,6 +56,17 @@ final class IconButton extends Button {
 		int y = getY() + (height - 16) / 2;
 		if (icon.sprite() != null) graphics.blitSprite(GuiPipeline.TEXTURED, icon.sprite(), x, y, 16, 16);
 		else graphics.item(icon.item(), x, y);
+		if (opensMenu) extractChevron(graphics, getX() + width - 6, getY() + height - 9);
+	}
+
+	/** A right-pointing triangle, 3 wide and 5 tall, shadowed so it reads over any icon. */
+	private static void extractChevron(GuiGraphicsExtractor graphics, int x, int y) {
+		for (int pass = 0; pass < 2; pass++) {
+			int o = pass == 0 ? 1 : 0;
+			int colour = pass == 0 ? 0xFF3F3F3F : 0xFFFFFFFF;
+			for (int col = 0; col < 3; col++)
+				graphics.fill(x + col + o, y + col + o, x + col + 1 + o, y + 5 - col + o, colour);
+		}
 	}
 
 	/** What an icon id names; a barrier for an item that no longer exists, so the gap is visible. */
