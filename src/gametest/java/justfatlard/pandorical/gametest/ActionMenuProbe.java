@@ -22,7 +22,11 @@ public final class ActionMenuProbe implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
-			dispatcher.register(Commands.literal("actionmenuprobe").executes(context -> RUNS.incrementAndGet())));
+			dispatcher.register(Commands.literal("actionmenuprobe").executes(context -> RUNS.incrementAndGet())
+				// A word under it only an op may say, as follow-me's "nobody" is: the button for it is an op's.
+				.then(Commands.literal("op")
+					.requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+					.executes(context -> RUNS.incrementAndGet()))));
 		PandoricalApi.commandHelp().describe("/actionmenuprobe", "Counts its runs, for the tests of action menu buttons");
 		// Gated the way most mods gate an operator command, by the game's own check, and run only
 		// through a subcommand, so that check is the first thing on it to be placed.
@@ -34,6 +38,7 @@ public final class ActionMenuProbe implements ModInitializer {
 
 		PandoricalApi.actionMenus().suggestMenu(MENU_ID, "Probe menu", List.of(
 			ActionMenuApi.Button.runs("minecraft:paper", "Probe", "actionmenuprobe"),
+			ActionMenuApi.Button.runs("minecraft:command_block", "Probe op", "actionmenuprobe op"),
 			ActionMenuApi.Button.runs("sprite:minecraft:icon/checkmark", "Probe sprite", "actionmenuprobe")));
 		PandoricalApi.actionMenus().suggestTopMenu(TOP_MENU_ID, "Zz probe top", List.of(
 			ActionMenuApi.Button.runs("minecraft:emerald", "Probe top", "actionmenuprobe top")));

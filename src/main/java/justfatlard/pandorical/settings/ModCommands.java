@@ -82,6 +82,11 @@ public final class ModCommands {
 		byMod = null;
 	}
 
+	/** The tree the server built its commands from, or null before it has: what a command is asked of. */
+	public static synchronized CommandDispatcher<CommandSourceStack> dispatcher() {
+		return dispatcher;
+	}
+
 	/** Whether a server has built its commands yet, so {@link #undescribed} has something to read. */
 	public static synchronized boolean known() {
 		return dispatcher != null;

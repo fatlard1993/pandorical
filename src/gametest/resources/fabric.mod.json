@@ -69,6 +69,7 @@
 			"justfatlard.pandorical.gametest.TrustHolds",
 			"justfatlard.pandorical.gametest.FormsRefuseForgeries",
 			"justfatlard.pandorical.gametest.OpsOnlyFormsHold",
+			"justfatlard.pandorical.gametest.OpsButtonsLeftOff",
 			"justfatlard.pandorical.gametest.EntityModels",
 			"justfatlard.pandorical.gametest.Disguises",
 			"justfatlard.pandorical.gametest.SwingStylesDrawn",

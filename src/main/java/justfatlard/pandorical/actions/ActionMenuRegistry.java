@@ -4,7 +4,11 @@ import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.api.ActionMenuApi;
 import justfatlard.pandorical.keybind.KeybindPool;
 import justfatlard.pandorical.protocol.ActionMenusS2C;
+import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.context.CommandContextBuilder;
+import com.mojang.brigadier.tree.CommandNode;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
@@ -109,6 +113,49 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 			return;
 		}
 		promotedKeybinds.put(keybindId, icon);
+	}
+
+	/** As {@link #commandButtons()}, less the ones whose command this player may not run. */
+	public List<Button> commandButtons(ServerPlayer player) {
+		List<Button> out = new ArrayList<>(commandButtons());
+		out.removeIf(button -> !usable(player, button.command()));
+		return out;
+	}
+
+	/**
+	 * Whether the player may run a button's command. One whose word is an op's would only answer
+	 * "unknown command", so it is left off their menus instead. A key button, with no command, always;
+	 * so is a command that fails for any other reason, which is its mod's to answer as it always has.
+	 *
+	 * <p>Asked as the menus are sent, at the join: an op made or unmade mid-visit sees the change at
+	 * the next one. A {@code {player}} stands in as the player's own name, which any player argument
+	 * takes, so the question is only ever whether the command is theirs.
+	 */
+	public static boolean usable(ServerPlayer player, String command) {
+		if (command == null || command.isBlank()) return true;
+		String name = player.getGameProfile().name();
+		String line = (command.startsWith("/") ? command.substring(1) : command)
+			.replace("{players}", name).replace("{player}", name);
+		var dispatcher = justfatlard.pandorical.settings.ModCommands.dispatcher();
+		// Not built yet: nothing to ask, so the button stays, as every button did before this was asked.
+		if (dispatcher == null) return true;
+		CommandSourceStack source = player.createCommandSourceStack();
+		ParseResults<CommandSourceStack> parse = dispatcher.parse(line, source);
+		if (!parse.getReader().canRead()) return true;
+		// Where the reading stopped: the word it could not take, and the node it stopped under.
+		String rest = parse.getReader().getRemaining();
+		String word = rest.split(" ", 2)[0];
+		CommandContextBuilder<CommandSourceStack> context = parse.getContext().getLastChild();
+		CommandNode<CommandSourceStack> under = context.getNodes().isEmpty()
+			? context.getRootNode() : context.getNodes().getLast().getNode();
+		CommandNode<CommandSourceStack> refused = under.getChild(word);
+		return refused == null || refused.canUse(source);
+	}
+
+	private static ActionMenusS2C.Menu usableBy(ServerPlayer player, ActionMenusS2C.Menu menu) {
+		List<ActionMenusS2C.Button> buttons = new ArrayList<>(menu.buttons());
+		if (!buttons.removeIf(button -> !usable(player, button.command()))) return menu;
+		return new ActionMenusS2C.Menu(menu.id(), menu.name(), menu.key(), buttons);
 	}
 
 	/** Every button a mod suggested that runs a command, labelled with its menu where it has one. */
@@ -235,11 +282,11 @@ public final class ActionMenuRegistry implements ActionMenuApi {
 		}
 		rest.sort(java.util.Comparator.comparing(menu -> menu.name().toLowerCase(java.util.Locale.ROOT)));
 		menus.addAll(rest);
-		ActionMenusS2C.Menu server = serverMenu();
-		if (!server.buttons().isEmpty()) menus.add(server);
-		ActionMenusS2C.Menu keys = keysMenu();
-		if (!keys.buttons().isEmpty()) menus.add(keys);
+		menus.add(serverMenu());
+		menus.add(keysMenu());
 		menus.add(gameMenu());
+		menus.replaceAll(menu -> usableBy(player, menu));
+		menus.removeIf(menu -> menu.buttons().isEmpty());
 
 		if (menus.isEmpty()) return;
 		if (menus.size() > MAX_MENUS) menus = menus.subList(0, MAX_MENUS);

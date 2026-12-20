@@ -51,7 +51,7 @@ public final class QuickActions {
 			if (claim.id().equals(NOTICES_KEY)) continue;
 			form.button(KEY + claim.id(), claim.displayName());
 		}
-		List<ActionMenuApi.Button> commands = ActionMenuRegistry.INSTANCE.commandButtons();
+		List<ActionMenuApi.Button> commands = ActionMenuRegistry.INSTANCE.commandButtons(player);
 		for (int i = 0; i < commands.size(); i++) form.button(COMMAND + i, commands.get(i).label());
 
 		form.onAnswer(answer -> {
@@ -64,7 +64,7 @@ public final class QuickActions {
 					} else if (pressed.startsWith(COMMAND)) {
 						int index = Integer.parseInt(pressed.substring(COMMAND.length()));
 						// Built afresh: a mod suggesting a button since this form opened shifts the list.
-						List<ActionMenuApi.Button> now = ActionMenuRegistry.INSTANCE.commandButtons();
+						List<ActionMenuApi.Button> now = ActionMenuRegistry.INSTANCE.commandButtons(player);
 						if (index < now.size() && now.get(index).label().equals(commands.get(index).label())) {
 							command(player, now.get(index));
 						}

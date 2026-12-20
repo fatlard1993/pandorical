@@ -1306,6 +1306,12 @@ A command for somebody takes a placeholder, and the button asks who by face befo
 `{player}` picks one (`"tpme ask {player}"`), and `{players}` ticks several and runs the command
 once for each (`"chest-lock share {players}"`). Nobody types a name.
 
+A button whose command the player is refused for want of permission is left off for them, and a
+menu left with no buttons is left off whole: an op-only literal in your tree is the whole gate, with
+nothing to declare. Only a refusal hides a button. A command that merely fails to parse, a stray
+word or a typo, still shows and fails when pressed, as it always did. The menus a player was offered are
+decided at join, so an op given or taken away sees the change on their next join.
+
 A first-page button sits on **Menus** itself, ahead of the menus, rather than a page down in
 **Server**. Every one crowds the menus, so keep it to the one thing a player opens the menus for.
 A top menu is the same idea for a mod whose way in is a handful of buttons: it leads the menus on
