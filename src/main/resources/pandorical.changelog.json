@@ -5,6 +5,15 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.51.1": [
+      "Sign text shows from the side it is written on again, where culling had drawn only the side hidden behind the board.",
+      "A structure, a build's cells and a build drawn as an item pick their models by neighbours as the world does, so glass in a miniature joins into one sheet, its texture on each cell or across the whole block.",
+      "A Pandorical tooltip wraps to the width a vanilla button's does and keeps off the control it names, beside it when hovered and under or over it when focused, where it had run as one line over whatever lay to the cursor's right.",
+      "A menu leaves off any button whose command is an op's, for a player who is not one.",
+      "A colour on the client settings page, and the item and key pickers' search, take typing past the first key, where focus had tabbed off the field after it.",
+      "An action menu button that opens another menu wears a chevron in its corner and after its tooltip, and says sub-menu when narrated, where it had looked like one that acts.",
+      "A field on the client settings page that cannot be changed yet greys its text, where only its box had dimmed and it read as broken."
+    ],
     "15.51.0": [
       "A mod's page on the mods screen opens the docs pages its readme links, each with an Open button beside the link and a Back to return, and lists any page the readme does not link.",
       "Your own game's mods list, from the title screen, shows each mod's docs pages after its readme."
