@@ -126,6 +126,7 @@ public final class ClientSettingsScreen extends Screen {
 		List<AbstractWidget> controls = controls(item, controlX, y);
 		for (AbstractWidget control : controls) {
 			control.active = item.enabled();
+			if (control instanceof EditBox box) box.setEditable(item.enabled());
 			place(control, y, 20);
 		}
 		String fallback = item.defaultValue();
@@ -212,6 +213,7 @@ public final class ClientSettingsScreen extends Screen {
 			});
 			if (entryId.equals(focusedField)) setInitialFocus(box);
 			box.active = item.enabled();
+			box.setEditable(item.enabled());
 			place(box, y + 2, 16);
 			Button remove = Button.builder(Component.translatable("pandorical.settings.remove"), b -> {
 				List<String> shrunk = new ArrayList<>(entries(item));
@@ -233,6 +235,7 @@ public final class ClientSettingsScreen extends Screen {
 			focusedField = addId;
 		});
 		adding.active = item.enabled();
+		adding.setEditable(item.enabled());
 		if (addId.equals(focusedField)) setInitialFocus(adding);
 		place(adding, y + 2, 16);
 		Button add = Button.builder(Component.literal("Add"), b -> {
