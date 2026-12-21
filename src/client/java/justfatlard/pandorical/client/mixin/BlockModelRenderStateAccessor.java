@@ -11,5 +11,7 @@ public interface BlockModelRenderStateAccessor {
 	/** Null for a block drawn by a special renderer, or by nothing. */
 	@Accessor("renderType") RenderType pandorical$renderType();
 
+	@Accessor("renderType") void pandorical$setRenderType(RenderType renderType);
+
 	@Accessor("transformation") Matrix4fc pandorical$transformation();
 }

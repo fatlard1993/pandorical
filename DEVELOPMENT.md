@@ -747,6 +747,14 @@ nowhere: oak leaves, grass and water take the biome's colour there, so a felled 
 leaves keep the colour they had standing. Fixed colours (birch, spruce) and untinted blocks are
 unchanged. The colour follows the display's own position, not where its transformation carries it.
 
+It is shaded as a placed block is, too, rather than lit like a block held in the hand: each face by
+the way it points in the world once the display's transformation and any spin have turned it (up
+full, north and south 0.8, east and west 0.6, down 0.5, the nether's flatter shades in the nether),
+blended between those for a face turned part way, so a falling trunk keeps the shade it had standing
+and lands without a jump. A face its model shades as a fixed direction (a plant's cross, a vine, a
+ladder) keeps that shade however it turns, as placed. Its light is still the display's own, one
+value for the whole block, and there is no ambient occlusion.
+
 ## Swing styles
 
 A held tool can swing heavy: the arm drawn back and held, then snapped through the blow, then

@@ -52,6 +52,7 @@
 			"justfatlard.pandorical.gametest.ChestMarksByWorld",
 			"justfatlard.pandorical.gametest.DeclaredMotion",
 			"justfatlard.pandorical.gametest.BlockDisplaysTintedInWorld",
+			"justfatlard.pandorical.gametest.BlockDisplaysShadedAsPlaced",
 			"justfatlard.pandorical.gametest.MapMarkersKeepRules",
 			"justfatlard.pandorical.gametest.CellsItems",
 			"justfatlard.pandorical.gametest.TextureSpans",
