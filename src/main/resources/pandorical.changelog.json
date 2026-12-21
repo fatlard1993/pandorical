@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.53.0": [
+      "Mods can set a player down beside a crowd rather than inside it, the way tp-me-plz lands people."
+    ],
     "15.52.0": [
       "Mods can say two players share what they have been lent, so two players in the same arena can trade with each other."
     ],
