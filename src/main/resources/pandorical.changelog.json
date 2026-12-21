@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.52.0": [
+      "Mods can say two players share what they have been lent, so two players in the same arena can trade with each other."
+    ],
     "15.51.1": [
       "Sign text shows from the side it is written on again, where culling had drawn only the side hidden behind the board.",
       "A structure, a build's cells and a build drawn as an item pick their models by neighbours as the world does, so glass in a miniature joins into one sheet, its texture on each cell or across the whole block.",
