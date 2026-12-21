@@ -26,6 +26,30 @@ public final class Loans implements LoanApi {
 	}
 
 	@Override
+	public boolean together(ServerPlayer one, ServerPlayer other) {
+		Lender lender = lenderOf(one);
+		if (lender == null || lender != lenderOf(other)) return false;
+		try {
+			return lender.together(one, other);
+		} catch (RuntimeException e) {
+			if (failed.add(lender)) Pandorical.LOGGER.error("A loan lender failed on {}; it is skipped wherever it fails", one.getName().getString(), e);
+			return false;
+		}
+	}
+
+	/** The first lender that lends to this player, the one {@link #onLoan} answers with. */
+	private @Nullable Lender lenderOf(ServerPlayer player) {
+		for (Lender lender : lenders) {
+			try {
+				if (lender.lent(player) != null) return lender;
+			} catch (RuntimeException e) {
+				if (failed.add(lender)) Pandorical.LOGGER.error("A loan lender failed on {}; it is skipped wherever it fails", player.getName().getString(), e);
+			}
+		}
+		return null;
+	}
+
+	@Override
 	public @Nullable Component onLoan(ServerPlayer player) {
 		for (Lender lender : lenders) {
 			Component why;
