@@ -476,6 +476,9 @@ public final class PandoricalApi {
 
     public static LoanApi loans() { return justfatlard.pandorical.loan.Loans.INSTANCE; }
 
+    /** Where a teleport puts somebody down: near the spot, safe, and beside anyone already there. */
+    public static LandingApi landing() { return justfatlard.pandorical.landing.Landings.INSTANCE; }
+
     public static SideTripApi sideTrips() { return justfatlard.pandorical.trip.SideTrips.INSTANCE; }
 
     /** What kind of world each dimension is: an arena, a classroom, a dream. New in 15.46. */
