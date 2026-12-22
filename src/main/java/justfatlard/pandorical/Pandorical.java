@@ -240,6 +240,11 @@ public class Pandorical implements ModInitializer {
             .enabledWhen(unattendedKillXp, true)
             .backedBy(player -> justfatlard.pandorical.rules.WorldRules.unattendedPercent(player.level().getServer()),
                 (player, percent) -> justfatlard.pandorical.rules.WorldRules.chooseUnattendedPercent(player.level().getServer(), percent));
+        settings.section("Anvils", "Whether an anvil turns down work as Too Expensive", true);
+        settings.toggle("tooExpensive", "Anvils refuse work as Too Expensive", true)
+            .describe("Work of 40 levels or more. Off, it is done at its full price, which still climbs with every job. Without Pandorical a player still reads Too Expensive! there, but can take the result")
+            .backedBy(player -> justfatlard.pandorical.rules.WorldRules.tooExpensive(player.level().getServer()),
+                (player, on) -> justfatlard.pandorical.rules.WorldRules.chooseTooExpensive(player.level().getServer(), on));
         settings.section("Rain growth", "Crops in the rain", true);
         var rainGrowth = settings.toggle("rainGrowth", "Rain grows crops", false)
             .describe("A crop under open sky in the rain grows faster; light and moisture still decide")

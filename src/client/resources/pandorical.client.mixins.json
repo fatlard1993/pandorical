@@ -6,6 +6,7 @@
   "mixins": [],
   "client": [
     "BlockShapeMixin",
+    "AnvilPriceMixin",
     "ScreenHushMixin",
     "PlayerTabOverlayFacesMixin",
     "ForgetChunkMixin",

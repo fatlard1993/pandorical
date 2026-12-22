@@ -10,6 +10,7 @@
 		"GazeDisguiseMixin",
 		"TurtleShellMixin",
 		"HatAnvilMixin",
+		"AnvilTooExpensiveMixin",
 		"HeldAsSweepMixin",
 		"HeldAsEnchantingMixin",
 		"HatArmorStandMixin",

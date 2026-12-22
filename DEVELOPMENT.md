@@ -1926,6 +1926,8 @@ data with `BannerDecalApi.HIDDEN_ITEM_KEY` and Pandorical clients leave that dis
 // Ask for a rule of the world on; an op's choice on Pandorical's page outranks it.
 PandoricalApi.rules().rainGrowth(true);
 PandoricalApi.rules().unattendedKillXp(true);
+// Or ask for one of vanilla's off: an anvil that never refuses work as Too Expensive.
+PandoricalApi.rules().tooExpensive(false);
 
 // What an item counts as, for one that carries what it is in its data rather than in what it is.
 // Worn, it is gold to a piglin; worn or held, it is each stack the answer gives wherever the game

@@ -30,6 +30,7 @@ public final class WorldRules implements WorldRulesApi {
 	private static volatile boolean rainByDefault = false;
 	private static volatile boolean unattendedByDefault = false;
 	private static volatile boolean wearAnythingByDefault = false;
+	private static volatile boolean tooExpensiveByDefault = true;
 
 	@Override
 	public void rainGrowth(boolean byDefault) {
@@ -54,6 +55,11 @@ public final class WorldRules implements WorldRulesApi {
 	@Override
 	public void wearAnything(boolean byDefault) {
 		wearAnythingByDefault = byDefault;
+	}
+
+	@Override
+	public void tooExpensive(boolean byDefault) {
+		tooExpensiveByDefault = byDefault;
 	}
 
 	public static boolean rainGrowth(MinecraftServer server) {
@@ -84,6 +90,18 @@ public final class WorldRules implements WorldRulesApi {
 	public static void chooseWearAnything(MinecraftServer server, boolean on) {
 		Choices choices = Choices.get(server);
 		choices.wearAnything = on;
+		choices.setDirty();
+	}
+
+	/** Whether an anvil refuses work of 40 levels or more, as vanilla does. */
+	public static boolean tooExpensive(MinecraftServer server) {
+		Boolean chosen = Choices.get(server).tooExpensive;
+		return chosen != null ? chosen : tooExpensiveByDefault;
+	}
+
+	public static void chooseTooExpensive(MinecraftServer server, boolean on) {
+		Choices choices = Choices.get(server);
+		choices.tooExpensive = on;
 		choices.setDirty();
 	}
 
@@ -181,7 +199,7 @@ public final class WorldRules implements WorldRulesApi {
 		private record Stored(Optional<Boolean> rain, Optional<Integer> rainTicks, Optional<Boolean> unattended,
 				Optional<Integer> unattendedPercent, Optional<Integer> requestSeconds, Optional<Boolean> wearAnything,
 				Optional<Boolean> hatListAllows, Optional<List<String>> hatList, Optional<Boolean> hatShiftClick,
-				Optional<Boolean> hatMobs) {
+				Optional<Boolean> hatMobs, Optional<Boolean> tooExpensive) {
 			static final Codec<Stored> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.BOOL.optionalFieldOf("rain_growth").forGetter(Stored::rain),
 				Codec.INT.optionalFieldOf("rain_growth_ticks").forGetter(Stored::rainTicks),
@@ -192,7 +210,8 @@ public final class WorldRules implements WorldRulesApi {
 				Codec.BOOL.optionalFieldOf("hat_list_allows").forGetter(Stored::hatListAllows),
 				Codec.STRING.listOf().optionalFieldOf("hat_list").forGetter(Stored::hatList),
 				Codec.BOOL.optionalFieldOf("hat_shift_click").forGetter(Stored::hatShiftClick),
-				Codec.BOOL.optionalFieldOf("hat_mobs").forGetter(Stored::hatMobs)
+				Codec.BOOL.optionalFieldOf("hat_mobs").forGetter(Stored::hatMobs),
+				Codec.BOOL.optionalFieldOf("too_expensive").forGetter(Stored::tooExpensive)
 			).apply(instance, Stored::new));
 		}
 
@@ -210,6 +229,7 @@ public final class WorldRules implements WorldRulesApi {
 		List<String> hatList;
 		Boolean hatShiftClick;
 		Boolean hatMobs;
+		Boolean tooExpensive;
 
 		/** The running server's, held weakly: asked on every random tick that lands in the rain. */
 		private record Held(java.lang.ref.WeakReference<MinecraftServer> server, Choices choices) {}
@@ -236,6 +256,7 @@ public final class WorldRules implements WorldRulesApi {
 			choices.hatList = stored.hatList().map(List::copyOf).orElse(null);
 			choices.hatShiftClick = stored.hatShiftClick().orElse(null);
 			choices.hatMobs = stored.hatMobs().orElse(null);
+			choices.tooExpensive = stored.tooExpensive().orElse(null);
 			return choices;
 		}
 
@@ -243,7 +264,7 @@ public final class WorldRules implements WorldRulesApi {
 			return new Stored(Optional.ofNullable(rain), Optional.ofNullable(rainTicks), Optional.ofNullable(unattended),
 				Optional.ofNullable(unattendedPercent), Optional.ofNullable(requestSeconds), Optional.ofNullable(wearAnything),
 				Optional.ofNullable(hatListAllows), Optional.ofNullable(hatList), Optional.ofNullable(hatShiftClick),
-				Optional.ofNullable(hatMobs));
+				Optional.ofNullable(hatMobs), Optional.ofNullable(tooExpensive));
 		}
 	}
 }

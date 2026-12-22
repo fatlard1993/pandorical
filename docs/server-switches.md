@@ -18,7 +18,12 @@ Pandorical's own page has these server settings, each leaving the game as vanill
   - `hatMobs` (off): a mob that picks up loot puts something that may be worn on its bare head rather than in its hand.
 
   Hats and Server Hats are replaced and not loaded beside it; Advanced Accessory System, which does more, is left to run alongside.
-- `pointing` (on), the one already on: **Z** and `/point` outline things for everyone, until an op turns it off.
+- `tooExpensive` (on, as vanilla): an anvil refuses work of 40 levels or more as Too Expensive. Off, it does the work at its full price.
+  - The price still climbs with every job on an item, as vanilla's does, so old gear gets dear but is never refused.
+  - A rename on its own still costs 39 levels at most.
+  - A stack in the first slot is still refused: vanilla prices enchanting one at 40 to rule it out, since one book would enchant every item in the stack.
+  - **Without Pandorical**, a player's anvil still says "Too Expensive!" in red where the price would be, because the vanilla screen decides that for itself and a server cannot change it. The result is there and can be taken by anyone with the levels, but the screen never says how many it takes. With Pandorical the price shows as usual.
+- `pointing` (on), which is Pandorical's own and starts on: **Z** and `/point` outline things for everyone, until an op turns it off.
 - `requestSeconds` (60, from 10 to 600): how long every mod's requests between players stand, a teleport or a follow, before they withdraw themselves.
 
 Each player has one setting of their own here, `showOnMaps` (on): turned off, they are left off every map that asks, the minimap and the web map, their home included.

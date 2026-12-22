@@ -1,9 +1,10 @@
 package justfatlard.pandorical.api;
 
 /**
- * Small rules of the world, each off unless a mod asks for it, and each one ops can turn from
- * Pandorical's page of the mod menu, which outranks what any mod asked for. The last call wins among
- * mods. All are the server's alone: a vanilla client sees the same world.
+ * Small rules of the world, each as vanilla has it unless a mod asks otherwise, and each one ops can
+ * turn from Pandorical's page of the mod menu, which outranks what any mod asked for. The last call
+ * wins among mods. All are the server's alone: a vanilla client sees the same world, but for the one
+ * label {@link #tooExpensive} names.
  */
 public interface WorldRulesApi {
     /**
@@ -27,6 +28,15 @@ public interface WorldRulesApi {
      * what is made to be worn there.
      */
     void wearAnything(boolean byDefault);
+
+    /**
+     * Whether an anvil refuses work of 40 levels or more as Too Expensive, when no op has chosen: true
+     * is vanilla's way. With it false the work is done at its full price, which prior work still
+     * raises with every job; a stack in the first slot is still refused, since enchanting it would
+     * enchant every item in it for one book. A vanilla client can take the result, but its anvil
+     * screen still says Too Expensive! where the price would be.
+     */
+    void tooExpensive(boolean byDefault);
 
     /**
      * Something worn that a piglin should take for gold, as it does gold armour, though it is not in
