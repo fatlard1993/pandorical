@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.54.0": [
+      "An op can stop anvils refusing work as Too Expensive, so a job of 40 levels or more goes through at its full price."
+    ],
     "15.53.1": [
       "A block display is shaded as a placed block is, face by face as it turns, where it was lit like a held item and a falling tree's trunk went dark until it landed."
     ],
