@@ -1210,7 +1210,7 @@ public final class Runner {
 		this.worker.stand();
 		if (this.ticks++ % 5 == 0) body.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
 
-		this.broken += Tool.progressPerTick(level, pos, state, body.getMainHandItem());
+		this.broken += Tool.progressPerTick(level, pos, state, body.getMainHandItem()) * Tool.haste(body);
 		if (this.broken < 1F) {
 			level.destroyBlockProgress(body.getId(), pos, (int) (this.broken * 10F));
 			return;

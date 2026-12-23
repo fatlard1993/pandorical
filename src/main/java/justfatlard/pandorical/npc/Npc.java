@@ -30,6 +30,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.Mannequin;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
@@ -426,6 +427,11 @@ public class Npc extends Mannequin {
 		walkResult = result;
 	}
 
+	/** How far Speed, Slowness and the like have moved the attribute from its base, which the walk itself does not go by. */
+	private double quickened() {
+		return getAttributeValue(Attributes.MOVEMENT_SPEED) / getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
+	}
+
 	private void steer() {
 		if (route == null) return;
 		BlockPos node = route.get(routeIndex);
@@ -447,7 +453,7 @@ public class Npc extends Mannequin {
 		setYRot(Mth.approachDegrees(getYRot(), yaw, 40F));
 		setYHeadRot(getYRot());
 		setXRot(0F);
-		setSpeed((float) walkSpeed);
+		setSpeed((float) (walkSpeed * quickened()));
 		zza = 1F;
 		setJumping(node.getY() > getY() + 0.5 && flat < 1.5);
 

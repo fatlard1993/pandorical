@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
@@ -51,6 +52,11 @@ public final class Tool {
 		if (hardness == 0F) return 1F;
 		ItemStack tool = using(state, held);
 		return tool.getDestroySpeed(state) / hardness / (rightTool(state, tool) ? 30F : 100F);
+	}
+
+	/** What Haste makes of a body's work, a fifth more a level, as it does of a player's. */
+	public static float haste(LivingEntity body) {
+		return MobEffectUtil.hasDigSpeed(body) ? 1F + 0.2F * (MobEffectUtil.getDigSpeedAmplification(body) + 1) : 1F;
 	}
 
 	private static boolean rightTool(BlockState state, ItemStack tool) {

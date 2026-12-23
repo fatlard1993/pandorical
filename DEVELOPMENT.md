@@ -2113,6 +2113,8 @@ The defaults cover the rest, and a body overrides only what it does its own way:
 - `say(text)` speaks a `say` step. False, the default, fails the run: a golem cannot speak.
 - `lookAt(entity)`, `showOpen` and `closed` for turning to a creature and for lid animations.
 
+Haste on the body speeds its breaking as it would a player's (new in 15.59). Walking is the body's own, so whether Speed counts is too: an NPC and a golem both go by the movement speed attribute.
+
 What a worker may open or break is its owner's right, asked by id, so it works while they are offline and never with an operator's pass. Vanilla's key lock is built in. A mod that locks things its own way registers its rule once, at init:
 
 ```java
