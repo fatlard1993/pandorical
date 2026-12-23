@@ -11,7 +11,8 @@
 		"main": [
 			"justfatlard.pandorical.gametest.GateContent",
 			"justfatlard.pandorical.gametest.ActionMenuProbe",
-			"justfatlard.pandorical.gametest.DreamContent"
+			"justfatlard.pandorical.gametest.DreamContent",
+			"justfatlard.pandorical.gametest.TradersBringCurios"
 		],
 		"modmenu": [
 			"justfatlard.pandorical.gametest.GametestModMenu"
@@ -79,6 +80,7 @@
 			"justfatlard.pandorical.gametest.ScreenOverlaysDrawn",
 			"justfatlard.pandorical.gametest.WearAnything",
 			"justfatlard.pandorical.gametest.AnvilTooExpensive",
+			"justfatlard.pandorical.gametest.TradersBringCurios",
 			"justfatlard.pandorical.gametest.NpcsKeepOffIce",
 			"justfatlard.pandorical.gametest.NpcsCarryOver",
 			"justfatlard.pandorical.gametest.EntityBodies",

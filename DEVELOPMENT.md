@@ -979,6 +979,53 @@ the caller hands them over its own way, a kit worn as well as carried. A trade's
 it changes, and the other side accepts exactly while it holds; finished, `done` gets everything the
 player put in. Each callback comes once, on the server thread. [Player Trade](https://github.com/fatlard1993/player-trade) provides one.
 
+## Curios for the wandering trader
+
+Every wandering trader brings one offer besides his usual stock, drawn from the tag
+`#pandorical:wandering_trader/curio`: something odd or fun from one of the mods installed. A mod adds
+one with two data files and no code. The trade, a vanilla one, under any name of your own:
+
+```json
+// data/a-mod/villager_trade/curio.json
+{
+  "wants": { "id": "minecraft:emerald", "count": 3 },
+  "gives": { "id": "a-mod:whirligig" },
+  "max_uses": 1
+}
+```
+
+and its place in the tag, which adds to the other mods' entries rather than replacing them:
+
+```json
+// data/pandorical/tags/villager_trade/wandering_trader/curio.json
+{
+  "values": [ "a-mod:curio" ]
+}
+```
+
+One curio is picked, each entry as likely as any other, and it is first in his list. With no entries
+from anybody he is exactly as vanilla. A trader keeps what he came with, so a change to the tag shows
+on the next one to arrive.
+
+- **What belongs there** is a curiosity somebody buys on a whim: cheap, one or two uses, and never a
+  better deal than making the thing in bulk. Give one entry per mod, or yours crowd out the rest.
+- **An item made as the trade is** comes from `given_item_modifier`, one item modifier or a list of them:
+  `minecraft:set_item` with a `"condition"` of `minecraft:random_chance` picks among several, and a
+  loot function a mod registers builds whatever it likes. One that comes out empty, or a
+  `merchant_predicate` that fails, passes the turn to another curio. Item modifiers take `"type"` and
+  `"condition"`; the older `"function"` and `"conditions"` are ignored without a word.
+- **An entry that may not exist** (a trade with load conditions, or another mod's) is written
+  `{ "id": "a-mod:curio", "required": false }`. A plain id nothing answers to makes the game drop the
+  whole tag, everybody's curios with it.
+- **An op** takes a curio out, or chooses the whole list, with a data pack whose copy of the tag says
+  `"replace": true`.
+- A trader whose stock another mod replaces, as Villager Tradeships does aboard its ships, has none.
+
+A test calls `Curios.offers(level, pos, "a-mod:curio", times)`, from the test kit: the offers the trade
+makes, each made afresh, once it has checked the trade is in the tag.
+
+It needs Pandorical 15.56.0. On an older one the files do nothing.
+
 ## Pictures
 
 A grid of palette-coloured cells standing in the world as a thin panel, at any yaw, tilt and

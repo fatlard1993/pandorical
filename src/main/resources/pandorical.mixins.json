@@ -63,7 +63,8 @@
 		"CustomClickActionMixin",
 		"DuplicateLoginMixin",
 		"TeleportCommandGuardMixin",
-		"PlayerTeleportGuardMixin"
+		"PlayerTeleportGuardMixin",
+		"WanderingTraderCurioMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

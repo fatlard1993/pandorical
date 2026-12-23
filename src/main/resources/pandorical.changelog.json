@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.56.0": [
+      "A wandering trader brings one curio besides his usual stock, first in his list, when any mod on the server has one for him."
+    ],
     "15.54.0": [
       "An op can stop anvils refusing work as Too Expensive, so a job of 40 levels or more goes through at its full price."
     ],

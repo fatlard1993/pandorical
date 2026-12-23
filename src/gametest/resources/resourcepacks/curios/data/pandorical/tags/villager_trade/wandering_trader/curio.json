@@ -1,0 +1,7 @@
+{
+  "values": [
+    "pandorical-gametest:curio_stick",
+    "pandorical-gametest:curio_bone",
+    { "id": "a-mod-not-here:curio", "required": false }
+  ]
+}
