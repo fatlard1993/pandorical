@@ -23,6 +23,8 @@ Pandorical's own page has these server settings, each leaving the game as vanill
   - A rename on its own still costs 39 levels at most.
   - A stack in the first slot is still refused: vanilla prices enchanting one at 40 to rule it out, since one book would enchant every item in the stack.
   - **Without Pandorical**, a player's anvil still says "Too Expensive!" in red where the price would be, because the vanilla screen decides that for itself and a server cannot change it. The result is there and can be taken by anyone with the levels, but the screen never says how many it takes. With Pandorical the price shows as usual.
+
+  Mods that only lift this cap are replaced and not loaded beside it, and those that do more are left to run alongside: both are listed in [Works with other mods](works-with-other-mods.md).
 - `pointing` (on), which is Pandorical's own and starts on: **Z** and `/point` outline things for everyone, until an op turns it off.
 - `requestSeconds` (60, from 10 to 600): how long every mod's requests between players stand, a teleport or a follow, before they withdraw themselves.
 
