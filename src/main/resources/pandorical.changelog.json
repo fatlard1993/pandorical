@@ -5,6 +5,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.57.0": [
+      "A program can say sail to a place by name: where a mod with ships is installed, the golem or NPC takes the helm and carries whoever clicked it there.",
+      "A program can take a count from whoever clicked, take 1 emerald from clicker, where it always took everything in their hand."
+    ],
     "15.56.0": [
       "A wandering trader brings one curio besides his usual stock, first in his list, when any mod on the server has one for him."
     ],
