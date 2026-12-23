@@ -57,7 +57,11 @@ public interface StructureApi {
      */
     void onBlockUse(StructureUseHandler handler);
 
-    /** Server-side blocks and pose are kept while hidden. */
+    /**
+     * Server-side blocks and pose are kept while hidden. Hiding a walkable structure, as a ship
+     * that docks does once her blocks are placed, sets each player standing on it down on the same
+     * spot at its last pose, so give it that pose first.
+     */
     void setVisible(String structureId, boolean visible);
 
     /**

@@ -49,6 +49,7 @@ import justfatlard.pandorical.client.settings.ServerCapabilities;
 import justfatlard.pandorical.client.settings.ModsButton;
 import justfatlard.pandorical.client.settings.ViewportReporter;
 import justfatlard.pandorical.client.skin.SkinOverrides;
+import justfatlard.pandorical.client.structure.StructureDecks;
 import justfatlard.pandorical.client.structure.StructureManager;
 import justfatlard.pandorical.client.structure.StructureRenderer;
 import justfatlard.pandorical.protocol.*;
@@ -577,6 +578,9 @@ public class PandoricalClient implements ClientModInitializer {
         });
         ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.SetStructureDryS2C.TYPE, (payload, context) -> {
             context.client().execute(() -> StructureManager.handleSetDry(payload));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.StandsOnStructureS2C.TYPE, (payload, context) -> {
+            context.client().execute(() -> StructureDecks.handleStands(payload));
         });
         ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.SetStructureScaleS2C.TYPE, (payload, context) -> {
             context.client().execute(() -> StructureManager.handleSetScale(payload));

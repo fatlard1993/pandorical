@@ -16,6 +16,7 @@ import justfatlard.pandorical.protocol.SetStructureTextureSpanS2C;
 import justfatlard.pandorical.protocol.SetStructureVisibleS2C;
 import justfatlard.pandorical.protocol.SetStructureWalkableS2C;
 import justfatlard.pandorical.protocol.SpawnStructureS2C;
+import justfatlard.pandorical.protocol.StandsOnStructureS2C;
 import justfatlard.pandorical.protocol.StructureBlockEntry;
 import justfatlard.pandorical.protocol.StructureRelPos;
 import justfatlard.pandorical.protocol.UpdateStructureBlocksS2C;
@@ -147,6 +148,85 @@ public final class StructureRegistry implements StructureApi {
 		for (justfatlard.pandorical.api.StructureUseHandler handler : useHandlers) {
 			net.minecraft.world.InteractionResult result = handler.use(player, state.anchorEntity, structureId, pos, block);
 			if (result != net.minecraft.world.InteractionResult.PASS) return;
+		}
+	}
+
+	/** Where a player's own client has them standing; a null structure is on none. */
+	private record Stander(@org.jspecify.annotations.Nullable String structureId, net.minecraft.world.phys.Vec3 at) {
+		private static final Stander ASHORE = new Stander(null, net.minecraft.world.phys.Vec3.ZERO);
+	}
+
+	/** By player; one whose client never said is not here. */
+	private final Map<java.util.UUID, Stander> standers = new ConcurrentHashMap<>();
+	/** Players whose standing is still to be sent on; see {@link #flushStanders}. */
+	private final Set<java.util.UUID> movedStanders = ConcurrentHashMap.newKeySet();
+
+	/**
+	 * How far the spot a client says it stands on may be from where the server has the player, at
+	 * the nearest of the structure's recent poses: a fast deck's travel over a slow round trip.
+	 */
+	private static final double STANDING_SLACK = 6;
+
+	/** A player's client said where on a structure it stands: {@code at} in the structure's frame, or an empty id for none. */
+	public void stand(ServerPlayer player, String structureId, net.minecraft.world.phys.Vec3 at) {
+		StructureState state = structures.get(structureId);
+		Stander stander = state != null && standsNear(player, state, at) ? new Stander(structureId, at) : Stander.ASHORE;
+		if (!stander.equals(standers.put(player.getUUID(), stander))) movedStanders.add(player.getUUID());
+	}
+
+	private static boolean standsNear(ServerPlayer player, StructureState state, net.minecraft.world.phys.Vec3 at) {
+		if (!state.walkable || !state.visible || player.isPassenger() || state.anchorEntity.level() != player.level()) return false;
+		for (StructurePose pose : state.recent) {
+			if (worldPoint(pose, at.x, at.y, at.z).distanceToSqr(player.position()) <= STANDING_SLACK * STANDING_SLACK) return true;
+		}
+		return false;
+	}
+
+	/** Where on this structure the player's own client has them standing, in its frame, or null. */
+	public net.minecraft.world.phys.@org.jspecify.annotations.Nullable Vec3 standingOn(ServerPlayer player, String structureId) {
+		Stander stander = standers.get(player.getUUID());
+		return stander != null && structureId.equals(stander.structureId()) ? stander.at() : null;
+	}
+
+	/** @hidden */
+	public void forgetStander(ServerPlayer player) {
+		standers.remove(player.getUUID());
+		movedStanders.remove(player.getUUID());
+	}
+
+	/** Ahead of the tracker pass that sends positions, so each player's spot arrives before the position it explains. */
+	private void flushStanders(ServerLevel level) {
+		if (movedStanders.isEmpty()) return;
+		for (ServerPlayer player : level.players()) {
+			if (!movedStanders.remove(player.getUUID())) continue;
+			for (ServerPlayer watcher : PlayerLookup.tracking(player)) sendStander(player, watcher);
+		}
+	}
+
+	private void sendStander(ServerPlayer player, ServerPlayer watcher) {
+		Stander stander = standers.get(player.getUUID());
+		if (stander == null || !ServerPlayNetworking.canSend(watcher, StandsOnStructureS2C.TYPE)) return;
+		ServerPlayNetworking.send(watcher, new StandsOnStructureS2C(player.getId(),
+			stander.structureId() == null ? "" : stander.structureId(), stander.at().x, stander.at().y, stander.at().z));
+	}
+
+	/**
+	 * A walkable structure was hidden, which is a ship docking: everyone standing on it is set
+	 * down on the same spot where it now is. Their client has moved them there too, but as an
+	 * ordinary step it is refused when the structure turned far or its blocks stand in the way,
+	 * and a refusal puts them back where the deck no longer is. A teleport settles it: the server
+	 * takes no step from before it. Their look and momentum stay their client's.
+	 */
+	private void setDownStanders(String structureId, StructureState state) {
+		if (!(state.anchorEntity.level() instanceof ServerLevel level)) return;
+		for (ServerPlayer player : List.copyOf(level.players())) {
+			net.minecraft.world.phys.Vec3 at = standingOn(player, structureId);
+			if (at == null || player.isPassenger() || player.isSpectator() || !player.isAlive()) continue;
+			net.minecraft.world.phys.Vec3 spot = worldPoint(state.pose, at.x, at.y, at.z);
+			player.teleportTo(spot.x, spot.y, spot.z);
+			player.resetFallDistance();
+			standers.put(player.getUUID(), Stander.ASHORE);
+			movedStanders.add(player.getUUID());
 		}
 	}
 
@@ -380,6 +460,8 @@ public final class StructureRegistry implements StructureApi {
 	public void clear() {
 		structures.clear();
 		pendingPoses.clear();
+		standers.clear();
+		movedStanders.clear();
 		anyDry = false;
 		anyWalkable = false;
 	}
@@ -403,6 +485,7 @@ public final class StructureRegistry implements StructureApi {
 	 */
 	public void flushPoses(ServerLevel level) {
 		forgetUnloaded(level);
+		flushStanders(level);
 		if (pendingPoses.isEmpty()) return;
 		for (Iterator<String> it = pendingPoses.iterator(); it.hasNext();) {
 			String structureId = it.next();
@@ -496,6 +579,7 @@ public final class StructureRegistry implements StructureApi {
 		state.visible = visible;
 
 		broadcastToTrackers(state.anchorEntity, new SetStructureVisibleS2C(structureId, visible));
+		if (!visible && state.walkable) setDownStanders(structureId, state);
 	}
 
 	@Override
@@ -575,6 +659,7 @@ public final class StructureRegistry implements StructureApi {
 
 	/** @hidden */
 	public void handleStartTracking(Entity entity, ServerPlayer player) {
+		if (entity instanceof ServerPlayer watched) sendStander(watched, player);
 		if (!PandoricalApi.hasCapability(player, Capabilities.STRUCTURES)) return;
 		for (Map.Entry<String, StructureState> entry : structures.entrySet()) {
 			if (entry.getValue().anchorEntity == entity) {

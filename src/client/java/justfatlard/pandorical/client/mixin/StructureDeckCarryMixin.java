@@ -15,4 +15,10 @@ public abstract class StructureDeckCarryMixin {
 	private void pandorical$rideDeck(CallbackInfo ci) {
 		StructureDecks.carry((LocalPlayer) (Object) this);
 	}
+
+	/** Ahead of the position it explains. */
+	@Inject(method = "sendChanges", at = @At("HEAD"))
+	private void pandorical$sayWhereOnDeck(CallbackInfo ci) {
+		StructureDecks.sayWhere((LocalPlayer) (Object) this);
+	}
 }

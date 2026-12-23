@@ -176,6 +176,7 @@ public final class StructureManager {
     public static void clear() {
         for (ClientStructure structure : structures.values()) structure.releaseMesh();
         structures.clear();
+        StructureDecks.forget();
         deckMoving = false;
     }
 
@@ -198,6 +199,8 @@ public final class StructureManager {
 
         /** Ticks a hidden walkable structure stays solid; see {@link StructureDecks#hidden}. */
         int solidTicks;
+        /** Ticks more it may wait, solid, for the blocks that replace it; see {@link StructureDecks#landed}. */
+        int landingTicks;
 
         private boolean boundsStale = true;
         private int minX, minY, minZ, maxX, maxY, maxZ;
@@ -241,7 +244,14 @@ public final class StructureManager {
             thisTick = blended(ticksSinceUpdate / (float) INTERPOLATION_TICKS);
             drawn.addFirst(thisTick);
             if (drawn.size() > DRAWN_KEPT) drawn.removeLast();
-            if (solidTicks > 0) solidTicks--;
+            if (visible) {
+                solidTicks = 0;
+            } else if (landingTicks > 0 && !StructureDecks.landed(this)) {
+                landingTicks--;
+            } else {
+                landingTicks = 0;
+                if (solidTicks > 0) solidTicks--;
+            }
         }
 
         /** The pose drawn this many ticks ago, or the oldest kept; 0 is {@link #thisTick}. */

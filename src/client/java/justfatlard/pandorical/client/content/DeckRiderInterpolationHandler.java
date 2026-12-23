@@ -4,6 +4,7 @@ import justfatlard.pandorical.client.structure.StructureDecks;
 import justfatlard.pandorical.client.structure.StructureManager;
 import justfatlard.pandorical.client.structure.StructureManager.ClientStructure;
 import justfatlard.pandorical.client.structure.StructureManager.StructurePoseSnapshot;
+import justfatlard.pandorical.protocol.StandsOnStructureS2C;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -28,8 +29,11 @@ import org.jspecify.annotations.Nullable;
  * <p>A player says where they stand measured against the deck as their own client drew it, which
  * reaches here a round trip of theirs later, plus up to a tracker interval waiting on the server.
  * Both clients draw a deck by the same rule, so that delay is the whole gap: placed in the world
- * as sent, a rider falls behind the deck by its speed times their ping. So theirs is taken into
- * the deck's frame at the pose drawn that long ago.
+ * as sent, a rider falls behind the deck by its speed times their ping. So their client says where
+ * on the deck they stand ({@link StandsOnStructureS2C}), and that is where they are drawn. For one
+ * whose client does not say, theirs is taken into the deck's frame at the pose drawn that long
+ * ago, by the ping the server last measured: near enough on a slow deck, and off the stern of a
+ * fast one when that ping is out of date.
  *
  * <p>Anything else is where the server put it, carrying it with the deck as its owning mod does,
  * and the server sends a structure's pose in the same pass as the positions of what stands on it,
@@ -89,7 +93,12 @@ public final class DeckRiderInterpolationHandler implements InterpolationHandler
 	public boolean interpolateTo(@Nullable PositionPath path, float yaw, float pitch, boolean withRotation) {
 		ClientStructure aboard = null;
 		int lag = 0;
-		if (path != null && !entity.isPassenger()) {
+		StandsOnStructureS2C said = player && !entity.isPassenger() ? StructureDecks.saidStanding(entity) : null;
+		if (said != null) {
+			lag = lagTicks();
+			aboard = StructureManager.byId().get(said.structureId());
+			if (aboard != null && (!aboard.visible || !aboard.walkable)) aboard = null;
+		} else if (path != null && !entity.isPassenger()) {
 			lag = player ? lagTicks() : 0;
 			int ago = lag;
 			aboard = StructureDecks.deckUnder(path.endPosition(), entity.getBbWidth() / 2,
@@ -113,7 +122,7 @@ public final class DeckRiderInterpolationHandler implements InterpolationHandler
 		fromYaw = entity.getYRot();
 		fromPitch = entity.getXRot();
 		if (path != null) {
-			to = StructureDecks.toLocal(path.endPosition(), then);
+			to = said != null ? new Vec3(said.x(), said.y(), said.z()) : StructureDecks.toLocal(path.endPosition(), then);
 			heard = path.endPosition();
 			heardAt = aboard.newest();
 			sinceHeard = 0;

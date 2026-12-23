@@ -4,6 +4,9 @@ import justfatlard.pandorical.client.structure.StructureManager.ClientStructure;
 import justfatlard.pandorical.client.structure.StructureManager.RelPosKey;
 import justfatlard.pandorical.client.structure.StructureManager.StructurePoseSnapshot;
 import justfatlard.pandorical.structure.StructureCollisions;
+import justfatlard.pandorical.protocol.StandOnStructureC2S;
+import justfatlard.pandorical.protocol.StandsOnStructureS2C;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -48,7 +51,10 @@ public final class StructureDecks {
 	 * placed by the server in the same tick but arrive in a later packet, and without this a
 	 * player standing on it drops into them.
 	 */
-	private static final int HIDDEN_SOLID_TICKS = 10;
+	static final int HIDDEN_SOLID_TICKS = 10;
+
+	/** The longest it stays solid waiting for those blocks, should they never come. */
+	static final int LANDING_TICKS = 100;
 
 	/**
 	 * How far below its feet another entity may find a moving deck and have its legs measured
@@ -60,6 +66,56 @@ public final class StructureDecks {
 
 	/** How far {@link #carry} moved the local player this tick, or null. */
 	private static @org.jspecify.annotations.Nullable Vec3 carried;
+
+	/** What {@link #sayWhere} last told the server; null before it has said anything. */
+	private static @org.jspecify.annotations.Nullable StandOnStructureC2S said;
+
+	/** A move across the deck smaller than this is the arithmetic of carrying, not a step. */
+	private static final double STEP = 1.0E-3;
+
+	/** Said again this often while aboard, in case the server had the player elsewhere and did not take it. */
+	private static final int SAY_AGAIN_TICKS = 20;
+	private static int sinceSaid;
+
+	/** Tells the server where on a deck the local player stands, whenever that changes. */
+	public static void sayWhere(LocalPlayer player) {
+		if (!ClientPlayNetworking.canSend(StandOnStructureC2S.TYPE)) return;
+		StandOnStructureC2S now = new StandOnStructureC2S("", 0, 0, 0);
+		if (riding != null && !player.isPassenger()) {
+			for (java.util.Map.Entry<String, ClientStructure> entry : StructureManager.byId().entrySet()) {
+				if (entry.getValue() != riding) continue;
+				Vec3 at = toLocal(player.position(), riding.thisTick());
+				now = new StandOnStructureC2S(entry.getKey(), at.x, at.y, at.z);
+				break;
+			}
+		}
+		if (said == null && now.structureId().isEmpty()) return;
+		if (said != null && said.structureId().equals(now.structureId())
+				&& (now.structureId().isEmpty() || ++sinceSaid < SAY_AGAIN_TICKS)
+				&& Math.abs(said.x() - now.x()) < STEP && Math.abs(said.y() - now.y()) < STEP && Math.abs(said.z() - now.z()) < STEP) return;
+		said = now;
+		sinceSaid = 0;
+		ClientPlayNetworking.send(now);
+	}
+
+	/** Where other players stand, by entity id, as their own clients said; see {@link StandsOnStructureS2C}. */
+	private static final java.util.Map<Integer, StandsOnStructureS2C> others = new java.util.concurrent.ConcurrentHashMap<>();
+
+	public static void handleStands(StandsOnStructureS2C payload) {
+		others.put(payload.entityId(), payload);
+	}
+
+	/** Where this player said they stand, or null if their client never said; an empty id is on no deck. */
+	public static @org.jspecify.annotations.Nullable StandsOnStructureS2C saidStanding(net.minecraft.world.entity.Entity player) {
+		return others.get(player.getId());
+	}
+
+	/** Leaving a server. */
+	static void forget() {
+		riding = null;
+		said = null;
+		others.clear();
+	}
 
 	/** At the head of the local player's tick. */
 	public static void carry(LocalPlayer player) {
@@ -156,10 +212,33 @@ public final class StructureDecks {
 		StructurePoseSnapshot drawn = structure.thisTick();
 		structure.settle();
 		structure.solidTicks = HIDDEN_SOLID_TICKS;
+		structure.landingTicks = LANDING_TICKS;
 		if (player != null && structure == riding) {
 			move(player, drawn, structure.thisTick());
 		}
-		if (structure == riding) riding = null;
+		if (structure == riding) {
+			riding = null;
+			// The server takes the player off a deck it hides, so the next one is said afresh.
+			said = null;
+		}
+	}
+
+	/** How many of a hidden structure's blocks are looked for in the world before it is taken as not there yet. */
+	private static final int LANDING_SAMPLE = 16;
+
+	/** Whether the blocks that replace a hidden structure have arrived where it stands. */
+	static boolean landed(ClientStructure structure) {
+		var level = net.minecraft.client.Minecraft.getInstance().level;
+		if (level == null) return true;
+		int looked = 0;
+		for (java.util.Map.Entry<RelPosKey, BlockState> block : structure.blocks.entrySet()) {
+			if (block.getValue().isAir()) continue;
+			RelPosKey rel = block.getKey();
+			Vec3 centre = toWorld(new Vec3(rel.x() + 0.5, rel.y() + 0.5, rel.z() + 0.5), structure.thisTick());
+			if (level.getBlockState(BlockPos.containing(centre)).is(block.getValue().getBlock())) return true;
+			if (++looked >= LANDING_SAMPLE) break;
+		}
+		return false;
 	}
 
 	/** Everything solid a walkable structure puts inside {@code area}, for the local player. */

@@ -501,6 +501,9 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.SetStructureDryS2C.TYPE,
             justfatlard.pandorical.protocol.SetStructureDryS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.StandsOnStructureS2C.TYPE,
+            justfatlard.pandorical.protocol.StandsOnStructureS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
             justfatlard.pandorical.protocol.SetStructureScaleS2C.TYPE,
             justfatlard.pandorical.protocol.SetStructureScaleS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
@@ -570,6 +573,9 @@ public class Pandorical implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(
             justfatlard.pandorical.protocol.UseStructureC2S.TYPE,
             justfatlard.pandorical.protocol.UseStructureC2S.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(
+            justfatlard.pandorical.protocol.StandOnStructureC2S.TYPE,
+            justfatlard.pandorical.protocol.StandOnStructureC2S.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ScreenActionC2S.TYPE, ScreenActionC2S.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ContentReadyC2S.TYPE, ContentReadyC2S.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(
@@ -949,6 +955,7 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.point.Pointing.forget(handler.player.getUUID());
             ClientMods.forget(handler.player);
             Viewports.forget(handler.player);
+            justfatlard.pandorical.structure.StructureRegistry.INSTANCE.forgetStander(handler.player);
             notUnderstood.remove(handler.player.getUUID());
         });
 
@@ -979,6 +986,10 @@ public class Pandorical implements ModInitializer {
             (payload, context) -> context.server().execute(() ->
                 justfatlard.pandorical.structure.StructureRegistry.INSTANCE.use(context.player(), payload.structureId(),
                     new justfatlard.pandorical.api.RelPos(payload.x(), payload.y(), payload.z()))));
+        ServerPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.StandOnStructureC2S.TYPE,
+            (payload, context) -> context.server().execute(() ->
+                justfatlard.pandorical.structure.StructureRegistry.INSTANCE.stand(context.player(), payload.structureId(),
+                    new net.minecraft.world.phys.Vec3(payload.x(), payload.y(), payload.z()))));
         ServerPlayNetworking.registerGlobalReceiver(ScreenActionC2S.TYPE, (payload, context) -> {
             context.server().execute(() -> {
                 PandoricalApi.screensImpl().handleAction(context.player(), payload);

@@ -34,6 +34,7 @@
 			"justfatlard.pandorical.gametest.ConsoleSettings",
 			"justfatlard.pandorical.gametest.WalkableDecks",
 			"justfatlard.pandorical.gametest.DeckCrewStandsStill",
+			"justfatlard.pandorical.gametest.DeckmatesKeepUp",
 			"justfatlard.pandorical.gametest.SolidDecks",
 			"justfatlard.pandorical.gametest.DryHolds",
 			"justfatlard.pandorical.gametest.PortalPairs",

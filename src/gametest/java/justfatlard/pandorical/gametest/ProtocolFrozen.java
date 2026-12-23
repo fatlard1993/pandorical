@@ -159,6 +159,10 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 		out.put("assets_want_config", encode(justfatlard.pandorical.protocol.AssetsWantConfigC2S.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.AssetsWantConfigC2S(true)));
 		out.put("use_structure", encode(UseStructureC2S.STREAM_CODEC, new UseStructureC2S("mymod:ship", 1, -2, 3)));
+		out.put("stand_on_structure", encode(justfatlard.pandorical.protocol.StandOnStructureC2S.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.StandOnStructureC2S("mymod:ship", 1.5, 2, -3.5)));
+		out.put("stands_on_structure", encode(justfatlard.pandorical.protocol.StandsOnStructureS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.StandsOnStructureS2C(7, "mymod:ship", 1.5, 2, -3.5)));
 		out.put("set_structure_dry", encode(SetStructureDryS2C.STREAM_CODEC, new SetStructureDryS2C("mymod:ship",
 			List.of(new StructureRelPos(1, -2, 3)))));
 		out.put("block_marks_v2", encode(justfatlard.pandorical.protocol.BlockMarksV2S2C.STREAM_CODEC,
