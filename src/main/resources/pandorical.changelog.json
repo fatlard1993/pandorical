@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.58.0": [
+      "A copper golem's or an NPC's program can answer a goat horn: on horn for any, or on horn ponder for one call. It has to be within earshot, in a part of the world with somebody near enough to keep it awake."
+    ],
     "15.57.0": [
       "A program can say sail to a place by name: where a mod with ships is installed, the golem or NPC takes the helm and carries whoever clicked it there.",
       "A program can take a count from whoever clicked, take 1 emerald from clicker, where it always took everything in their hand."
