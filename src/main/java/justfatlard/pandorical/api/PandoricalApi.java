@@ -470,6 +470,9 @@ public final class PandoricalApi {
     /** What a worker running a program (a golem, an NPC) may open or break, by its owner. */
     public static WorkRightsApi workRights() { return justfatlard.pandorical.work.WorkRights.INSTANCE; }
 
+    /** Where a program's {@code sail to} goes: a mod with ships provides the voyages. New in 15.57. */
+    public static SailingApi sailing() { return justfatlard.pandorical.sail.Sailing.INSTANCE; }
+
     public static TrustApi trust() { return justfatlard.pandorical.trust.TrustRules.INSTANCE; }
 
     public static KeepsakeApi keepsakes() { return Keepsakes.INSTANCE; }

@@ -1,0 +1,58 @@
+package justfatlard.pandorical.api;
+
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * How a program's {@code sail to <place>} reaches whatever mod has ships. Pandorical has none: a mod
+ * that does provides a {@link Provider} at init, and any worker's program can then ask for a voyage.
+ * With no provider the step fails, saying so.
+ *
+ * <pre>{@code
+ * PandoricalApi.sailing().provide((worker, to, passenger, fare) -> Taxi.setOut(worker, to, passenger, fare));
+ * }</pre>
+ *
+ * New in 15.57.
+ */
+public interface SailingApi {
+	/** Sets the one mod that sails ships here; a later one replaces an earlier. */
+	void provide(Provider provider);
+
+	/** Whether any mod here sails ships. */
+	boolean available();
+
+	/** Asks for a voyage, or null when nothing here sails ships and the fare is still the caller's. */
+	@Nullable Voyage setOut(Worker worker, String to, @Nullable ServerPlayer passenger, ItemStack fare);
+
+	@FunctionalInterface
+	interface Provider {
+		/**
+		 * Begins a voyage to a named place with this worker at the helm, with no more right to a ship
+		 * than its {@link Worker#owner owner} has. One that cannot begin is returned already
+		 * {@link State#FAILED}.
+		 *
+		 * <p>The fare is the provider's from this call on, already out of the worker's hand: put into it
+		 * with {@link Worker#hold} on arrival, or given back to the passenger on failure, once, through a
+		 * server stop as well. The voyage carries itself on: the worker's program may be interrupted, or
+		 * the worker gone, without its being told.
+		 *
+		 * @param passenger who asked to be taken, or null for a voyage with nobody to carry
+		 * @param fare what the passenger paid, empty for nothing
+		 */
+		Voyage setOut(Worker worker, String to, @Nullable ServerPlayer passenger, ItemStack fare);
+	}
+
+	enum State { UNDER_WAY, ARRIVED, FAILED }
+
+	/** A voyage as the program waiting on it sees it. */
+	interface Voyage {
+		State state();
+
+		/** Why it failed, in words for the worker's owner; empty unless it did. */
+		String why();
+
+		/** The program was taken away or changed: bring her to a stop somewhere safe and end as failed. */
+		void abandon(String why);
+	}
+}

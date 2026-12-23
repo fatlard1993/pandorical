@@ -1,0 +1,31 @@
+package justfatlard.pandorical.sail;
+
+import justfatlard.pandorical.api.SailingApi;
+import justfatlard.pandorical.api.Worker;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+public final class Sailing implements SailingApi {
+	public static final Sailing INSTANCE = new Sailing();
+
+	private volatile @Nullable Provider provider;
+
+	private Sailing() {}
+
+	@Override
+	public void provide(Provider provider) {
+		this.provider = provider;
+	}
+
+	@Override
+	public boolean available() {
+		return this.provider != null;
+	}
+
+	@Override
+	public @Nullable Voyage setOut(Worker worker, String to, @Nullable ServerPlayer passenger, ItemStack fare) {
+		Provider ships = this.provider;
+		return ships == null ? null : ships.setOut(worker, to, passenger, fare);
+	}
+}

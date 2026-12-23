@@ -48,6 +48,14 @@ class DraftTest {
 	}
 
 	@Test
+	void whereToSailKeepsItsCase() {
+		assertEquals(new Draft.Shape("sail", List.of("to"), List.of("Harbour Town")), Draft.shape("sail to Harbour Town"));
+		Draft draft = new Draft("sail to Harbour Town");
+		draft.setField(0, 0, "Old Lighthouse");
+		assertEquals("sail to Old Lighthouse\n", draft.text());
+	}
+
+	@Test
 	void linesMoveAndGo() {
 		Draft draft = new Draft("wait 1\nwait 2\nwait 3");
 		draft.move(2, -1);

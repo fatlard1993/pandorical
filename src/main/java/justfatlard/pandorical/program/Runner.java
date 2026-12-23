@@ -134,7 +134,9 @@ public final class Runner {
 		this.fail(level, this.worker.body(), why);
 	}
 
+	/** Something else has the body for now. A voyage sails on without its program, which takes it up again after. */
 	public void stop() {
+		if (this.voyage != null) return;
 		LivingEntity body = this.worker.body();
 		this.closeLid(body);
 		this.clearCracks(body);
@@ -142,6 +144,66 @@ public final class Runner {
 		this.clicker = null;
 		this.phase = Phase.FIND;
 		this.at = null;
+	}
+
+	/** The program is being taken away for good: as {@link #stop}, and a voyage it was on is ended too. */
+	public void quit() {
+		justfatlard.pandorical.api.SailingApi.Voyage sailing = this.voyage;
+		this.voyage = null;
+		if (sailing != null) sailing.abandon("its program was taken away");
+		this.stop();
+	}
+
+	/** The voyage a {@code sail to} is waiting on. */
+	private justfatlard.pandorical.api.SailingApi.@Nullable Voyage voyage;
+	/** What this click's player paid it, until it is put away: a voyage's fare. */
+	private ItemStack paid = ItemStack.EMPTY;
+	/** Whether it has sailed, so its home may be over the sea and is not to be walked to. */
+	private boolean sailed;
+	private static final double WALK_HOME_WITHIN = 48;
+
+	private void sail(ServerLevel level, LivingEntity body, String to) {
+		if (this.voyage == null) {
+			ItemStack held = body.getMainHandItem();
+			ItemStack fare = !this.paid.isEmpty() && ItemStack.isSameItemSameComponents(held, this.paid)
+				&& held.getCount() == this.paid.getCount() ? held.copy() : ItemStack.EMPTY;
+			if (!fare.isEmpty()) {
+				body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+				this.paid = ItemStack.EMPTY;
+			}
+			if (!PandoricalApi.sailing().available()) {
+				String why = "nothing here sails ships: it takes a mod such as Big Boats";
+				if (this.clicker != null) {
+					this.clicker.sendSystemMessage(net.minecraft.network.chat.Component.literal("No ship sails from here."));
+					if (!fare.isEmpty()) this.clicker.getInventory().placeItemBackInInventory(fare, net.minecraft.util.Prediction.SERVER_ONLY);
+				}
+				this.fail(level, body, why);
+				return;
+			}
+			this.voyage = PandoricalApi.sailing().setOut(this.worker, to, this.clicker, fare);
+		}
+		switch (this.voyage.state()) {
+			case UNDER_WAY -> {}
+			case ARRIVED -> {
+				this.voyage = null;
+				this.sailed = true;
+				this.next();
+			}
+			case FAILED -> {
+				String why = this.voyage.why();
+				this.voyage = null;
+				this.sailed = true;
+				if (!this.paid.isEmpty() && this.clicker != null && !this.clicker.isRemoved()) {
+					this.clicker.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+						"Your fare was put away before she sailed, so it cannot be handed back: ask whoever runs this ship."));
+				}
+				this.fail(level, body, why);
+			}
+		}
+	}
+
+	private boolean homeIsOverseas(LivingEntity body) {
+		return this.sailed && !body.blockPosition().closerThan(this.worker.home(), WALK_HOME_WITHIN);
 	}
 
 	// Clicks: the lines under an on click, run for the player who clicked.
@@ -157,10 +219,11 @@ public final class Runner {
 	public boolean clicked(Program program, net.minecraft.server.level.ServerPlayer player) {
 		int at = clickFor(program, player.getMainHandItem());
 		if (at < 0) return false;
-		if (this.clicker != null) return true;
+		if (this.clicker != null || this.voyage != null) return true;
 		if (program != this.running) this.adopt(program);
 		this.stop();
 		this.clicker = player;
+		this.paid = ItemStack.EMPTY;
 		this.started = true;
 		this.jump(at + 1);
 		return true;
@@ -363,7 +426,9 @@ public final class Runner {
 				this.fail(level, body, "the player who clicked was not holding " + count + " of that");
 				return;
 			}
-			this.worker.hold(held.split(count == Step.Take.ALL ? held.getCount() : count));
+			ItemStack taken = held.split(count == Step.Take.ALL ? held.getCount() : count);
+			this.paid = taken.copy();
+			this.worker.hold(taken);
 		} else {
 			ItemStack stack = body.getMainHandItem();
 			if (stack.isEmpty() || !this.matches(item, stack)) {
@@ -538,7 +603,7 @@ public final class Runner {
 	public void tick(ServerLevel level, Program program) {
 		LivingEntity body = this.worker.body();
 		if (program != this.running) {
-			this.stop();
+			this.quit();
 			this.running = program;
 			this.partners = Program.partners(program.steps());
 			this.index = 0;
@@ -591,6 +656,7 @@ public final class Runner {
 			case Step.Attack attack -> this.attack(level, body, attack.who());
 			case Step.Take take when take.from() instanceof Target.Clicker -> this.withClicker(level, body, take.item(), true, take.count());
 			case Step.Put put when put.into() instanceof Target.Clicker -> this.withClicker(level, body, put.item(), false, Step.Take.ALL);
+			case Step.Sail sail -> this.sail(level, body, sail.to());
 			case Step.Trade trade -> this.trade(level, body, trade);
 			case Step.Take take -> this.atContainer(level, body, take.from(), take.item(), true);
 			case Step.Put put -> this.atContainer(level, body, put.into(), put.item(), false);
@@ -1459,7 +1525,8 @@ public final class Runner {
 	 * it, it is set down at home, where its owner will see it rather than the worker carrying it forever.
 	 */
 	private void putBack(ServerLevel level, LivingEntity body) {
-		BlockPos from = this.takenFrom;
+		boolean overseas = this.homeIsOverseas(body);
+		BlockPos from = overseas ? null : this.takenFrom;
 		BlockEntity blockEntity = from == null ? null : level.getBlockEntity(from);
 		TransportItemTarget target = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
 		boolean canPut = target != null && rights().mayOpenContainer(level, this.worker.owner(), from, target.state(), blockEntity)
@@ -1471,7 +1538,7 @@ public final class Runner {
 			return;
 		}
 		if (!body.getMainHandItem().isEmpty()) {
-			Block.popResource(level, this.worker.home(), body.getMainHandItem().copy());
+			Block.popResource(level, overseas ? body.blockPosition() : this.worker.home(), body.getMainHandItem().copy());
 			body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 		}
 		this.takenFrom = null;
@@ -1481,7 +1548,7 @@ public final class Runner {
 
 	private void goHome(ServerLevel level, LivingEntity body) {
 		BlockPos home = this.worker.home();
-		if (body.blockPosition().closerThan(home, 1.5) || ++this.ticks > WALK_GIVE_UP) {
+		if (body.blockPosition().closerThan(home, 1.5) || this.homeIsOverseas(body) || ++this.ticks > WALK_GIVE_UP) {
 			if (this.worker.rest(AFTER_FAILING)) {
 				this.phase = Phase.FIND;
 				this.ticks = 0;

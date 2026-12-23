@@ -85,6 +85,12 @@ public record Program(Trigger trigger, List<Step> steps) {
 						stepLines.add(i + 1);
 						continue;
 					}
+					// Where a ship is sailed to is a name somebody gave it, kept as written.
+					if (words.matches("sail\\s+to\\s+.*")) {
+						steps.add(new Step.Sail(spoken("sail to <place>", part.trim().substring(4).strip().substring(2).strip())));
+						stepLines.add(i + 1);
+						continue;
+					}
 					String[] w = words.split("\\s+");
 					if (w[0].equals("when") || w[0].equals("while")) {
 						if (!(trigger instanceof Trigger.Always)) throw new IllegalArgumentException("only one when or while line");
@@ -329,6 +335,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length == 4 && w[1].equals("click") && w[2].equals("with")) yield new Step.OnClick(ItemMatch.parse(w[3]));
 				throw new IllegalArgumentException(usage);
 			}
+			case "sail" -> throw new IllegalArgumentException("sail to <place>");
 			case "statue" -> {
 				if (w.length != 1) throw new IllegalArgumentException("statue takes nothing after it");
 				yield new Step.Statue();
@@ -348,7 +355,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
 				yield new Step.End();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, ask, show, choice, give, trade, if, else, end, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, ask, show, choice, give, trade, sail, if, else, end, or when/while powered");
 		};
 	}
 

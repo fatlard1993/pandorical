@@ -234,6 +234,18 @@ public sealed interface Step {
 		}
 	}
 
+	/**
+	 * Take the helm of a ship and sail her to a place by the name it was given, with the player who
+	 * clicked aboard, and wait until she is there. Whoever provides {@link justfatlard.pandorical.api.SailingApi}
+	 * does the sailing. The name is kept as written.
+	 */
+	record Sail(String to) implements Step {
+		@Override
+		public String toString() {
+			return "sail to " + this.to;
+		}
+	}
+
 	/** File what it holds the way a sorting golem would. Only a worker that handles it does it; any other fails the run. */
 	record Sort() implements Step {
 		@Override

@@ -339,7 +339,7 @@ public class Npc extends Mannequin {
 	 * Where it was given the program is its home, where it goes back to after a failed run.
 	 */
 	public void runProgram(@Nullable Program program) {
-		if (runner != null) runner.stop();
+		if (runner != null) runner.quit();
 		halt();
 		this.program = program;
 		this.programText = program == null ? null : program.print();

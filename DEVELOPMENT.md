@@ -2086,6 +2086,14 @@ Every registered rule must allow. chest-utils, moredoor and Kragle register thei
 
 A click goes to the runner too. When a player right-clicks the body, hand it over: `runner.clicked(program, player)` runs the program's first `on click` that matches what the player holds and returns true, or returns false having done nothing, and the click is the game's. `Runner.clickFor(program, held)` asks the same question without a runner, for a body that has not ticked yet. Inside a click, `clicker` names that player (`take <item> from clicker`, `give <item> to clicker`, `if clicker holding <item>`, `trade <item> for [count] <item>`) `ask` puts a question on the [dialog screen](#dialogs), and `show` opens a [screen file](#screen-files), its choices naming its buttons. Where a mod provides a [trade screen](#trades), `give` shows its item there as a gift to accept and `trade` as a trade the player pays into, the routine waiting on it as on an ask; refused or walked away from, the worker keeps what it offered and the run fails. Without one, `give` hands it straight over and `trade` takes the price from the player's hand. Copper Golem Workers hands over a plain click, npcd any click its `INTERACT` listeners leave.
 
+`sail to <place>` is carried out by whatever mod has ships (new in 15.57). It provides the voyages once, at init, and Pandorical knows nothing else of them:
+
+```java
+PandoricalApi.sailing().provide((worker, to, passenger, fare) -> Ferry.setOut(worker, to, passenger, fare));
+```
+
+The step waits on the `SailingApi.Voyage` returned: arrived, it goes on; failed, the run fails with the voyage's reason. What the worker last took from the clicker, if it still holds it, goes to the provider as the fare, to be put in the worker's hand on arrival or given back to the passenger. A voyage sails on while something else has the body (`runner.stop()`); a body that takes a program away for good calls `runner.quit()`, which ends the voyage too. With no provider the step fails, saying so.
+
 ## Dialogs
 
 A conversation's screen: a speaker, what they say, an item and what it is for, and the answers as buttons, four showing and the rest scrolling. Village Quests' villagers, NPCs, a program's `ask` and PvP Dimensions' demo guides all use it, so every conversation in the suite looks and works the same.

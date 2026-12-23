@@ -348,11 +348,15 @@ class ProgramTest {
 	}
 
 	@Test
-	void aCountIsTakenFromTheClickerAlone() {
-		Program.Parsed parsed = Program.parse("on click\n  take 1 emerald from clicker\nend\n");
+	void aFerryReadsAsWritten() {
+		String ferry = "on click\n  ask Where to?\n  choice Harbour Town\n    take 1 emerald from clicker\n    sail to Harbour Town\n  choice Lighthouse\n    take emerald from clicker\n    sail to Lighthouse\n  end\nend\n";
+		Program.Parsed parsed = Program.parse(ferry);
 		assertTrue(parsed.ok(), parsed.problems().toString());
-		assertEquals(new Step.Take(new ItemMatch("minecraft:emerald", false), new Target.Clicker(), 1), parsed.program().steps().get(1));
-		assertEquals("on click\n  take 1 emerald from clicker\nend\n", parsed.program().print());
+		assertEquals(ferry, parsed.program().print());
+		assertEquals(new Step.Sail("Harbour Town"), parsed.program().steps().get(4));
+		assertEquals(new Step.Take(new ItemMatch("minecraft:emerald", false), new Target.Clicker(), 1), parsed.program().steps().get(3));
+		assertTrue(!Program.parse("sail").ok());
+		assertTrue(!Program.parse("sail to").ok());
 		assertTrue(!Program.parse("take 1 emerald from nearest chest").ok());
 	}
 }
