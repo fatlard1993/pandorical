@@ -119,7 +119,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 			if (step instanceof Step.End || step instanceof Step.Else || step instanceof Step.Choice) depth = Math.max(0, depth - 1);
 			out.append("  ".repeat(depth)).append(step).append('\n');
 			if (step instanceof Step.Repeat || step instanceof Step.If || step instanceof Step.Else
-				|| step instanceof Step.OnClick || step instanceof Step.Ask || step instanceof Step.Show || step instanceof Step.Choice) depth++;
+				|| step instanceof Step.On || step instanceof Step.Ask || step instanceof Step.Show || step instanceof Step.Choice) depth++;
 		}
 		return out.toString();
 	}
@@ -137,7 +137,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 			switch (steps.get(i)) {
 				case Step.Repeat repeat -> open.push(i);
 				case Step.If check -> open.push(i);
-				case Step.OnClick click -> open.push(i);
+				case Step.On on -> open.push(i);
 				case Step.Ask ask -> open.push(i);
 				case Step.Show show -> open.push(i);
 				case Step.Else otherwise -> {
@@ -181,8 +181,8 @@ public record Program(Trigger trigger, List<Step> steps) {
 				case Step.If check -> open.push(i);
 				case Step.Ask ask -> open.push(i);
 				case Step.Show show -> open.push(i);
-				case Step.OnClick click -> {
-					if (!open.isEmpty()) problems.add(new Problem(lines.get(i), "on click goes on its own, outside every repeat, if and on click"));
+				case Step.On on -> {
+					if (!open.isEmpty()) problems.add(new Problem(lines.get(i), verb(on) + " goes on its own, outside every repeat, if and other on"));
 					open.push(i);
 				}
 				case Step.Choice choice -> {
@@ -203,7 +203,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 					}
 				}
 				case Step.End end -> {
-					if (open.isEmpty()) problems.add(new Problem(lines.get(i), "end with no repeat, if, ask, show or on click to end"));
+					if (open.isEmpty()) problems.add(new Problem(lines.get(i), "end with no repeat, if, ask, show, on click or on horn to end"));
 					else open.pop();
 				}
 				default -> {}
@@ -212,7 +212,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 		for (int opener : open) {
 			String what = switch (steps.get(opener)) {
 				case Step.Repeat repeat -> "repeat";
-				case Step.OnClick click -> "on click";
+				case Step.On on -> verb(on);
 				case Step.Ask ask -> "ask";
 				case Step.Show show -> "show";
 				case Step.Choice choice -> "ask or show";
@@ -221,6 +221,13 @@ public record Program(Trigger trigger, List<Step> steps) {
 			problems.add(new Problem(lines.get(opener), what + " with no end"));
 		}
 		return problems;
+	}
+
+	private static String verb(Step.On on) {
+		return switch (on) {
+			case Step.OnClick click -> "on click";
+			case Step.OnHorn horn -> "on horn";
+		};
 	}
 
 	/** What an ask asks or a choice offers: words, kept as written, no longer than a line of chat. */
@@ -330,7 +337,9 @@ public record Program(Trigger trigger, List<Step> steps) {
 				yield new Step.Attack(who(w[2]));
 			}
 			case "on" -> {
-				String usage = "on click, or on click with <item>";
+				String usage = "on click, on click with <item>, on horn, or on horn <call>";
+				if (w.length == 2 && w[1].equals("horn")) yield new Step.OnHorn(null);
+				if (w.length == 3 && w[1].equals("horn")) yield Step.OnHorn.parse(w[2]);
 				if (w.length == 2 && w[1].equals("click")) yield new Step.OnClick(null);
 				if (w.length == 4 && w[1].equals("click") && w[2].equals("with")) yield new Step.OnClick(ItemMatch.parse(w[3]));
 				throw new IllegalArgumentException(usage);
@@ -355,7 +364,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
 				yield new Step.End();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, ask, show, choice, give, trade, sail, if, else, end, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, attack, break, place, place on, walk, wait, sort, statue, repeat, on click, on horn, ask, show, choice, give, trade, sail, if, else, end, or when/while powered");
 		};
 	}
 

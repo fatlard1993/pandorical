@@ -22,6 +22,9 @@ public interface SailingApi {
 	/** Whether any mod here sails ships. */
 	boolean available();
 
+	/** Whether this player is already aboard the ship this worker would sail; false when nothing here sails ships. New in 15.58. */
+	boolean aboard(Worker worker, ServerPlayer player);
+
 	/** Asks for a voyage, or null when nothing here sails ships and the fare is still the caller's. */
 	@Nullable Voyage setOut(Worker worker, String to, @Nullable ServerPlayer passenger, ItemStack fare);
 
@@ -41,6 +44,14 @@ public interface SailingApi {
 		 * @param fare what the passenger paid, empty for nothing
 		 */
 		Voyage setOut(Worker worker, String to, @Nullable ServerPlayer passenger, ItemStack fare);
+
+		/**
+		 * Whether this player is already aboard the ship this worker would sail. Whoever calls her over
+		 * with a horn is a passenger only if so; otherwise she comes with nobody to carry. New in 15.58.
+		 */
+		default boolean aboard(Worker worker, ServerPlayer player) {
+			return false;
+		}
 	}
 
 	enum State { UNDER_WAY, ARRIVED, FAILED }

@@ -20,6 +20,7 @@
 		"LegacyNpcTypeMixin",
 		"MannequinAccess",
 		"FarRaidHornMixin",
+		"InstrumentItemMixin",
 		"ItemEntityAccessor",
 		"AttackChargeAccessor",
 		"FakePlayerMapAccessor",

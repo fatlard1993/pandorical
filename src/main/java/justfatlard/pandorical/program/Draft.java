@@ -22,7 +22,7 @@ public final class Draft {
 	 * Every verb, in the order the blocks view offers them. Not {@code say}, which only some workers
 	 * can do: a line of it is shown and kept, but never offered to a worker that would fail on it.
 	 */
-	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "attack", "break", "place", "place on", "walk", "look", "wait", "sort", "statue", "repeat", "if", "else", "end", "when", "while", "on click", "ask", "show", "choice", "trade", "sail");
+	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "attack", "break", "place", "place on", "walk", "look", "wait", "sort", "statue", "repeat", "if", "else", "end", "when", "while", "on click", "on horn", "ask", "show", "choice", "trade", "sail");
 
 	private final List<String> lines;
 
@@ -59,7 +59,7 @@ public final class Draft {
 	/** Whether a fresh line of this verb comes with an {@code end} below it, as every line that opens a block does. */
 	public static boolean opensBlock(String verb) {
 		return switch (verb) {
-			case "repeat", "if", "on click", "ask", "show" -> true;
+			case "repeat", "if", "on click", "on horn", "ask", "show" -> true;
 			default -> false;
 		};
 	}
@@ -160,7 +160,9 @@ public final class Draft {
 			case "throw" -> new Shape(verb, List.of("toward"), List.of(after("toward", rest)));
 			case "when", "while" -> new Shape(verb, List.of("powered"), List.of(after("powered", rest)));
 			case "sort", "statue" -> new Shape(verb, List.of(), List.of());
-			case "on" -> new Shape("on click", List.of("with"), List.of(after("with", !rest.isEmpty() && rest.get(0).equalsIgnoreCase("click") ? rest.subList(1, rest.size()) : rest)));
+			case "on" -> !rest.isEmpty() && rest.get(0).equalsIgnoreCase("horn")
+				? new Shape("on horn", List.of(), List.of(String.join(" ", rest.subList(1, rest.size()))))
+				: new Shape("on click", List.of("with"), List.of(after("with", !rest.isEmpty() && rest.get(0).equalsIgnoreCase("click") ? rest.subList(1, rest.size()) : rest)));
 			case "ask", "choice", "show" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
 			case "attack" -> new Shape(verb, List.of("nearest"), List.of(after("nearest", rest)));
 			default -> null;
@@ -193,7 +195,7 @@ public final class Draft {
 			case "sort" -> "sort";
 			case "attack" -> "attack nearest monster";
 			case "statue" -> "statue";
-			case "on click" -> "on click";
+			case "on click", "on horn" -> verb;
 			case "ask" -> "ask What can I do for you?";
 			case "show" -> "show mymod:menu";
 			case "choice" -> "choice Nothing, thanks";

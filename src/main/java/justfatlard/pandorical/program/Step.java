@@ -203,14 +203,51 @@ public sealed interface Step {
 	}
 
 	/**
+	 * Lines up to their {@code end} that answer something a player does, run for that player as
+	 * {@code clicker}. The routine steps over them, stops for them, and starts again from the top after.
+	 */
+	sealed interface On extends Step permits OnClick, OnHorn {}
+
+	/**
 	 * Lines run when a player right-clicks the worker, up to their {@code end}: {@code on click} for any
 	 * hand, {@code on click with <item>} for one holding that. The first that matches, in the order
 	 * written, runs; the routine steps over them, stops for one, and starts again from the top after.
 	 */
-	record OnClick(@org.jspecify.annotations.Nullable ItemMatch with) implements Step {
+	record OnClick(@org.jspecify.annotations.Nullable ItemMatch with) implements On {
 		@Override
 		public String toString() {
 			return this.with == null ? "on click" : "on click with " + this.with;
+		}
+	}
+
+	/**
+	 * Lines run when a player blows a goat horn the worker can hear, as a click's are: {@code on horn} for
+	 * any, {@code on horn ponder} for that call alone. {@code call} is one of {@link #CALLS}, or the
+	 * whole id of an instrument from a datapack or a mod.
+	 */
+	record OnHorn(@org.jspecify.annotations.Nullable String call) implements On {
+		/** The game's own, whose ids all end alike. */
+		public static final java.util.List<String> CALLS = java.util.List.of("ponder", "sing", "seek", "feel", "admire", "call", "yearn", "dream");
+		private static final String GAMES = "minecraft:", HORN = "_goat_horn";
+
+		static OnHorn parse(String word) {
+			String call = word.startsWith(GAMES) ? word.substring(GAMES.length()) : word;
+			if (call.endsWith(HORN)) call = call.substring(0, call.length() - HORN.length());
+			if (CALLS.contains(call)) return new OnHorn(call);
+			if (!word.contains(":")) {
+				throw new IllegalArgumentException("no horn '" + word + "': " + String.join(", ", CALLS));
+			}
+			return new OnHorn(Words.namespaced(word));
+		}
+
+		/** Whether it answers this instrument, null for one with no id of its own, which only a bare on horn does. */
+		public boolean answers(@org.jspecify.annotations.Nullable String instrument) {
+			return this.call == null || (this.call.contains(":") ? this.call : GAMES + this.call + HORN).equals(instrument);
+		}
+
+		@Override
+		public String toString() {
+			return this.call == null ? "on horn" : "on horn " + this.call;
 		}
 	}
 

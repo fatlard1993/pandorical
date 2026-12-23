@@ -24,6 +24,12 @@ public final class Sailing implements SailingApi {
 	}
 
 	@Override
+	public boolean aboard(Worker worker, ServerPlayer player) {
+		Provider ships = this.provider;
+		return ships != null && ships.aboard(worker, player);
+	}
+
+	@Override
 	public @Nullable Voyage setOut(Worker worker, String to, @Nullable ServerPlayer passenger, ItemStack fare) {
 		Provider ships = this.provider;
 		return ships == null ? null : ships.setOut(worker, to, passenger, fare);

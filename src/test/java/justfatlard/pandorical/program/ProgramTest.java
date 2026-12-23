@@ -189,6 +189,40 @@ class ProgramTest {
 	}
 
 	@Test
+	void hornsRead() {
+		Program program = Program.parse("on horn ponder\nsail to Harbour Town\nend\non click\nwait 1\nend\non horn\nlook at clicker\nend\nwait 20").program();
+		assertEquals("on horn ponder\n  sail to Harbour Town\nend\non click\n  wait 1\nend\non horn\n  look at clicker\nend\nwait 20\n", program.print());
+		assertEquals(program, Program.parse(program.print()).program());
+		assertEquals(2, Program.partners(program.steps())[0], "on horn to its end");
+
+		// The first that answers, a named call before the bare one after it, and never a click's.
+		assertEquals(0, Runner.hornFor(program, "minecraft:ponder_goat_horn"));
+		assertEquals(6, Runner.hornFor(program, "minecraft:sing_goat_horn"));
+		assertEquals(6, Runner.hornFor(program, null), "an instrument with no id is still a horn");
+		assertEquals(-1, Runner.hornFor(Program.parse("on click\nend\non horn sing\nend").program(), "minecraft:ponder_goat_horn"));
+
+		for (String call : Step.OnHorn.CALLS) {
+			assertEquals(new Step.OnHorn(call), Program.parse("on horn " + call + "\nend").program().steps().get(0));
+			assertEquals("on horn " + call + "\nend\n", Program.parse("ON HORN minecraft:" + call + "_goat_horn\nend").program().print());
+		}
+		// Another's goes by its whole id, one under the game's name too, which would not read back bare.
+		for (String whole : new String[] {"mypack:bugle", "mypack:ponder_goat_horn", "minecraft:bugle"}) {
+			Program other = Program.parse("on horn " + whole + "\nend").program();
+			assertEquals("on horn " + whole + "\nend\n", other.print());
+			assertEquals(0, Runner.hornFor(other, whole));
+			assertEquals(-1, Runner.hornFor(other, "minecraft:ponder_goat_horn"));
+		}
+		assertEquals("line 1: no horn 'pondr': ponder, sing, seek, feel, admire, call, yearn, dream",
+			Program.parse("on horn pondr\nend").problems().getFirst().toString());
+		assertEquals("line 2: on horn goes on its own, outside every repeat, if and other on",
+			Program.parse("on click\non horn\nend\nend").problems().getFirst().toString());
+		assertEquals("line 1: on horn with no end", Program.parse("on horn\nwait 1").problems().getFirst().toString());
+		for (String bad : new String[] {"on horn ponder sing\nend", "on horn my pack:bugle\nend", "repeat 2\non horn\nend\nend", "on horn\non click\nend\nend"}) {
+			assertFalse(Program.parse(bad).ok(), bad);
+		}
+	}
+
+	@Test
 	void pickUpNeedsNoPlace() {
 		Program.Parsed parsed = Program.parse("pick up #wool\npick up any near nearest chest");
 		assertTrue(parsed.ok(), parsed.problems().toString());

@@ -152,6 +152,7 @@ public final class Runner {
 		this.voyage = null;
 		if (sailing != null) sailing.abandon("its program was taken away");
 		this.stop();
+		Horns.deaf(this);
 	}
 
 	/** The voyage a {@code sail to} is waiting on. */
@@ -164,23 +165,25 @@ public final class Runner {
 
 	private void sail(ServerLevel level, LivingEntity body, String to) {
 		if (this.voyage == null) {
-			ItemStack held = body.getMainHandItem();
-			ItemStack fare = !this.paid.isEmpty() && ItemStack.isSameItemSameComponents(held, this.paid)
-				&& held.getCount() == this.paid.getCount() ? held.copy() : ItemStack.EMPTY;
+			// Called over by somebody ashore, she comes empty, and anything they paid stays in the helmsman's hand.
+			net.minecraft.server.level.ServerPlayer passenger = this.byHorn && this.clicker != null
+				&& !PandoricalApi.sailing().aboard(this.worker, this.clicker) ? null : this.clicker;
+			ItemStack fare = passenger != null && this.holdsPaid(body) ? body.getMainHandItem().copy() : ItemStack.EMPTY;
 			if (!fare.isEmpty()) {
 				body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 				this.paid = ItemStack.EMPTY;
 			}
 			if (!PandoricalApi.sailing().available()) {
 				String why = "nothing here sails ships: it takes a mod such as Big Boats";
-				if (this.clicker != null) {
-					this.clicker.sendSystemMessage(net.minecraft.network.chat.Component.literal("No ship sails from here."));
-					if (!fare.isEmpty()) this.clicker.getInventory().placeItemBackInInventory(fare, net.minecraft.util.Prediction.SERVER_ONLY);
+				if (passenger != null) {
+					passenger.sendSystemMessage(net.minecraft.network.chat.Component.literal("No ship sails from here."));
+					if (!fare.isEmpty()) passenger.getInventory().placeItemBackInInventory(fare, net.minecraft.util.Prediction.SERVER_ONLY);
 				}
+				this.refund(body);
 				this.fail(level, body, why);
 				return;
 			}
-			this.voyage = PandoricalApi.sailing().setOut(this.worker, to, this.clicker, fare);
+			this.voyage = PandoricalApi.sailing().setOut(this.worker, to, passenger, fare);
 		}
 		switch (this.voyage.state()) {
 			case UNDER_WAY -> {}
@@ -193,6 +196,7 @@ public final class Runner {
 				String why = this.voyage.why();
 				this.voyage = null;
 				this.sailed = true;
+				this.refund(body);
 				if (!this.paid.isEmpty() && this.clicker != null && !this.clicker.isRemoved()) {
 					this.clicker.sendSystemMessage(net.minecraft.network.chat.Component.literal(
 						"Your fare was put away before she sailed, so it cannot be handed back: ask whoever runs this ship."));
@@ -202,14 +206,30 @@ public final class Runner {
 		}
 	}
 
+	private boolean holdsPaid(LivingEntity body) {
+		ItemStack held = body.getMainHandItem();
+		return !this.paid.isEmpty() && ItemStack.isSameItemSameComponents(held, this.paid) && held.getCount() == this.paid.getCount();
+	}
+
+	/** She did not come for whoever called and paid from ashore: what they paid, still in hand, is theirs again. */
+	private void refund(LivingEntity body) {
+		if (this.clicker == null || this.clicker.isRemoved() || !this.holdsPaid(body)) return;
+		ItemStack back = body.getMainHandItem().copy();
+		body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		this.paid = ItemStack.EMPTY;
+		this.clicker.getInventory().placeItemBackInInventory(back, net.minecraft.util.Prediction.SERVER_ONLY);
+	}
+
 	private boolean homeIsOverseas(LivingEntity body) {
 		return this.sailed && !body.blockPosition().closerThan(this.worker.home(), WALK_HOME_WITHIN);
 	}
 
-	// Clicks: the lines under an on click, run for the player who clicked.
+	// Clicks and horns: the lines under an on click or an on horn, run for the player who clicked or blew.
 
-	/** Who clicked, while their on click lines run; null otherwise. */
+	/** Who clicked or blew the horn, while the lines that answer them run; null otherwise. */
 	private net.minecraft.server.level.@Nullable ServerPlayer clicker;
+	/** Whether it was a horn, so the clicker may be anywhere in earshot rather than at hand. */
+	private boolean byHorn;
 
 	/**
 	 * A player right-clicked the worker: runs the first {@code on click} that matches what their hand
@@ -219,14 +239,51 @@ public final class Runner {
 	public boolean clicked(Program program, net.minecraft.server.level.ServerPlayer player) {
 		int at = clickFor(program, player.getMainHandItem());
 		if (at < 0) return false;
-		if (this.clicker != null || this.voyage != null) return true;
+		if (this.engaged()) return true;
 		if (program != this.running) this.adopt(program);
+		this.answer(at, player, false);
+		return true;
+	}
+
+	/**
+	 * A player in earshot blew a horn: runs the first {@code on horn} that answers its instrument, as a
+	 * click's lines are run. One blown while it answers somebody else, or is at sea, is not kept for after.
+	 */
+	void heard(net.minecraft.server.level.ServerPlayer blower, @Nullable String instrument) {
+		if (this.running == null || this.engaged()) return;
+		int at = hornFor(this.running, instrument);
+		if (at >= 0) this.answer(at, blower, true);
+	}
+
+	LivingEntity body() {
+		return this.worker.body();
+	}
+
+	/** Answering somebody, or on a voyage: nobody else may call it away. */
+	private boolean engaged() {
+		return this.clicker != null || this.voyage != null;
+	}
+
+	private void answer(int at, net.minecraft.server.level.ServerPlayer player, boolean byHorn) {
 		this.stop();
 		this.clicker = player;
+		this.byHorn = byHorn;
 		this.paid = ItemStack.EMPTY;
 		this.started = true;
 		this.jump(at + 1);
-		return true;
+	}
+
+	/** Where the {@code on horn} this instrument sets off is, the first that answers it; -1 for none. */
+	static int hornFor(Program program, @Nullable String instrument) {
+		for (int i = 0; i < program.steps().size(); i++) {
+			if (program.steps().get(i) instanceof Step.OnHorn horn && horn.answers(instrument)) return i;
+		}
+		return -1;
+	}
+
+	private static boolean answersHorns(Program program) {
+		for (Step step : program.steps()) if (step instanceof Step.OnHorn) return true;
+		return false;
 	}
 
 	/** Where the {@code on click} a hand holding this runs is, the first that matches; -1 for none. */
@@ -243,8 +300,8 @@ public final class Runner {
 		return false;
 	}
 
-	/** Its on click lines are over: back to the routine, from the top. */
-	private void clickDone() {
+	/** The lines that answered somebody are over: back to the routine, from the top. */
+	private void doneAnswering() {
 		this.endAsking();
 		this.clicker = null;
 		this.jump(0);
@@ -263,7 +320,7 @@ public final class Runner {
 	private void ask(ServerLevel level, LivingEntity body, List<Step> steps, Step.Ask ask) {
 		net.minecraft.server.level.ServerPlayer player = this.clicker;
 		if (player == null || player.isRemoved()) {
-			this.fail(level, body, "there was no one to ask: an ask goes under on click");
+			this.fail(level, body, "there was no one to ask: an ask goes under on click or on horn");
 			return;
 		}
 		List<Integer> choices = new ArrayList<>();
@@ -275,6 +332,10 @@ public final class Runner {
 		this.worker.stand();
 		this.worker.lookAt(player);
 		if (this.phase != Phase.ASK) {
+			if (this.tooFarToAsk(level, body, player)) {
+				this.jump(end + 1);
+				return;
+			}
 			this.phase = Phase.ASK;
 			this.ticks = 0;
 			this.answered = UNANSWERED;
@@ -302,6 +363,11 @@ public final class Runner {
 		this.jump(answer >= 0 && answer < choices.size() ? choices.get(answer) + 1 : end + 1);
 	}
 
+	/** As good as walked away already: a horn's blower across the water is not shown a screen to have it snatched back. */
+	private boolean tooFarToAsk(ServerLevel level, LivingEntity body, net.minecraft.server.level.ServerPlayer player) {
+		return player.level() != level || player.distanceTo(body) > ASK_FAR;
+	}
+
 	/**
 	 * Opens a screen file for the clicker, then waits as an ask does: the choice naming the button pressed
 	 * runs; a button no choice names, the screen closed or walked away from, goes on past the end.
@@ -309,7 +375,7 @@ public final class Runner {
 	private void show(ServerLevel level, LivingEntity body, List<Step> steps, Step.Show show) {
 		net.minecraft.server.level.ServerPlayer player = this.clicker;
 		if (player == null || player.isRemoved()) {
-			this.fail(level, body, "there was no one to show it to: a show goes under on click");
+			this.fail(level, body, "there was no one to show it to: a show goes under on click or on horn");
 			return;
 		}
 		List<Integer> choices = new ArrayList<>();
@@ -324,6 +390,10 @@ public final class Runner {
 			Identifier id = Identifier.parse(show.screen());
 			if (!PandoricalApi.screenFiles().exists(id)) {
 				this.fail(level, body, "no screen file is called " + id + ": it goes at data/" + id.getNamespace() + "/pandorical/screens/" + id.getPath() + ".json");
+				return;
+			}
+			if (this.tooFarToAsk(level, body, player)) {
+				this.jump(end + 1);
 				return;
 			}
 			this.phase = Phase.ASK;
@@ -402,7 +472,7 @@ public final class Runner {
 	private void withClicker(ServerLevel level, LivingEntity body, ItemMatch item, boolean taking, int count) {
 		net.minecraft.server.level.ServerPlayer player = this.clicker;
 		if (player == null || player.isRemoved() || player.level() != level) {
-			this.fail(level, body, "there was no one who clicked to hand things to: clicker goes under on click");
+			this.fail(level, body, "there was no one who clicked to hand things to: clicker goes under on click or on horn");
 			return;
 		}
 		if (this.phase == Phase.TRADE) {
@@ -509,7 +579,7 @@ public final class Runner {
 	private void trade(ServerLevel level, LivingEntity body, Step.Trade trade) {
 		net.minecraft.server.level.ServerPlayer player = this.clicker;
 		if (player == null || player.isRemoved() || player.level() != level) {
-			this.fail(level, body, "there was no one who clicked to trade with: a trade goes under on click");
+			this.fail(level, body, "there was no one who clicked to trade with: a trade goes under on click or on horn");
 			return;
 		}
 		if (this.phase == Phase.TRADE) {
@@ -597,6 +667,8 @@ public final class Runner {
 		this.pulsed = false;
 		this.triggerAt = null;
 		this.triggerFound = Long.MIN_VALUE;
+		if (answersHorns(program)) Horns.listen(this);
+		else Horns.deaf(this);
 	}
 
 	/** One tick of the program; while {@link #awaitsWorker()}, the worker's own. */
@@ -604,14 +676,7 @@ public final class Runner {
 		LivingEntity body = this.worker.body();
 		if (program != this.running) {
 			this.quit();
-			this.running = program;
-			this.partners = Program.partners(program.steps());
-			this.index = 0;
-			this.started = false;
-			this.wasPowered = null;
-			this.pulsed = false;
-			this.triggerAt = null;
-			this.triggerFound = Long.MIN_VALUE;
+			this.adopt(program);
 		}
 		boolean triggered = this.watch(level, body, program.trigger());
 		if (this.phase == Phase.PUT_BACK) {
@@ -679,8 +744,8 @@ public final class Runner {
 			}
 			// Reached at the end of an if's lines that ran: past its end.
 			case Step.Else otherwise -> this.jump(this.partners[this.index] + 1);
-			// The routine steps over a click's lines; a click starts under them, never here.
-			case Step.OnClick click -> this.jump(this.partners[this.index] + 1);
+			// The routine steps over the lines that answer a player; an answer starts under them, never here.
+			case Step.On on -> this.jump(this.partners[this.index] + 1);
 			case Step.Ask ask -> this.ask(level, body, program.steps(), ask);
 			case Step.Show show -> this.show(level, body, program.steps(), show);
 			// Reached at the end of a chosen answer's lines: past the ask's end.
@@ -689,7 +754,7 @@ public final class Runner {
 				while (program.steps().get(end) instanceof Step.Choice) end = this.partners[end];
 				this.jump(end + 1);
 			}
-			case Step.End end when program.steps().get(this.partners[this.index]) instanceof Step.OnClick -> this.clickDone();
+			case Step.End end when program.steps().get(this.partners[this.index]) instanceof Step.On -> this.doneAnswering();
 			case Step.End end -> {
 				int opener = this.partners[this.index];
 				int left = program.steps().get(opener) instanceof Step.Repeat ? this.repeats.merge(opener, -1, Integer::sum) : 0;
