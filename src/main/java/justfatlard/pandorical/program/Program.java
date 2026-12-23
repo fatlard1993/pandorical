@@ -251,6 +251,10 @@ public record Program(Trigger trigger, List<Step> steps) {
 		return switch (w[0]) {
 			case "take" -> {
 				expect(w, 1, "take <item> from <where>");
+				if (w.length > 3 && w[3].equals("from") && !w[2].equals("from")) {
+					if (!(target(w, 4) instanceof Target.Clicker)) throw new IllegalArgumentException("a count is only for taking from clicker: take 1 emerald from clicker");
+					yield new Step.Take(ItemMatch.parse(w[2]), new Target.Clicker(), count(w[1]));
+				}
 				int from = keyword(w, "from", "take <item> from <where>");
 				yield new Step.Take(ItemMatch.parse(w[1]), target(w, from + 1));
 			}

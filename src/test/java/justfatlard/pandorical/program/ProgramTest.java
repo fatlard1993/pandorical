@@ -346,4 +346,13 @@ class ProgramTest {
 		assertEquals(List.of(3), parsed.problems().stream().map(Program.Problem::line).toList());
 		assertFalse(Program.parse("when 1 2 3").ok());
 	}
+
+	@Test
+	void aCountIsTakenFromTheClickerAlone() {
+		Program.Parsed parsed = Program.parse("on click\n  take 1 emerald from clicker\nend\n");
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		assertEquals(new Step.Take(new ItemMatch("minecraft:emerald", false), new Target.Clicker(), 1), parsed.program().steps().get(1));
+		assertEquals("on click\n  take 1 emerald from clicker\nend\n", parsed.program().print());
+		assertTrue(!Program.parse("take 1 emerald from nearest chest").ok());
+	}
 }

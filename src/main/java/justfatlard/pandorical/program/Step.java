@@ -6,11 +6,21 @@ package justfatlard.pandorical.program;
  */
 public sealed interface Step {
 
-	/** Take a whole stack of a matching item from a container. Needs an empty hand. */
-	record Take(ItemMatch item, Target from) implements Step {
+	/**
+	 * Take a whole stack of a matching item from a container, or from the clicker's hand all of it or
+	 * just {@code count}. Needs an empty hand.
+	 */
+	record Take(ItemMatch item, Target from, int count) implements Step {
+		/** The whole stack. */
+		public static final int ALL = 0;
+
+		public Take(ItemMatch item, Target from) {
+			this(item, from, ALL);
+		}
+
 		@Override
 		public String toString() {
-			return "take " + this.item + " from " + this.from;
+			return "take " + (this.count == ALL ? "" : this.count + " ") + this.item + " from " + this.from;
 		}
 	}
 

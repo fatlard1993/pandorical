@@ -336,7 +336,7 @@ public final class Runner {
 	private static final double HANDING = 3;
 
 	/** Takes what the clicker holds into its own empty hand, or gives what it holds to them, once near enough. */
-	private void withClicker(ServerLevel level, LivingEntity body, ItemMatch item, boolean taking) {
+	private void withClicker(ServerLevel level, LivingEntity body, ItemMatch item, boolean taking, int count) {
 		net.minecraft.server.level.ServerPlayer player = this.clicker;
 		if (player == null || player.isRemoved() || player.level() != level) {
 			this.fail(level, body, "there was no one who clicked to hand things to: clicker goes under on click");
@@ -359,8 +359,11 @@ public final class Runner {
 				this.fail(level, body, "the player who clicked was not holding that");
 				return;
 			}
-			this.worker.hold(held.copy());
-			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			if (held.getCount() < count) {
+				this.fail(level, body, "the player who clicked was not holding " + count + " of that");
+				return;
+			}
+			this.worker.hold(held.split(count == Step.Take.ALL ? held.getCount() : count));
 		} else {
 			ItemStack stack = body.getMainHandItem();
 			if (stack.isEmpty() || !this.matches(item, stack)) {
@@ -586,8 +589,8 @@ public final class Runner {
 			case Step.Sort sort -> this.fail(level, body, "this worker does not sort");
 			case Step.Statue statue -> this.fail(level, body, "this worker does not become a statue");
 			case Step.Attack attack -> this.attack(level, body, attack.who());
-			case Step.Take take when take.from() instanceof Target.Clicker -> this.withClicker(level, body, take.item(), true);
-			case Step.Put put when put.into() instanceof Target.Clicker -> this.withClicker(level, body, put.item(), false);
+			case Step.Take take when take.from() instanceof Target.Clicker -> this.withClicker(level, body, take.item(), true, take.count());
+			case Step.Put put when put.into() instanceof Target.Clicker -> this.withClicker(level, body, put.item(), false, Step.Take.ALL);
 			case Step.Trade trade -> this.trade(level, body, trade);
 			case Step.Take take -> this.atContainer(level, body, take.from(), take.item(), true);
 			case Step.Put put -> this.atContainer(level, body, put.into(), put.item(), false);
