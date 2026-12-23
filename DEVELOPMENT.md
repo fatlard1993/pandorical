@@ -1026,6 +1026,48 @@ makes, each made afresh, once it has checked the trade is in the tag.
 
 It needs Pandorical 15.56.0. On an older one the files do nothing.
 
+## Finds in the game's gift tables
+
+A sniffer's dig, a cat's morning gift, a villager's gift to a hero and a piglin's barter are loot tables,
+and a loot table has no tag for mods to share: a file at the game's own path replaces it. Add to one from
+code, with a pool of its own that points at a table of your mod's, so the odds stay data:
+
+```java
+LootTableEvents.MODIFY.register((key, table, source, registries) -> {
+    if (!source.isBuiltin() || key != BuiltInLootTables.SNIFFER_DIGGING) return;
+    ResourceKey<LootTable> ours = ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse("a-mod:gameplay/sniffer_digging"));
+    table.withPool(LootPool.lootPool().add(
+        NestedLootTable.lootTableReference(registries.lookupOrThrow(Registries.LOOT_TABLE).getOrThrow(ours))));
+});
+```
+
+```json
+// data/a-mod/loot_table/gameplay/sniffer_digging.json
+{
+  "type": "minecraft:gift",
+  "pools": [{
+    "rolls": 1,
+    "condition": { "type": "minecraft:random_chance", "chance": 0.01 },
+    "entries": [{ "type": "minecraft:item", "name": "a-mod:whirligig" }]
+  }]
+}
+```
+
+- **A pool of its own** comes besides the game's gift, so its chance is the one written, whatever other
+  mods add, and theirs is untouched. An entry in the game's pool would take from everybody's.
+- **The table named must exist.** A reference to one that does not fails every loot table's loading.
+- **`isBuiltin`** leaves a table a data pack has rewritten as its author wrote it. An op changes the odds
+  with a data pack's copy of your mod's table.
+- **A barter** (`"type": "minecraft:barter"`) says only who gives it: a function that needs
+  `minecraft:origin`, as `minecraft:exploration_map` does, does nothing there.
+
+How often each happens: one sniffer digs at most every 8 minutes; one cat brings a gift on 7 mornings in
+10 its owner sleeps till; a villager throws a hero a gift every half minute to five and a half; a piglin
+barters as fast as it is fed.
+
+A test calls `LootFinds.wrong(level, pos, table, chances, times)`, from the test kit: the table rolled as
+the game rolls it beside the game's own copy, each vanilla gift as often as ever and each find at its chance.
+
 ## Pictures
 
 A grid of palette-coloured cells standing in the world as a thin panel, at any yaw, tilt and

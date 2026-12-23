@@ -112,7 +112,8 @@
 			"justfatlard.pandorical.gametest.PicturesHideTheBadge",
 			"justfatlard.pandorical.gametest.MenuKeyHeld",
 			"justfatlard.pandorical.gametest.MouseButtonsBind",
-			"justfatlard.pandorical.gametest.EnterSubmits"
+			"justfatlard.pandorical.gametest.EnterSubmits",
+			"justfatlard.pandorical.gametest.GiftsAsTheGames"
 		]
 	},
 	"depends": {
