@@ -12,6 +12,7 @@ import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.api.ScreenApi;
 import justfatlard.pandorical.form.Forms;
 import justfatlard.pandorical.form.SimpleForm;
+import justfatlard.pandorical.screen.ScreenRegistry;
 import justfatlard.pandorical.settings.Glyphs;
 import justfatlard.pandorical.settings.PlayerSettings;
 import net.minecraft.network.chat.ClickEvent;
@@ -24,6 +25,7 @@ import justfatlard.pandorical.api.ScreenBuilder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 
 /**
  * The questions waiting for each player, and the tray they are answered in.
@@ -609,9 +611,17 @@ public final class Notices implements NoticeApi {
 		}
 		Answer answer = buttons.get(componentId);
 		if (answer == null) return;
+		String tray = ScreenRegistry.INSTANCE.openScreenId(player.getUUID());
+		AbstractContainerMenu menu = player.containerMenu;
 		choose(player, answer);
-		PandoricalApi.screens().close(player, TYPE);
-		if (waiting(player) > 0) openTray(player);
+		String open = ScreenRegistry.INSTANCE.openScreenId(player.getUUID());
+		boolean answerOpenedScreen = player.containerMenu != menu || (open != null && !open.equals(tray));
+		PandoricalApi.screens().close(player, tray);
+		if (answerOpenedScreen) {
+			showing.remove(player.getUUID());
+		} else if (waiting(player) > 0) {
+			openTray(player);
+		}
 	}
 
 	private void choose(ServerPlayer player, Answer answer) {

@@ -163,6 +163,42 @@ public final class NoticesAnswer implements FabricClientGameTest {
 				throw new AssertionError("the tray is still open after its own close button was pressed");
 			}
 
+			// An answer that opens a screen keeps it, with ask-2 still waiting behind it.
+			session.onServer(server -> {
+				PandoricalApi.notices().offer(session.player(), new NoticeApi.Notice(
+					"whats-new", justfatlard.pandorical.changelog.Changelog.KIND, "minecraft:written_book",
+					"1 updated since you were last here",
+					List.of(new NoticeApi.Choice("show", "minecraft:spyglass", "Show me"),
+						new NoticeApi.Choice("dismiss", "minecraft:barrier", "Not now")), 0));
+				landed.set(PandoricalApi.notices().waiting(session.player()));
+				PandoricalApi.notices().open(session.player());
+			});
+			if (landed.get() < 2) throw new AssertionError("nothing else was waiting, so this proves nothing");
+			session.waitTicks(5);
+			clickComponent(context, "b" + (landed.get() - 1) + "_0");
+			session.waitTicks(5);
+			context.takeScreenshot("notices-changelog-over-tray");
+			clickComponent(context, "done");
+			session.waitTicks(5);
+			if (screenName(context).endsWith("PandoricalScreen")) {
+				throw new AssertionError("the changelog is still open after Done was pressed");
+			}
+
+			// An answer that opens nothing goes back to the tray for the rest.
+			session.onServer(server -> {
+				PandoricalApi.notices().offer(session.player(), new NoticeApi.Notice(
+					"ask-3", KIND, "minecraft:ender_pearl", "And this?",
+					List.of(new NoticeApi.Choice("yes", "minecraft:lime_dye", "Accept")), 0));
+				landed.set(PandoricalApi.notices().waiting(session.player()));
+				PandoricalApi.notices().open(session.player());
+			});
+			session.waitTicks(5);
+			clickComponent(context, "b" + (landed.get() - 1) + "_0");
+			session.waitTicks(5);
+			if (!"ask-3/yes".equals(heard.get())) throw new AssertionError("the answer came back as " + heard.get());
+			clickComponent(context, "close");
+			session.waitTicks(5);
+
 			// A tray with something actually in it, for the picture. One notice with one choice
 			// is the easiest case and the least like what a player sees, so it is the one layout
 			// worth not judging the screen by: two questions, two answers each, a summary long
