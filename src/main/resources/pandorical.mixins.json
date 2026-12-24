@@ -25,6 +25,7 @@
 		"AttackChargeAccessor",
 		"FakePlayerMapAccessor",
 		"SupportTypeMemoMixin",
+		"SunkAimMixin",
 		"NetherPortalWaitMixin",
 		"NightSkipMixin",
 		"RainGrowthMixin",
