@@ -1058,8 +1058,8 @@ LootTableEvents.MODIFY.register((key, table, source, registries) -> {
 - **The table named must exist.** A reference to one that does not fails every loot table's loading.
 - **`isBuiltin`** leaves a table a data pack has rewritten as its author wrote it. An op changes the odds
   with a data pack's copy of your mod's table.
-- **A barter** (`"type": "minecraft:barter"`) says only who gives it: a function that needs
-  `minecraft:origin`, as `minecraft:exploration_map` does, does nothing there.
+- **A barter** (`"type": "minecraft:barter"`) says only who gives it, not where. With a function that needs
+  `minecraft:origin` in it, as `minecraft:exploration_map` does, the game loads no world at all.
 
 How often each happens: one sniffer digs at most every 8 minutes; one cat brings a gift on 7 mornings in
 10 its owner sleeps till; a villager throws a hero a gift every half minute to five and a half; a piglin
