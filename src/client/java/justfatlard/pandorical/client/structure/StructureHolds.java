@@ -6,7 +6,10 @@ import justfatlard.pandorical.api.RelPos;
 import justfatlard.pandorical.client.structure.StructureManager.ClientStructure;
 import justfatlard.pandorical.client.structure.StructureManager.StructurePoseSnapshot;
 import justfatlard.pandorical.structure.DryCells;
+import net.fabricmc.fabric.api.client.rendering.v1.FabricOrderedSubmitNodeCollector;
+import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 /**
@@ -38,17 +41,21 @@ public final class StructureHolds {
 
 	/**
 	 * Mask the water's surface off the structure's dry cells, as a boat masks it off its own floor:
-	 * depth and no colour, so the water behind it is not drawn. The pose stack is the structure's.
+	 * the water behind the mask is not drawn. The pose stack is the structure's.
+	 *
+	 * <p>Into the water mask phase by name: {@code submitCustomGeometry} would draw it into the
+	 * frame's colour, where its shader, which writes a depth and nothing else, shows as noise.
 	 */
 	static void submitMask(ClientStructure structure, PoseStack poseStack, SubmitNodeCollector collector) {
 		DryCells dry = structure.dry;
 		if (dry.isEmpty()) return;
-		collector.submitCustomGeometry(poseStack, RenderTypes.waterMask(), (pose, buffer) -> {
-			for (RelPos cell : dry.tops()) {
-				plane(pose, buffer, cell, cell.y() + MASK_ABOVE);
-				plane(pose, buffer, cell, cell.y() + MASK_BELOW);
-			}
-		});
+		((FabricOrderedSubmitNodeCollector) collector).submitCustom(SubmitRenderPhases.WATER_MASK,
+			new CustomFeatureRenderer.Submit(poseStack.last().copy(), RenderTypes.waterMask(), (pose, buffer) -> {
+				for (RelPos cell : dry.tops()) {
+					plane(pose, buffer, cell, cell.y() + MASK_ABOVE);
+					plane(pose, buffer, cell, cell.y() + MASK_BELOW);
+				}
+			}));
 	}
 
 	/** Both faces, so it masks seen from above and from below. */
