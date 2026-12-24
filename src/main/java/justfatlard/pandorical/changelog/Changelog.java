@@ -380,7 +380,7 @@ public final class Changelog implements ChangelogApi {
 		ModCatalog.warmUp();
 		PandoricalApi.notices().onChoice(KIND, (player, noticeId, choiceId) -> {
 			if ("show".equals(choiceId)) {
-				WhatsNewScreen.open(player);
+				show(player);
 			} else {
 				// Turned down. The screen is only reachable from the notice, so the list it would
 				// have shown has nothing left to show it to.
