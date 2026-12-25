@@ -44,9 +44,11 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * One structure's blocks baked once into vertex buffers, and drawn every frame under the
@@ -121,6 +123,13 @@ public final class StructureMesh implements AutoCloseable {
 	 */
 	private final int[] litAt;
 	private final int[] litWith;
+	/**
+	 * Which of {@link #litAt} to read while the structure stands where it was baked: one for each
+	 * cell of the world and what the structure's own lamps give there, as the rest of its blocks in
+	 * that cell read the same. A build of thousands of blocks stands in a few cells.
+	 */
+	private final int[] apart;
+	private final StructurePoseSnapshot bakedAt;
 	private final CarriedLight carried;
 	/** Where biomes were read, relative, and what they were; empty for a structure with nothing tinted. */
 	private final int[] biomeAt;
@@ -137,7 +146,7 @@ public final class StructureMesh implements AutoCloseable {
 	private boolean closed;
 
 	private StructureMesh(Key key, @Nullable Layer solid, @Nullable Layer cutout, float[] translucentPlace, int[] translucentShade,
-			int[] litAt, int[] litWith, CarriedLight carried, int[] biomeAt, List<Holder<Biome>> biomes, int vertexSize, @Nullable WorldShade shade, int tick) {
+			int[] litAt, int[] litWith, int[] apart, StructurePoseSnapshot bakedAt, CarriedLight carried, int[] biomeAt, List<Holder<Biome>> biomes, int vertexSize, @Nullable WorldShade shade, int tick) {
 		this.key = key;
 		this.solid = solid;
 		this.cutout = cutout;
@@ -147,6 +156,8 @@ public final class StructureMesh implements AutoCloseable {
 		this.translucentMiddle = middle(translucentPlace);
 		this.litAt = litAt;
 		this.litWith = litWith;
+		this.apart = apart;
+		this.bakedAt = bakedAt;
 		this.carried = carried;
 		this.biomeAt = biomeAt;
 		this.biomes = biomes;
@@ -166,6 +177,14 @@ public final class StructureMesh implements AutoCloseable {
 			z += place[i + 2];
 		}
 		return new Vector3f(x / vertices, y / vertices, z / vertices);
+	}
+
+	/** A cell of the world, and what the structure's own lamps give the block of it standing there. */
+	private record LitCell(long cell, int carried) {}
+
+	/** How many places its light is read at while it stands where it was baked. */
+	public int lightReads() {
+		return apart.length;
 	}
 
 	/** Quads in the solid layer. */
@@ -229,7 +248,7 @@ public final class StructureMesh implements AutoCloseable {
 
 	/**
 	 * How the light, and the biome, where its blocks stand now compare with what it was baked with.
-	 * One light read per drawn block, through the same lookup the block renderer and dynamic lights
+	 * One light read per drawn block, or where it still stands as baked one for each of {@link #apart}, through the same lookup the block renderer and dynamic lights
 	 * use, with the carried light held steady as the bake holds it.
 	 */
 	Light lightNow(ClientStructure structure, ClientLevel level) {
@@ -244,7 +263,10 @@ public final class StructureMesh implements AutoCloseable {
 			if (!level.getBiome(at).equals(biomes.get(i))) return Light.CHANGED;
 		}
 		Light found = Light.HOLDS;
-		for (int i = 0; i < litWith.length; i++) {
+		boolean still = pose.equals(bakedAt);
+		int reads = still ? apart.length : litWith.length;
+		for (int r = 0; r < reads; r++) {
+			int i = still ? apart[r] : r;
 			int x = litAt[i * 3], y = litAt[i * 3 + 1], z = litAt[i * 3 + 2];
 			StructureRenderer.worldBlockPos(pose, x, y, z, cos, sin, scale, at);
 			int now = lightAt(level, at, carried, x, y, z), then = litWith[i];
@@ -320,6 +342,8 @@ public final class StructureMesh implements AutoCloseable {
 				scale, key.textureSpan(), shade);
 			IntArrayList litAt = new IntArrayList();
 			IntArrayList litWith = new IntArrayList();
+			IntArrayList apart = new IntArrayList();
+			Set<LitCell> cells = new HashSet<>();
 			BlockPos.MutableBlockPos world = new BlockPos.MutableBlockPos();
 			int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE, y0 = 0, y1 = 0;
 
@@ -350,6 +374,7 @@ public final class StructureMesh implements AutoCloseable {
 				// in the ground of a beach, always dark, while the water beside it is lit.
 				RelPosKey read = drawing != null ? rel : openBeside(blocks, drawings, rel);
 				StructureRenderer.worldBlockPos(pose, read.x(), read.y(), read.z(), cos, sin, scale, world);
+				if (cells.add(new LitCell(world.asLong(), carried.alike(read.x(), read.y(), read.z())))) apart.add(litWith.size());
 				litAt.add(read.x());
 				litAt.add(read.y());
 				litAt.add(read.z());
@@ -374,7 +399,7 @@ public final class StructureMesh implements AutoCloseable {
 			solidLayer = upload(sink.solid, "Pandorical structure mesh (solid)");
 			cutoutLayer = upload(sink.cutout, "Pandorical structure mesh (cutout)");
 			return new StructureMesh(key, solidLayer, cutoutLayer, sink.translucent.place.toFloatArray(),
-				sink.translucent.shade.toIntArray(), litAt.toIntArray(), litWith.toIntArray(), carried,
+				sink.translucent.shade.toIntArray(), litAt.toIntArray(), litWith.toIntArray(), apart.toIntArray(), pose, carried,
 				biomeAt.toIntArray(), List.copyOf(biomes), RenderTypes.solidMovingBlock().format().getVertexSize(), shade, tick);
 		} catch (RuntimeException | Error e) {
 			if (solidLayer != null) solidLayer.buffer().close();

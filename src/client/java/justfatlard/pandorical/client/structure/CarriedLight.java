@@ -78,6 +78,11 @@ final class CarriedLight {
 		return worldBlock <= bound(x, y, z) ? carried(x, y, z) : worldBlock;
 	}
 
+	/** Two positions this answers alike for have the same light whenever the world's light is the same at both. */
+	int alike(int x, int y, int z) {
+		return lamps.length == 0 ? 0 : lookup(x, y, z);
+	}
+
 	private int lookup(int x, int y, int z) {
 		long key = BlockPos.asLong(x, y, z);
 		int found = known.get(key);
