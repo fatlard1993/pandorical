@@ -22,7 +22,7 @@ import justfatlard.pandorical.api.ScreenBuilder;
 import justfatlard.pandorical.api.ScreenFileApi;
 import justfatlard.pandorical.protocol.ComponentDef;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -177,9 +177,9 @@ public final class ScreenFiles implements ScreenFileApi {
     /** As the dialog listens: a button its own, a close of its own screen, a player gone. */
     private void listen() {
         if (!this.registered.compareAndSet(false, true)) return;
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            Open was = this.open.remove(handler.getPlayer().getUUID());
-            if (was != null) was.pressed().pressed(handler.getPlayer(), null);
+        ServerPlayerEvents.LEAVE.register(player -> {
+            Open was = this.open.remove(player.getUUID());
+            if (was != null) was.pressed().pressed(player, null);
         });
         PandoricalApi.screens().onClose(SCREEN_TYPE, player -> {
             Open was = this.open.get(player.getUUID());

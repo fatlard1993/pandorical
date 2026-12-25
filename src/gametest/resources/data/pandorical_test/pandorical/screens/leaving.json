@@ -1,0 +1,6 @@
+{
+  "title": "Well?", "width": 120, "height": 60,
+  "components": [
+    {"id": "ok", "type": "button", "x": 10, "y": 30, "w": 100, "h": 20, "props": {"label": "OK"}}
+  ]
+}

@@ -85,9 +85,10 @@ public final class Dialogs implements DialogApi {
 	private void register() {
 		if (!this.registered.compareAndSet(false, true)) return;
 		// Gone mid-conversation: walked away from, and not kept for a player object that is no more.
-		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-			Open was = this.open.remove(handler.getPlayer().getUUID());
-			if (was != null) was.answer().answered(handler.getPlayer(), WALKED_AWAY);
+		// Not the networking DISCONNECT event, which can come on the network's thread: what is told here acts on the world.
+		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.LEAVE.register(player -> {
+			Open was = this.open.remove(player.getUUID());
+			if (was != null) was.answer().answered(player, WALKED_AWAY);
 		});
 		PandoricalApi.screens().onClose(SCREEN_TYPE, player -> {
 			Open was = this.open.get(player.getUUID());
