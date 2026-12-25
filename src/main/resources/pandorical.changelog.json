@@ -5,6 +5,11 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.59.1": [
+      "Aiming at the side of a block sunk onto a slab hits it, not the slab behind it.",
+      "Miniatures and models take the soft shadow of the floor and walls beside them, where they stood brighter than real blocks.",
+      "Many miniatures in view cost less, each asked for its light once a block it stands in, not once for every piece."
+    ],
     "15.59.0": [
       "Speed makes an NPC walk faster, and Haste makes a golem or an NPC running a program break blocks faster, each by as much as it does a player."
     ],
