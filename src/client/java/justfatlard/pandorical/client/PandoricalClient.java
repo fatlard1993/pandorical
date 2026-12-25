@@ -129,7 +129,7 @@ public class PandoricalClient implements ClientModInitializer {
                 if (limit.get() != net.minecraft.client.InactivityFpsLimit.MINIMIZED) limit.set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
                 if (!cheap) return;
                 var options = client.options;
-                if (options.ambientOcclusion().get()) options.ambientOcclusion().set(false);
+                if (options.ambientOcclusion().get() && !Boolean.getBoolean("pandorical.test.smoothlighting")) options.ambientOcclusion().set(false);
                 if (options.entityShadows().get()) options.entityShadows().set(false);
                 if (options.biomeBlendRadius().get() != 0) options.biomeBlendRadius().set(0);
                 if (options.enableVsync().get()) options.enableVsync().set(false);

@@ -18,6 +18,9 @@ import justfatlard.pandorical.client.item.CellsItemRenderer;
 import justfatlard.pandorical.client.structure.StructureManager.ClientStructure;
 import justfatlard.pandorical.client.structure.StructureManager.RelPosKey;
 import justfatlard.pandorical.client.structure.StructureManager.StructurePoseSnapshot;
+import net.minecraft.util.RandomSource;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -41,6 +44,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -57,6 +61,9 @@ import java.util.Map;
  * occlusion and context models see the blocks around them, and a block's random model and offset
  * hold still while it sails. A block drawn as a build is baked as its cells, lit where the block
  * stands, as {@link StructureRenderer} draws them.
+ *
+ * <p>A structure drawn smaller than the world's blocks, standing still, takes the soft shadow of the
+ * blocks round it as well ({@link WorldShade}), and is baked again when they change.
  *
  * <p>Light and biome tint are what they were where each block stood as it was baked, with the
  * light the structure carries held steady ({@link CarriedLight}); {@link StructureMeshes} bakes
@@ -119,6 +126,8 @@ public final class StructureMesh implements AutoCloseable {
 	private final int[] biomeAt;
 	private final List<Holder<Biome>> biomes;
 	private final int vertexSize;
+	/** What the world's blocks cast on it; null for one that takes nothing from them. */
+	private final @Nullable WorldShade shade;
 
 	/** The tick it was baked, and the tick its light was last compared with the world's. */
 	final int bakedTick;
@@ -128,7 +137,7 @@ public final class StructureMesh implements AutoCloseable {
 	private boolean closed;
 
 	private StructureMesh(Key key, @Nullable Layer solid, @Nullable Layer cutout, float[] translucentPlace, int[] translucentShade,
-			int[] litAt, int[] litWith, CarriedLight carried, int[] biomeAt, List<Holder<Biome>> biomes, int vertexSize, int tick) {
+			int[] litAt, int[] litWith, CarriedLight carried, int[] biomeAt, List<Holder<Biome>> biomes, int vertexSize, @Nullable WorldShade shade, int tick) {
 		this.key = key;
 		this.solid = solid;
 		this.cutout = cutout;
@@ -142,6 +151,7 @@ public final class StructureMesh implements AutoCloseable {
 		this.biomeAt = biomeAt;
 		this.biomes = biomes;
 		this.vertexSize = vertexSize;
+		this.shade = shade;
 		this.bakedTick = tick;
 		this.checkedTick = tick;
 	}
@@ -223,6 +233,7 @@ public final class StructureMesh implements AutoCloseable {
 	 * use, with the carried light held steady as the bake holds it.
 	 */
 	Light lightNow(ClientStructure structure, ClientLevel level) {
+		if (shade == null ? shadedByWorld(structure, key) : !shade.at(structure.thisTick()) || !shade.holds()) return Light.CHANGED;
 		StructurePoseSnapshot pose = structure.thisTick();
 		double yaw = Math.toRadians(pose.yaw());
 		double cos = Math.cos(yaw), sin = Math.sin(yaw);
@@ -243,6 +254,11 @@ public final class StructureMesh implements AutoCloseable {
 			if (off == 1) found = Light.DRIFTED;
 		}
 		return found;
+	}
+
+	/** Whether the world's blocks cast their soft shadow on it: smooth lighting on, drawn small, and standing still. */
+	private static boolean shadedByWorld(ClientStructure structure, Key key) {
+		return key.ambientOcclusion() && key.scale() < 1.0F && structure.lastTick().equals(structure.thisTick());
 	}
 
 	/**
@@ -292,6 +308,8 @@ public final class StructureMesh implements AutoCloseable {
 		ModelBlockRenderer blockRenderer = new ModelBlockRenderer(key.ambientOcclusion(), true, colors);
 		ModelBlockRenderer cellRenderer = new ModelBlockRenderer(key.ambientOcclusion(), false, colors);
 		BlockStateModelSet models = key.models();
+		WorldShade shade = shadedByWorld(structure, key) ? new WorldShade(level, pose) : null;
+		Map<BlockStateModel, Boolean> smooth = new IdentityHashMap<>();
 
 		Layer solidLayer = null, cutoutLayer = null;
 		try (ByteBufferBuilder solidBytes = new ByteBufferBuilder(INITIAL_BYTES);
@@ -299,7 +317,7 @@ public final class StructureMesh implements AutoCloseable {
 			Sink sink = new Sink(
 				new BufferBuilder(solidBytes, PrimitiveTopology.QUADS, RenderTypes.solidMovingBlock().format()),
 				new BufferBuilder(cutoutBytes, PrimitiveTopology.QUADS, RenderTypes.cutoutMovingBlock().format()),
-				scale, key.textureSpan());
+				scale, key.textureSpan(), shade);
 			IntArrayList litAt = new IntArrayList();
 			IntArrayList litWith = new IntArrayList();
 			BlockPos.MutableBlockPos world = new BlockPos.MutableBlockPos();
@@ -319,8 +337,9 @@ public final class StructureMesh implements AutoCloseable {
 					if (StructureRenderer.DrawList.walledIn(blocks, drawings, rel, state)) continue;
 					BlockPos at = new BlockPos(rel.x(), rel.y(), rel.z());
 					sink.block(state, ModelBlockRenderer.forceOpaque(key.cutoutLeaves(), state));
-					blockRenderer.tesselateBlock(sink, rel.x(), rel.y(), rel.z(), view, at, state,
-						ContextModels.resolve(models.get(state), state, view, at), state.getSeed(at));
+					BlockStateModel model = ContextModels.resolve(models.get(state), state, view, at);
+					sink.shaded = shade != null && state.getLightEmission() == 0 && smooth.computeIfAbsent(model, StructureMesh::takesSmoothLight);
+					blockRenderer.tesselateBlock(sink, rel.x(), rel.y(), rel.z(), view, at, state, model, state.getSeed(at));
 				}
 				if (sink.quads == before) continue;
 				if (x0 == Integer.MAX_VALUE) { y0 = rel.y(); y1 = rel.y(); }
@@ -356,12 +375,19 @@ public final class StructureMesh implements AutoCloseable {
 			cutoutLayer = upload(sink.cutout, "Pandorical structure mesh (cutout)");
 			return new StructureMesh(key, solidLayer, cutoutLayer, sink.translucent.place.toFloatArray(),
 				sink.translucent.shade.toIntArray(), litAt.toIntArray(), litWith.toIntArray(), carried,
-				biomeAt.toIntArray(), List.copyOf(biomes), RenderTypes.solidMovingBlock().format().getVertexSize(), tick);
+				biomeAt.toIntArray(), List.copyOf(biomes), RenderTypes.solidMovingBlock().format().getVertexSize(), shade, tick);
 		} catch (RuntimeException | Error e) {
 			if (solidLayer != null) solidLayer.buffer().close();
 			if (cutoutLayer != null) cutoutLayer.buffer().close();
 			throw e;
 		}
+	}
+
+	/** Whether the game shades a block of this model smoothly; a flower or a torch it does not. */
+	private static boolean takesSmoothLight(BlockStateModel model) {
+		List<BlockStateModelPart> parts = new ArrayList<>();
+		model.collectParts(RandomSource.create(0L), parts);
+		return !parts.isEmpty() && parts.getFirst().useAmbientOcclusion();
 	}
 
 	private static final Direction[] OPEN_FIRST = {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.DOWN};
@@ -436,11 +462,19 @@ public final class StructureMesh implements AutoCloseable {
 		private net.minecraft.world.phys.@Nullable AABB within;
 		private final PoseStack placed = new PoseStack();
 
-		Sink(BufferBuilder solid, BufferBuilder cutout, float scale, int textureSpan) {
+		private final @Nullable WorldShade shade;
+		/** Whether the block whose quads are coming takes the world's soft shadow. */
+		boolean shaded;
+		private final float[] corners = new float[12];
+		private final float[] kept = new float[4];
+		private final Vector3f corner = new Vector3f();
+
+		Sink(BufferBuilder solid, BufferBuilder cutout, float scale, int textureSpan, @Nullable WorldShade shade) {
 			this.solid = solid;
 			this.cutout = cutout;
 			this.scale = scale;
 			this.textureSpan = textureSpan;
+			this.shade = shade;
 		}
 
 		void block(BlockState state, boolean forceOpaque) {
@@ -453,6 +487,7 @@ public final class StructureMesh implements AutoCloseable {
 		void cell(PoseStack pose, boolean forceOpaque, BlockState state, CellsItemRenderer.Cell at, int span) {
 			this.opaque = forceOpaque;
 			this.cellPose = pose.last();
+			this.shaded = false;
 			this.cellX = at.x();
 			this.cellY = at.y();
 			this.cellZ = at.z();
@@ -481,6 +516,17 @@ public final class StructureMesh implements AutoCloseable {
 			if (scale != 1.0F) placed.scale(scale, scale, scale);
 			if (cellPose != null) placed.mulPose(cellPose.pose());
 			placed.translate(x, y, z);
+			// The lighter sets every vertex's brightness afresh for each quad, so this one's may be changed.
+			if (shaded) {
+				for (int i = 0; i < 4; i++) {
+					placed.last().pose().transformPosition(quad.position(i), corner);
+					corners[i * 3] = corner.x();
+					corners[i * 3 + 1] = corner.y();
+					corners[i * 3 + 2] = corner.z();
+				}
+				shade.at(corners, quad.direction(), kept);
+				for (int i = 0; i < 4; i++) instance.setBrightness(i, (short) (instance.getBrightness(i) * kept[i]));
+			}
 			into.putBakedQuad(placed.last(), quad, instance);
 		}
 	}

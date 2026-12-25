@@ -50,6 +50,7 @@
 			"justfatlard.pandorical.gametest.LeavesCulled",
 			"justfatlard.pandorical.gametest.CullingUnseen",
 			"justfatlard.pandorical.gametest.BakedStructures",
+			"justfatlard.pandorical.gametest.SmallStructureShade",
 			"justfatlard.pandorical.gametest.ToldWhenInView",
 			"justfatlard.pandorical.gametest.ChestMarksByWorld",
 			"justfatlard.pandorical.gametest.DeclaredMotion",
