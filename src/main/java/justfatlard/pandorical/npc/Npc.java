@@ -487,17 +487,19 @@ public class Npc extends Mannequin {
 			if (current == null) return;
 			current.start(this);
 		}
+		Task running = current;
+		if (running == null) return;
 		Task.Status status;
 		try {
-			status = current.tick(this);
+			status = running.tick(this);
 		} catch (RuntimeException e) {
 			Pandorical.LOGGER.error("[{}] A task on NPC {} threw", Pandorical.MOD_ID, handle, e);
 			status = Task.Status.FAILED;
 		}
-		if (status == Task.Status.RUNNING) return;
-		Task finished = current;
+		boolean droppedItself = current != running;
+		if (status == Task.Status.RUNNING || droppedItself) return;
 		current = null;
-		finished.finish(status == Task.Status.DONE);
+		running.finish(status == Task.Status.DONE);
 	}
 
 	private void watchNearest() {
