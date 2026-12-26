@@ -1,6 +1,7 @@
 package justfatlard.pandorical.client.renderer;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import justfatlard.pandorical.api.BoxShapes;
 import justfatlard.pandorical.protocol.BlockShapesS2C;
 import justfatlard.pandorical.protocol.BlockShapesV2S2C;
 import net.fabricmc.api.EnvType;
@@ -9,9 +10,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,12 +69,9 @@ public final class ClientBlockShapes {
                     if (inChunk.isEmpty()) level.remove(chunk);
                 }
             } else {
-                VoxelShape shape = Shapes.empty();
-                for (BlockShapesS2C.Box box : entry.boxes()) {
-                    shape = Shapes.joinUnoptimized(shape, Shapes.box(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()),
-                        net.minecraft.world.phys.shapes.BooleanOp.OR);
-                }
-                level.computeIfAbsent(chunk, k -> new Long2ObjectOpenHashMap<>()).put(entry.pos(), shape.optimize());
+                List<AABB> boxes = new ArrayList<>(entry.boxes().size());
+                for (BlockShapesS2C.Box box : entry.boxes()) boxes.add(new AABB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
+                level.computeIfAbsent(chunk, k -> new Long2ObjectOpenHashMap<>()).put(entry.pos(), BoxShapes.union(boxes));
             }
             dirty(client, dimension, entry.pos());
         }
