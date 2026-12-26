@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.60.3": [
+      "Walking into view of detailed miniatures no longer holds your game up while their shapes are worked out."
+    ],
     "15.60.2": [
       "A town full of miniatures no longer costs the server work for every creature, every tick."
     ],
