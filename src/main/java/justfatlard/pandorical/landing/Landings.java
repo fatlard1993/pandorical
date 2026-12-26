@@ -1,11 +1,13 @@
 package justfatlard.pandorical.landing;
 
 import java.util.List;
+import java.util.function.Predicate;
 import justfatlard.pandorical.api.LandingApi;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.block.CrackingIceBlock;
@@ -107,7 +109,12 @@ public final class Landings implements LandingApi {
 		return true;
 	}
 
-	private static boolean burnsOrDrowns(ServerLevel level, BlockPos pos) {
+	@Override
+	public void makeRoom(ServerLevel level, AABB within, Predicate<Entity> leave, Runnable change) {
+		Room.around(level, within, leave, change);
+	}
+
+	static boolean burnsOrDrowns(ServerLevel level, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
 		return !state.getFluidState().isEmpty() || state.is(BlockTags.FIRE);
 	}

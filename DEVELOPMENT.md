@@ -2009,6 +2009,20 @@ with `clear(player, positions)`, which sends each position with no layers. Clien
 see nothing; a mod keeping an item display as their fallback marks the displayed item's custom
 data with `BannerDecalApi.HIDDEN_ITEM_KEY` and Pandorical clients leave that display undrawn.
 
+## Building where people stand
+
+A change that puts many blocks down at once, a building, a felled trunk, a ship set down as blocks,
+closes on whoever is standing there, and the game leaves them in the wall to suffocate. Make it
+inside `makeRoom` (since 15.60.0) and they are stepped out to the nearest clear spot:
+
+```java
+PandoricalApi.landing().makeRoom(level, box, () -> placeEverything(level));
+```
+
+`box` is everywhere the change may put a block. Only those who were free before and are stuck after
+are moved, riders with what they ride. A predicate before the change says who to leave be, for
+anybody the change carries with it: Big Boats leaves a ship's own crew.
+
 ## World rules, blasts and maps
 
 ```java

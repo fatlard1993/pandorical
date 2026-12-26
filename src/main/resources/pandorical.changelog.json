@@ -5,6 +5,10 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.60.0": [
+      "Letters and other wrapped text start a new line where they were written to, instead of showing LF.",
+      "Mods that put many blocks down at once can have anybody standing there stepped clear of them."
+    ],
     "15.59.2": [
       "An NPC told to stop, or to do something else, by the very thing it was doing no longer crashes the server.",
       "A dialog left open by a dropped connection is walked away from safely, whatever the mod behind it does next."
