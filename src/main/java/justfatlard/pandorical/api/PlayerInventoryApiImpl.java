@@ -2,6 +2,7 @@ package justfatlard.pandorical.api;
 
 import com.mojang.serialization.Codec;
 import justfatlard.pandorical.Pandorical;
+import justfatlard.pandorical.realm.Lenient;
 import justfatlard.pandorical.protocol.InventoryButtonNamesS2C;
 import justfatlard.pandorical.protocol.InventoryButtonsS2C;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -28,7 +29,7 @@ public final class PlayerInventoryApiImpl implements PlayerInventoryApi {
     private static final Codec<Map<String, List<ItemStack>>> SLOTS_CODEC =
         Codec.unboundedMap(
             Codec.STRING,
-            ItemStack.OPTIONAL_CODEC.listOf()
+            Lenient.OPTIONAL_ITEM.listOf()
         );
 
     public static final AttachmentType<Map<String, List<ItemStack>>> EXTRA_SLOTS =

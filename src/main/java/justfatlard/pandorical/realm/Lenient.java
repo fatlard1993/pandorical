@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -18,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Saved things that must survive a missing mod: one item this server cannot read never takes a
@@ -59,6 +61,10 @@ public final class Lenient {
 			return ItemStack.CODEC.encode(stack, ops, prefix);
 		}
 	};
+
+	/** The same for a slot that may be empty, so each keeps its place in a list. */
+	public static final Codec<ItemStack> OPTIONAL_ITEM = ExtraCodecs.optionalEmptyMap(ITEM)
+		.xmap(stack -> stack.orElse(ItemStack.EMPTY), stack -> stack.isEmpty() ? Optional.empty() : Optional.of(stack));
 
 	public static ItemStack standIn(String id, Tag raw) {
 		ItemStack paper = new ItemStack(Items.PAPER);
