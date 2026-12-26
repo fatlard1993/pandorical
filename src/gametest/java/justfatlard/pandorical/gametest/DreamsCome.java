@@ -388,6 +388,52 @@ public final class DreamsCome implements FabricClientGameTest {
 		onServer(session, server -> {
 			check(rate(server) == FASTEST, "with the lone player dreaming, the night runs " + rate(server) + " times faster, not " + FASTEST);
 			check(night(server), "the night sped up by sleeping was skipped instead");
+			// Morning, and they dream on.
+			run(server, "time set noon");
+		});
+		session.waitTicks(10);
+		onServer(session, server -> {
+			check(PandoricalApi.dreams().dreaming(session.player()), "morning woke the dreamer: the scene is wrong");
+			check(rate(server) == 1F, "a dreamer still dreaming by day runs the day " + rate(server) + " times faster");
+			run(server, "time set midnight");
+		});
+		session.waitTicks(10);
+		onServer(session, server -> check(rate(server) == 1F, "a dreamer since last night runs the next night " + rate(server) + " times faster"));
+		onServer(session, server -> tidy(server, session.player()));
+		session.waitTicks(5);
+
+		// Off the server while morning came, and back on a later night still dreaming.
+		onServer(session, server -> {
+			SleepSpeed.choose(server, true);
+			SleepSpeed.chooseFastest(server, FASTEST);
+			run(server, "time set midnight");
+			ServerPlayer player = session.player();
+			check(PandoricalApi.dreams().dreamNow(player, DreamContent.MEADOW), "could not dream the meadow");
+			player.setAttached(Dreams.LAST_ROLLED, player.level().getGameTime());
+		});
+		session.waitTicks(10);
+		onServer(session, server -> {
+			check(rate(server) == FASTEST, "rolled for tonight, a dreamer's night runs " + rate(server) + " times faster, not " + FASTEST);
+			session.player().setAttached(Dreams.LAST_ROLLED, session.player().level().getGameTime() - Dreams.ROLL_LASTS);
+		});
+		session.waitTicks(10);
+		onServer(session, server -> check(rate(server) == 1F, "a dreamer rolled for on an earlier night runs this one " + rate(server) + " times faster"));
+		onServer(session, server -> tidy(server, session.player()));
+		session.waitTicks(5);
+
+		// And with nights skipped, days are not.
+		onServer(session, server -> run(server, "time set noon"));
+		// The sky goes by the clock a tick behind it.
+		session.waitTicks(5);
+		onServer(session, server -> {
+			check(!server.overworld().isDarkOutside(), "noon is dark: the scene is wrong");
+			check(PandoricalApi.dreams().dreamNow(session.player(), DreamContent.MEADOW), "could not dream the meadow by day");
+		});
+		long before = fromServer(session, server -> server.overworld().getDefaultClockTime());
+		session.waitTicks(20);
+		onServer(session, server -> {
+			long passed = server.overworld().getDefaultClockTime() - before;
+			check(passed >= 0 && passed < 200, "a dreamer by day passed " + passed + " ticks of the day in a second");
 		});
 		onServer(session, server -> tidy(server, session.player()));
 		session.waitTicks(5);

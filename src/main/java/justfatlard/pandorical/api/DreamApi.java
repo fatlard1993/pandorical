@@ -26,8 +26,8 @@ import java.util.function.Predicate;
  * key, {@code /wake}, a death, a fall, a teleport out, or {@link VisitApi#leave}.
  *
  * <p>Ops turn dreams on, set the odds and weigh each dream against the others on Pandorical's
- * settings page, under Dreams. A dreamer counts as asleep in the world they lay down in, so the
- * night passes for them as for anyone in a bed.
+ * settings page, under Dreams. A dreamer counts as asleep in the world they lay down in until
+ * that night is over, so it passes for them as for anyone in a bed.
  *
  * <p>All of it runs on the server thread. New in 15.46, with realms and visits.
  */

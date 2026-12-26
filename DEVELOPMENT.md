@@ -1876,7 +1876,8 @@ PandoricalApi.dreams().wake(player, DreamApi.Waking.PLAYER);
 
 A dreamer counts as asleep in the world they lay down in: for the vanilla night skip and its
 sleeping percentage, and for a night sped up by sleeping. Alone on the server, a dreamer's night
-passes as a sleeper's would.
+passes as a sleeper's would. It is for that one night: somebody who dreams on past dawn is asleep
+there no longer, by day or the night after.
 
 Ops set it all on Pandorical's settings page, under **Dreams**: dreams on or off (off until an op
 says), the chance per night, the growth per dreamless night, and for each dream registered, whether

@@ -70,7 +70,7 @@ import java.util.random.RandomGenerator;
  * <p>Waking: the wake key, {@code /wake}, a blow that would kill, a fall below the dream's floor, a
  * teleport out by anyone, or {@link VisitApi#leave}. Their own things come back, as healthy and as
  * hungry as they lay down, with only the dream's keepsakes; laid back in bed if it is still dark.
- * While they dream they count as asleep in the world they lay down in.
+ * While they dream they count as asleep in the world they lay down in, until its night is over.
  */
 public final class Dreams implements DreamApi {
 	public static final Dreams INSTANCE = new Dreams();
@@ -128,6 +128,8 @@ public final class Dreams implements DreamApi {
 	private final Set<UUID> willDream = new HashSet<>();
 	/** Players being laid back in bed on waking, whose lying down is no new night. */
 	private final Set<UUID> laidBack = new HashSet<>();
+	/** Dreamers whose night is over where they lay down: they dream on, but are asleep there no longer. */
+	private final Set<UUID> nightOver = new HashSet<>();
 	/** Players being taken out by {@link #wake}, whose crossing is not a way out of its own. */
 	private final Set<UUID> waking = new HashSet<>();
 
@@ -169,6 +171,7 @@ public final class Dreams implements DreamApi {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			willDream.clear();
 			laidBack.clear();
+			nightOver.clear();
 			waking.clear();
 		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
@@ -332,15 +335,26 @@ public final class Dreams implements DreamApi {
 		return dream != null && player.level().dimension().equals(dream.dimension());
 	}
 
-	/** Dreamers who lay down in this level: each counts as one of its players, asleep. */
+	/**
+	 * Dreamers who lay down in this level: each counts as one of its players, asleep, for the night
+	 * they lay down in. A sleeper in a bed is up at dawn; a dreamer who dreams on past it would
+	 * otherwise hurry every day and night along until they woke.
+	 */
 	public static int dreamersFrom(ServerLevel level) {
-		if (INSTANCE.dreams.isEmpty()) return 0;
+		if (INSTANCE.dreams.isEmpty() || !level.isDarkOutside()) return 0;
 		int dreamers = 0;
 		for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
 			Visit visit = player.getAttached(VISIT);
-			if (visit != null && visit.home().dimension().equals(level.dimension())) dreamers++;
+			if (visit != null && visit.home().dimension().equals(level.dimension()) && INSTANCE.sameNight(player, level)) dreamers++;
 		}
 		return dreamers;
+	}
+
+	/** Whether it is still the night they lay down in: not once day has come, nor by the clock for one who was off the server as it came. */
+	private boolean sameNight(ServerPlayer player, ServerLevel level) {
+		if (nightOver.contains(player.getUUID())) return false;
+		Long rolled = player.getAttached(LAST_ROLLED);
+		return rolled == null || level.getGameTime() - rolled < ROLL_LASTS;
 	}
 
 	public static boolean anyDreaming(MinecraftServer server) {
@@ -541,6 +555,8 @@ public final class Dreams implements DreamApi {
 		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
 			Visit visit = player.getAttached(VISIT);
 			if (visit == null) continue;
+			ServerLevel laidDown = server.getLevel(visit.home().dimension());
+			if (laidDown != null && !laidDown.isDarkOutside()) nightOver.add(player.getUUID());
 			Dream dream = byId(visit.dream());
 			if (!inDreamWorld(player, visit)) {
 				// A visit outliving its dream (a death another mod kept from waking them, a dream gone
@@ -630,6 +646,7 @@ public final class Dreams implements DreamApi {
 			player.removeEffect(MobEffects.NIGHT_VISION);
 		}
 		player.removeAttached(VISIT);
+		nightOver.remove(player.getUUID());
 		player.containerMenu.broadcastChanges();
 
 		Component said = switch (why) {

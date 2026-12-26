@@ -103,7 +103,7 @@ public final class SleepSpeed {
 		return players;
 	}
 
-	/** A dreamer is asleep in the level they lay down in. */
+	/** A dreamer is asleep in the level they lay down in, for that one night. */
 	static int asleepIn(ServerLevel level) {
 		int asleep = justfatlard.pandorical.dream.Dreams.dreamersFrom(level);
 		for (ServerPlayer player : level.players()) {
