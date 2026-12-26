@@ -307,7 +307,11 @@ public final class ComponentType {
     public static final String PROP_ROTATE = "rotate";
     /** Magnification of the map's centre, 1.0 for the whole map. Default 1.0. */
     public static final String PROP_MAP_ZOOM = "zoom";
-    /** "true"/"false": the facing and coordinates line under the map. Default true. */
+    /**
+     * "true"/"false": where the player is and which way they face, under the map in whatever height
+     * the component has beyond its width, or over its foot without 10 pixels of that. With a compass
+     * target its distance is there too, on a line of its own given 20. Default true.
+     */
     public static final String PROP_MAP_SHOW_COORDS = "show_coords";
     /** "true"/"false": hostile mob dots, the red ones. Default true. */
     public static final String PROP_MAP_SHOW_HOSTILE = "show_hostile";

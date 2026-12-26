@@ -7,7 +7,8 @@
   "versions": {
     "15.60.0": [
       "Letters and other wrapped text start a new line where they were written to, instead of showing LF.",
-      "Mods that put many blocks down at once can have anybody standing there stepped clear of them."
+      "Mods that put many blocks down at once can have anybody standing there stepped clear of them.",
+      "The line under a minimap always has your coordinates, where a compass's distance used to push them out."
     ],
     "15.59.2": [
       "An NPC told to stop, or to do something else, by the very thing it was doing no longer crashes the server.",

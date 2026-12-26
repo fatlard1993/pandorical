@@ -3,6 +3,7 @@ package justfatlard.pandorical.client.component;
 import justfatlard.pandorical.api.ComponentType;
 import justfatlard.pandorical.protocol.ComponentDef;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.MapRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -338,6 +339,7 @@ public class MapComponent extends AbstractComponent {
 
         graphics.disableScissor();
 
+        readout = List.of();
         if (!showCoords) return;
         float yaw = mc.player.getYRot();
         // Yaw 0 is south.
@@ -346,27 +348,49 @@ public class MapComponent extends AbstractComponent {
         String facing = dirs[(int)((fromNorth + 22.5f) / 45f) % 8];
         int bx = mc.player.getBlockX(), by = mc.player.getBlockY(), bz = mc.player.getBlockZ();
         // How far the compass's place is, with a compass that has one, beside which way is faced.
-        String heading = facing;
+        String away = "";
         if (hasCompassTarget) {
             double dx = compassTargetX - mc.player.getX(), dz = compassTargetZ - mc.player.getZ();
-            heading += "  " + Math.round(Math.sqrt(dx * dx + dz * dz)) + "m";
+            away = "  " + Math.round(Math.sqrt(dx * dx + dz * dz)) + "m";
         }
-        String coords = heading + "  " + bx + " / " + by + " / " + bz;
         // Height beyond the square map is room for the readout below it; otherwise it goes over.
         int spare = height - footprint;
-        boolean below = spare >= mc.font.lineHeight + 1;
+        int line = mc.font.lineHeight + 1;
+        boolean below = spare >= line;
         int room = below ? footprint : mapSize;
 
-        if (mc.font.width(coords) > room) coords = heading.replace("  ", " ") + " " + bx + "/" + by + "/" + bz;
-        if (mc.font.width(coords) > room) coords = heading;
-        if (mc.font.width(coords) > room) coords = facing;
-        if (mc.font.width(coords) > room) return;
+        readout = readout(mc.font, room, !away.isEmpty() && spare >= line * 2, facing, away, bx, by, bz);
+        float textY = below
+            ? y + footprint + 1
+            : mapY + mapSize - line;
+        for (String text : readout) {
+            // Small enough to fit when even the shortest does not: where one is is never left out.
+            float shrink = Math.min(1f, room / (float) mc.font.width(text));
+            Matrix3x2fStack linePose = graphics.pose();
+            linePose.pushMatrix();
+            linePose.translate((below ? x : mapX) + Math.round((room - mc.font.width(text) * shrink) / 2), textY);
+            linePose.scale(shrink, shrink);
+            graphics.text(mc.font, text, 0, 0, 0xFFFFFFFF, true);
+            linePose.popMatrix();
+            textY += line;
+        }
+    }
 
-        int textX = (below ? x : mapX) + (room - mc.font.width(coords)) / 2;
-        int textY = below
-            ? y + footprint + (spare - mc.font.lineHeight) / 2
-            : mapY + mapSize - mc.font.lineHeight - 1;
-        graphics.text(mc.font, coords, textX, textY, 0xFFFFFFFF, true);
+    /** What the lines under the map said when they were last drawn. */
+    private List<String> readout = List.of();
+
+    public List<String> readout() {
+        return readout;
+    }
+
+    /** The coordinates always, then which way is faced and how far the compass's place is: on a line of their own, or on the one line as far as they fit. */
+    private static List<String> readout(Font font, int room, boolean twoLines, String facing, String away, int x, int y, int z) {
+        String spaced = x + " / " + y + " / " + z, close = x + "/" + y + "/" + z;
+        if (twoLines) return List.of(font.width(spaced) <= room ? spaced : close, facing + away);
+        for (String text : List.of(facing + away + "  " + spaced, facing + away.replace("  ", " ") + " " + close, facing + " " + close)) {
+            if (font.width(text) <= room) return List.of(text);
+        }
+        return List.of(close);
     }
 
     /**
