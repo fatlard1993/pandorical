@@ -111,6 +111,35 @@ public final class StructureRegistry implements StructureApi {
 	private static final int RECENT_POSES = 10;
 
 	private final Map<String, StructureState> structures = new ConcurrentHashMap<>();
+	/**
+	 * The few that can be stood on or keep the sea out, and what hangs on each entity: asked for every
+	 * living thing every tick and every entity a player comes near, where a town may hold hundreds of
+	 * structures that are only to look at.
+	 */
+	private final Map<String, StructureState> walkable = new ConcurrentHashMap<>();
+	private final Map<String, StructureState> dry = new ConcurrentHashMap<>();
+	private final Map<Entity, Set<String>> byAnchor = new ConcurrentHashMap<>();
+
+	private void put(String structureId, StructureState state) {
+		StructureState replaced = structures.put(structureId, state);
+		if (replaced != null) unlist(structureId, replaced);
+		byAnchor.computeIfAbsent(state.anchorEntity, anchor -> ConcurrentHashMap.newKeySet()).add(structureId);
+	}
+
+	/** Out of every list but {@link #structures}, which the caller takes it from. */
+	private void unlist(String structureId, StructureState state) {
+		walkable.remove(structureId, state);
+		dry.remove(structureId, state);
+		byAnchor.computeIfPresent(state.anchorEntity, (anchor, ids) -> {
+			ids.remove(structureId);
+			return ids.isEmpty() ? null : ids;
+		});
+	}
+
+	private static void list(Map<String, StructureState> in, String structureId, StructureState state, boolean listed) {
+		if (listed) in.put(structureId, state);
+		else in.remove(structureId);
+	}
 
 	private StructureRegistry() {}
 
@@ -246,8 +275,8 @@ public final class StructureRegistry implements StructureApi {
 	 * their client draws, which on a moving ship is a little behind where the server has it.
 	 */
 	public boolean climbableAt(Entity entity) {
-		if (structures.isEmpty()) return false;
-		for (StructureState state : structures.values()) {
+		if (walkable.isEmpty()) return false;
+		for (StructureState state : walkable.values()) {
 			if (!state.walkable || !state.visible || state.anchorEntity.isRemoved() || state.anchorEntity.level() != entity.level()) continue;
 			for (StructurePose pose : state.recent) {
 				double dx = entity.getX() - pose.x();
@@ -275,9 +304,9 @@ public final class StructureRegistry implements StructureApi {
 	 */
 	public List<net.minecraft.world.phys.shapes.VoxelShape> collisions(net.minecraft.world.level.Level level,
 			@org.jspecify.annotations.Nullable Entity source, net.minecraft.world.phys.AABB area) {
-		if (!anyWalkable || source instanceof net.minecraft.world.entity.player.Player) return List.of();
+		if (walkable.isEmpty() || source instanceof net.minecraft.world.entity.player.Player) return List.of();
 		List<net.minecraft.world.phys.shapes.VoxelShape> shapes = null;
-		for (StructureState state : structures.values()) {
+		for (StructureState state : walkable.values()) {
 			if (!state.walkable || !state.visible || state.scale != 1.0F) continue;
 			Entity anchor = state.anchorEntity;
 			if (anchor.isRemoved() || anchor.level() != level) continue;
@@ -288,26 +317,12 @@ public final class StructureRegistry implements StructureApi {
 		return shapes == null ? List.of() : shapes;
 	}
 
-	/** Whether any structure is walkable at all; see {@link #noteWalkable}. */
-	private volatile boolean anyWalkable;
-
-	private void noteWalkable() {
-		boolean any = false;
-		for (StructureState state : structures.values()) {
-			if (state.walkable) {
-				any = true;
-				break;
-			}
-		}
-		anyWalkable = any;
-	}
-
 	/**
 	 * {@link #dryAt(Entity, double, double, double)} at the point of this block nearest the entity's
 	 * middle, as {@link DryCells#pointFor} picks it: asked for every wet block around every entity.
 	 */
 	public boolean dryAt(Entity entity, net.minecraft.core.BlockPos pos) {
-		if (!anyDry) return false;
+		if (dry.isEmpty()) return false;
 		net.minecraft.world.phys.AABB box = entity.getBoundingBox();
 		return dryAt(entity,
 			Math.clamp((box.minX + box.maxX) * 0.5, pos.getX() + 1.0E-3, pos.getX() + 1 - 1.0E-3),
@@ -315,26 +330,12 @@ public final class StructureRegistry implements StructureApi {
 			Math.clamp((box.minZ + box.maxZ) * 0.5, pos.getZ() + 1.0E-3, pos.getZ() + 1 - 1.0E-3));
 	}
 
-	/** Whether any structure has dry cells at all; see {@link #noteDry}. */
-	private volatile boolean anyDry;
-
-	private void noteDry() {
-		boolean any = false;
-		for (StructureState state : structures.values()) {
-			if (!state.dry.isEmpty()) {
-				any = true;
-				break;
-			}
-		}
-		anyDry = any;
-	}
-
 	/**
 	 * Whether this point is in a dry cell of a structure in the entity's level, at any pose it has
 	 * held lately: a player is in the hold their client draws, a little behind the server's.
 	 */
 	public boolean dryAt(Entity entity, double x, double y, double z) {
-		for (StructureState state : structures.values()) {
+		for (StructureState state : dry.values()) {
 			if (state.dry.isEmpty() || !state.visible || state.anchorEntity.isRemoved() || state.anchorEntity.level() != entity.level()) continue;
 			for (StructurePose pose : state.recent) {
 				if (state.dry.holds(pose.x(), pose.y(), pose.z(), pose.yaw(), x, y, z)) return true;
@@ -353,9 +354,7 @@ public final class StructureRegistry implements StructureApi {
 			if (entry.drawing() != null) state.drawings.put(entry.pos(), entry.drawing());
 			else state.drawings.remove(entry.pos());
 		}
-		StructureState replaced = structures.put(structureId, state);
-		if (replaced != null && !replaced.dry.isEmpty()) noteDry();
-		if (replaced != null && replaced.walkable) noteWalkable();
+		put(structureId, state);
 
 		SpawnStructureS2C packet = buildSpawnPacket(structureId, state);
 		broadcastToTrackers(state.anchorEntity, packet);
@@ -462,8 +461,9 @@ public final class StructureRegistry implements StructureApi {
 		pendingPoses.clear();
 		standers.clear();
 		movedStanders.clear();
-		anyDry = false;
-		anyWalkable = false;
+		walkable.clear();
+		dry.clear();
+		byAnchor.clear();
 	}
 
 	/** Poses held for the tracker pass; see {@link #flushPoses}. */
@@ -507,18 +507,13 @@ public final class StructureRegistry implements StructureApi {
 	 */
 	private void forgetUnloaded(ServerLevel level) {
 		if (structures.isEmpty()) return;
-		boolean dropped = false;
 		for (Iterator<Map.Entry<String, StructureState>> it = structures.entrySet().iterator(); it.hasNext();) {
 			Map.Entry<String, StructureState> entry = it.next();
 			Entity anchor = entry.getValue().anchorEntity;
 			if (!anchor.isRemoved() || anchor.level() != level) continue;
 			it.remove();
 			pendingPoses.remove(entry.getKey());
-			dropped = true;
-		}
-		if (dropped) {
-			noteDry();
-			noteWalkable();
+			unlist(entry.getKey(), entry.getValue());
 		}
 	}
 
@@ -587,7 +582,7 @@ public final class StructureRegistry implements StructureApi {
 		StructureState state = structures.get(structureId);
 		if (state == null || state.walkable == walkable) return;
 		state.walkable = walkable;
-		noteWalkable();
+		list(this.walkable, structureId, state, walkable);
 
 		SetStructureWalkableS2C packet = new SetStructureWalkableS2C(structureId, walkable);
 		for (ServerPlayer player : PlayerLookup.tracking(state.anchorEntity)) {
@@ -602,7 +597,7 @@ public final class StructureRegistry implements StructureApi {
 		StructureState state = structures.get(structureId);
 		if (state == null) return;
 		state.dry = new DryCells(cells);
-		noteDry();
+		list(dry, structureId, state, !state.dry.isEmpty());
 
 		SetStructureDryS2C packet = dryPacket(structureId, state.dry);
 		for (ServerPlayer player : PlayerLookup.tracking(state.anchorEntity)) {
@@ -651,8 +646,7 @@ public final class StructureRegistry implements StructureApi {
 		StructureState state = structures.remove(structureId);
 		if (state == null) return;
 		pendingPoses.remove(structureId);
-		if (!state.dry.isEmpty()) noteDry();
-		if (state.walkable) noteWalkable();
+		unlist(structureId, state);
 
 		broadcastToTrackers(state.anchorEntity, new DespawnStructureS2C(structureId));
 	}
@@ -661,23 +655,24 @@ public final class StructureRegistry implements StructureApi {
 	public void handleStartTracking(Entity entity, ServerPlayer player) {
 		if (entity instanceof ServerPlayer watched) sendStander(watched, player);
 		if (!PandoricalApi.hasCapability(player, Capabilities.STRUCTURES)) return;
-		for (Map.Entry<String, StructureState> entry : structures.entrySet()) {
-			if (entry.getValue().anchorEntity == entity) {
-				ServerPlayNetworking.send(player, buildSpawnPacket(entry.getKey(), entry.getValue()));
-				if (!entry.getValue().drawings.isEmpty() && PandoricalApi.hasCapability(player, Capabilities.STRUCTURE_CELLS)) {
-					new DrawingPackets(entry.getKey(), entry.getValue().drawings).send(player);
+		for (String structureId : byAnchor.getOrDefault(entity, Set.of())) {
+			StructureState state = structures.get(structureId);
+			if (state != null && state.anchorEntity == entity) {
+				ServerPlayNetworking.send(player, buildSpawnPacket(structureId, state));
+				if (!state.drawings.isEmpty() && PandoricalApi.hasCapability(player, Capabilities.STRUCTURE_CELLS)) {
+					new DrawingPackets(structureId, state.drawings).send(player);
 				}
-				if (entry.getValue().walkable && PandoricalApi.hasCapability(player, Capabilities.WALKABLE_STRUCTURES)) {
-					ServerPlayNetworking.send(player, new SetStructureWalkableS2C(entry.getKey(), true));
+				if (state.walkable && PandoricalApi.hasCapability(player, Capabilities.WALKABLE_STRUCTURES)) {
+					ServerPlayNetworking.send(player, new SetStructureWalkableS2C(structureId, true));
 				}
-				if (!entry.getValue().dry.isEmpty() && PandoricalApi.hasCapability(player, Capabilities.DRY_STRUCTURES)) {
-					ServerPlayNetworking.send(player, dryPacket(entry.getKey(), entry.getValue().dry));
+				if (!state.dry.isEmpty() && PandoricalApi.hasCapability(player, Capabilities.DRY_STRUCTURES)) {
+					ServerPlayNetworking.send(player, dryPacket(structureId, state.dry));
 				}
-				if (entry.getValue().scale != 1.0F && PandoricalApi.hasCapability(player, Capabilities.SCALED_STRUCTURES)) {
-					ServerPlayNetworking.send(player, new justfatlard.pandorical.protocol.SetStructureScaleS2C(entry.getKey(), entry.getValue().scale));
+				if (state.scale != 1.0F && PandoricalApi.hasCapability(player, Capabilities.SCALED_STRUCTURES)) {
+					ServerPlayNetworking.send(player, new justfatlard.pandorical.protocol.SetStructureScaleS2C(structureId, state.scale));
 				}
-				if (entry.getValue().textureSpan != 1 && ServerPlayNetworking.canSend(player, SetStructureTextureSpanS2C.TYPE)) {
-					ServerPlayNetworking.send(player, new SetStructureTextureSpanS2C(entry.getKey(), entry.getValue().textureSpan));
+				if (state.textureSpan != 1 && ServerPlayNetworking.canSend(player, SetStructureTextureSpanS2C.TYPE)) {
+					ServerPlayNetworking.send(player, new SetStructureTextureSpanS2C(structureId, state.textureSpan));
 				}
 			}
 		}
@@ -686,9 +681,10 @@ public final class StructureRegistry implements StructureApi {
 	/** @hidden */
 	public void handleStopTracking(Entity entity, ServerPlayer player) {
 		if (!PandoricalApi.isAvailable(player)) return;
-		for (Map.Entry<String, StructureState> entry : structures.entrySet()) {
-			if (entry.getValue().anchorEntity == entity) {
-				ServerPlayNetworking.send(player, new DespawnStructureS2C(entry.getKey()));
+		for (String structureId : byAnchor.getOrDefault(entity, Set.of())) {
+			StructureState state = structures.get(structureId);
+			if (state != null && state.anchorEntity == entity) {
+				ServerPlayNetworking.send(player, new DespawnStructureS2C(structureId));
 			}
 		}
 	}
