@@ -1,6 +1,7 @@
 package justfatlard.pandorical.client.component;
 
 import justfatlard.pandorical.protocol.ComponentDef;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import justfatlard.pandorical.client.hint.InputHints;
 import net.minecraft.locale.Language;
@@ -76,7 +77,7 @@ public class TextComponent extends AbstractComponent {
 
     private void renderWrapped(GuiGraphicsExtractor graphics, int renderColor) {
         if (cachedLines == null) {
-            cachedLines = wrapText(displayText, wrapWidth);
+            cachedLines = wrapText(context.font(), displayText, wrapWidth);
             if (maxLines > 0 && cachedLines.size() > maxLines) {
                 cachedLines = new ArrayList<>(cachedLines.subList(0, maxLines));
                 cachedLines.set(maxLines - 1, ellipsise(cachedLines.get(maxLines - 1)));
@@ -100,26 +101,22 @@ public class TextComponent extends AbstractComponent {
         return trimmed + ELLIPSIS;
     }
 
-    private List<String> wrapText(String text, int maxWidth) {
+    /** Broken where the text breaks its own lines, and at spaces where a line is too wide. The font draws a line break as a glyph. */
+    public static List<String> wrapText(Font font, String text, int maxWidth) {
         List<String> lines = new ArrayList<>();
-        String[] words = text.split(" ");
-        StringBuilder currentLine = new StringBuilder();
-
-        for (String word : words) {
-            String testLine = currentLine.isEmpty() ? word : currentLine + " " + word;
-            if (context.font().width(testLine) <= maxWidth) {
-                if (!currentLine.isEmpty()) currentLine.append(" ");
-                currentLine.append(word);
-            } else {
-                if (!currentLine.isEmpty()) {
-                    lines.add(currentLine.toString());
-                    currentLine = new StringBuilder(word);
+        for (String written : text.stripTrailing().split("\\R", -1)) {
+            StringBuilder line = new StringBuilder();
+            for (String word : written.split(" ")) {
+                String longer = line.isEmpty() ? word : line + " " + word;
+                if (!line.isEmpty() && font.width(longer) > maxWidth) {
+                    lines.add(line.toString());
+                    line = new StringBuilder(word);
                 } else {
-                    lines.add(word);
+                    line = new StringBuilder(longer);
                 }
             }
+            lines.add(line.toString());
         }
-        if (!currentLine.isEmpty()) lines.add(currentLine.toString());
         return lines;
     }
 }

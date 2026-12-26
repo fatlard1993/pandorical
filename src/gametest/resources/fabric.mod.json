@@ -117,7 +117,8 @@
 			"justfatlard.pandorical.gametest.MenuKeyHeld",
 			"justfatlard.pandorical.gametest.MouseButtonsBind",
 			"justfatlard.pandorical.gametest.EnterSubmits",
-			"justfatlard.pandorical.gametest.GiftsAsTheGames"
+			"justfatlard.pandorical.gametest.GiftsAsTheGames",
+			"justfatlard.pandorical.gametest.LinesBreakWhereWritten"
 		]
 	},
 	"depends": {
