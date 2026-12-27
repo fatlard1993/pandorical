@@ -472,6 +472,7 @@ public final class StructureMesh implements AutoCloseable {
 	private static final class Sink implements BlockQuadOutput {
 		final BufferBuilder solid;
 		final BufferBuilder cutout;
+		private final VertexConsumer solidCorners, cutoutCorners;
 		final Translucent translucent = new Translucent();
 		private final float scale;
 		/** How many blocks one copy of a texture spans; 1 leaves every quad as it is. */
@@ -497,6 +498,8 @@ public final class StructureMesh implements AutoCloseable {
 		Sink(BufferBuilder solid, BufferBuilder cutout, float scale, int textureSpan, @Nullable WorldShade shade) {
 			this.solid = solid;
 			this.cutout = cutout;
+			this.solidCorners = new Corners(solid);
+			this.cutoutCorners = new Corners(cutout);
 			this.scale = scale;
 			this.textureSpan = textureSpan;
 			this.shade = shade;
@@ -524,8 +527,8 @@ public final class StructureMesh implements AutoCloseable {
 		public void put(float x, float y, float z, BakedQuad quad, QuadInstance instance) {
 			ChunkSectionLayer layer = opaque ? ChunkSectionLayer.SOLID : quad.materialInfo().layer();
 			VertexConsumer into = switch (layer) {
-				case SOLID -> solid;
-				case CUTOUT -> cutout;
+				case SOLID -> solidCorners;
+				case CUTOUT -> cutoutCorners;
 				case TRANSLUCENT -> translucent;
 			};
 			quads++;
@@ -556,8 +559,23 @@ public final class StructureMesh implements AutoCloseable {
 		}
 	}
 
+	/** Sodium's own way of writing a whole quad into a buffer drops each corner's brightness, so a corner is written at a time. */
+	private static final class Corners extends WholeVertices {
+		private final BufferBuilder into;
+
+		Corners(BufferBuilder into) {
+			this.into = into;
+		}
+
+		@Override
+		public void addVertex(float x, float y, float z, int color, float u, float v, int overlayCoords, int lightCoords,
+				float nx, float ny, float nz) {
+			into.addVertex(x, y, z, color, u, v, overlayCoords, lightCoords, nx, ny, nz);
+		}
+	}
+
 	/** Keeps translucent vertices to be handed over every frame; the block format carries no normal. */
-	private static final class Translucent implements VertexConsumer {
+	private static final class Translucent extends WholeVertices {
 		final FloatArrayList place = new FloatArrayList();
 		final IntArrayList shade = new IntArrayList();
 
@@ -572,8 +590,10 @@ public final class StructureMesh implements AutoCloseable {
 			shade.add(color);
 			shade.add(lightCoords);
 		}
+	}
 
-		// Only the whole-vertex call above is made, by putBakedQuad.
+	/** Takes only the whole-vertex call, the one putBakedQuad makes. */
+	private abstract static class WholeVertices implements VertexConsumer {
 		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
 			throw new UnsupportedOperationException("whole vertices only");
