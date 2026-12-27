@@ -1,5 +1,6 @@
 package justfatlard.pandorical.client.mixin;
 
+import justfatlard.pandorical.client.cells.LandCells;
 import justfatlard.pandorical.client.renderer.ClientBlockMarks;
 import justfatlard.pandorical.client.renderer.ClientBlockShapes;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -29,11 +30,13 @@ public abstract class ForgetChunkMixin {
 		long chunk = packet.pos().pack();
 		ClientBlockMarks.forgetChunk(dimension, chunk);
 		ClientBlockShapes.forgetChunk(dimension, chunk);
+		LandCells.forgetChunk(chunk);
 	}
 
 	@Inject(method = "handleRespawn", at = @At("TAIL"))
 	private void pandorical$forgetOnRespawn(ClientboundRespawnPacket packet, CallbackInfo ci) {
 		ClientBlockMarks.forgetWorlds();
 		ClientBlockShapes.forgetWorlds();
+		LandCells.forgetWorlds();
 	}
 }

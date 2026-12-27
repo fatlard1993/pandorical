@@ -444,6 +444,9 @@ public final class PandoricalApi {
     /** Shapes set position by position; see {@link BlockShapeApi}. */
     public static BlockShapeApi blockShapes() { return justfatlard.pandorical.push.BlockShapes.INSTANCE; }
 
+    /** Builds drawn inside blocks as part of the land; see {@link BlockCellsApi}. New in 15.63. */
+    public static BlockCellsApi blockCells() { return justfatlard.pandorical.push.BlockCells.INSTANCE; }
+
     /** What a block sounds and crumbles like, set position by position; see {@link BlockMaterialApi}. New in 15.30. */
     public static BlockMaterialApi blockMaterials() { return justfatlard.pandorical.push.BlockMaterials.INSTANCE; }
 

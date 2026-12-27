@@ -179,6 +179,14 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 			new justfatlard.pandorical.protocol.BlockShapesV2S2C(net.minecraft.resources.Identifier.parse("mymod:d"), 5L, false,
 				List.of(new justfatlard.pandorical.protocol.BlockShapesS2C.Entry(5L,
 					List.of(new justfatlard.pandorical.protocol.BlockShapesS2C.Box(0F, 0F, 0F, 1F, 0.5F, 1F)))))));
+		var design = java.util.UUID.fromString("01234567-89ab-cdef-0123-456789abcdef");
+		out.put("cell_designs", encode(justfatlard.pandorical.protocol.CellDesignsS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.CellDesignsS2C(List.of(new justfatlard.pandorical.protocol.CellDesignsS2C.Design(design, 2, 1,
+				List.of(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()), new byte[] {1, 0, 0, 1})))));
+		out.put("block_cells", encode(justfatlard.pandorical.protocol.BlockCellsS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.BlockCellsS2C(net.minecraft.resources.Identifier.parse("mymod:d"), 5L, false,
+				List.of(new justfatlard.pandorical.protocol.BlockCellsS2C.Entry(5L,
+					List.of(new justfatlard.pandorical.protocol.BlockCellsS2C.Stand(design, 0.5F, 3, 2)))))));
 		out.put("play_animation_v2", encode(justfatlard.pandorical.protocol.PlayAnimationV2S2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.PlayAnimationV2S2C(7, "mymod:wave", true, 1500L)));
 		out.put("display_spin", encode(justfatlard.pandorical.protocol.DisplaySpinS2C.STREAM_CODEC,

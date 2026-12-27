@@ -44,7 +44,20 @@ public final class TextureSpan {
 	 */
 	public static BakedQuad project(BakedQuad quad, @Nullable AABB within, int x, int y, int z, int span) {
 		if (span <= 1 || within == null) return quad;
-		Direction.Axis normal = quad.direction().getAxis();
+		Vector3fc[] at = new Vector3fc[4];
+		long[] uv = new long[4];
+		for (int i = 0; i < 4; i++) {
+			at[i] = quad.position(i);
+			uv[i] = quad.packedUV(i);
+		}
+		long[] packed = cut(quad.direction(), at, uv, quad.materialInfo().sprite(), within, x, y, z, span);
+		return packed == null ? quad : new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
+			packed[0], packed[1], packed[2], packed[3], quad.direction(), quad.materialInfo());
+	}
+
+	/** The packed texture coordinates of a quad with these corners cut across the span; null for one that is not a slice of its block. */
+	public static long @Nullable [] cut(Direction face, Vector3fc[] corners, long[] uvs, TextureAtlasSprite sprite, AABB within, int x, int y, int z, int span) {
+		Direction.Axis normal = face.getAxis();
 		// The two axes of the face, as (a, b), and which whole block of the span it is on along each.
 		Direction.Axis axisA = normal == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
 		Direction.Axis axisB = normal == Direction.Axis.Y ? Direction.Axis.Z : Direction.Axis.Y;
@@ -52,38 +65,37 @@ public final class TextureSpan {
 		int tileB = Math.floorMod(axisB.choose(x, y, z), span);
 
 		float[] a = new float[4], b = new float[4], s = new float[4], t = new float[4];
-		TextureAtlasSprite sprite = quad.materialInfo().sprite();
 		float u0 = sprite.getU0(), du = sprite.getU1() - u0, v0 = sprite.getV0(), dv = sprite.getV1() - v0;
-		if (Math.abs(du) < EPSILON || Math.abs(dv) < EPSILON) return quad;
-		float depth = coordinate(quad.position(0), normal);
+		if (Math.abs(du) < EPSILON || Math.abs(dv) < EPSILON) return null;
+		float depth = coordinate(corners[0], normal);
 		for (int i = 0; i < 4; i++) {
-			Vector3fc at = quad.position(i);
-			if (Math.abs(coordinate(at, normal) - depth) > EPSILON) return quad;
-			if (!within.contains(at.x(), at.y(), at.z())) return quad;
+			Vector3fc at = corners[i];
+			if (Math.abs(coordinate(at, normal) - depth) > EPSILON) return null;
+			if (!within.contains(at.x(), at.y(), at.z())) return null;
 			a[i] = coordinate(at, axisA);
 			b[i] = coordinate(at, axisB);
-			long uv = quad.packedUV(i);
+			long uv = uvs[i];
 			s[i] = (UVPair.unpackU(uv) - u0) / du;
 			t[i] = (UVPair.unpackV(uv) - v0) / dv;
 		}
-		if (!reachesAcross(a) && !reachesAcross(b)) return quad;
+		if (!reachesAcross(a) && !reachesAcross(b)) return null;
 
 		// The quad's mapping from the face to the sprite, (s, t) = origin + L (a, b), from three corners.
 		float a1 = a[1] - a[0], b1 = b[1] - b[0], a2 = a[2] - a[0], b2 = b[2] - b[0];
 		float det = a1 * b2 - a2 * b1;
-		if (Math.abs(det) < EPSILON) return quad;
+		if (Math.abs(det) < EPSILON) return null;
 		float s1 = s[1] - s[0], t1 = t[1] - t[0], s2 = s[2] - s[0], t2 = t[2] - t[0];
 		float lsa = (s1 * b2 - s2 * b1) / det, lsb = (s2 * a1 - s1 * a2) / det;
 		float lta = (t1 * b2 - t2 * b1) / det, ltb = (t2 * a1 - t1 * a2) / det;
 		// One pixel of the sprite to one of the block, square to the face: a turn or a mirror, nothing stretched.
-		if (!unitOrNone(lsa) || !unitOrNone(lsb) || !unitOrNone(lta) || !unitOrNone(ltb)) return quad;
-		if (Math.abs(Math.abs(lsa * ltb - lsb * lta) - 1) > 0.01F) return quad;
+		if (!unitOrNone(lsa) || !unitOrNone(lsb) || !unitOrNone(lta) || !unitOrNone(ltb)) return null;
+		if (Math.abs(Math.abs(lsa * ltb - lsb * lta) - 1) > 0.01F) return null;
 		float originS = s[0] - lsa * a[0] - lsb * b[0];
 		float originT = t[0] - lta * a[0] - ltb * b[0];
 		// The block's corner on a corner of the sprite, so the whole face is the whole sprite.
-		if (!corner(originS) || !corner(originT)) return quad;
+		if (!corner(originS) || !corner(originT)) return null;
 		// The fourth corner on the same mapping, so it is a rectangle mapped as one.
-		if (Math.abs(originS + lsa * a[3] + lsb * b[3] - s[3]) > 0.01F || Math.abs(originT + lta * a[3] + ltb * b[3] - t[3]) > 0.01F) return quad;
+		if (Math.abs(originS + lsa * a[3] + lsb * b[3] - s[3]) > 0.01F || Math.abs(originT + lta * a[3] + ltb * b[3] - t[3]) > 0.01F) return null;
 
 		long[] packed = new long[4];
 		for (int i = 0; i < 4; i++) {
@@ -91,8 +103,7 @@ public final class TextureSpan {
 			float ns = originS + lsa * na + lsb * nb, nt = originT + lta * na + ltb * nb;
 			packed[i] = UVPair.pack(u0 + ns * du, v0 + nt * dv);
 		}
-		return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
-			packed[0], packed[1], packed[2], packed[3], quad.direction(), quad.materialInfo());
+		return packed;
 	}
 
 	private static float coordinate(Vector3fc at, Direction.Axis axis) {

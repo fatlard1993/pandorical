@@ -95,7 +95,7 @@ before anything else.
 `screens` · `content` · `camera` · `hud` · `structures` · `entity_overlays` ·
 `chest_overlays` · `keybinds` · `hud_elements` · `skins` · `render_policy` ·
 `animations` · `mount_policy` · `walkable_structures` · `dry_structures` ·
-`scaled_structures` · `block_shapes` · `block_materials` · `structure_cells` · `declared_motion`
+`scaled_structures` · `block_shapes` · `block_materials` · `structure_cells` · `declared_motion` · `block_cells`
 
 Pass the constant, `hasCapability(player, Capabilities.SCREENS)`, and a typo is a compile
 error. `hasCapability(player, "blockTints")` returns false forever, because `blockTints` is an
@@ -2386,11 +2386,11 @@ one.
 
 `structures`, `blockShapes`, `blockMaterials`, `playerInventory`, `blockTints` and built-in entity
 renderers work the same way, through `PandoricalApi`; read the javadoc on `StructureApi`,
-`BlockShapeApi`, `BlockMaterialApi`, `PlayerInventoryApi`, `BlockTintApi` and
+`BlockCellsApi`, `BlockShapeApi`, `BlockMaterialApi`, `PlayerInventoryApi`, `BlockTintApi` and
 `PandoricalApi#registerEntityRenderer` before wiring them up. Each carries a trap that nothing reports:
 
 - **Structure ids are unique server-wide**, and a structure not despawned leaks its state.
-- **Structures and block shapes are kept in memory only.** A server that stops forgets both, and
+- **Structures, block shapes and block cells are kept in memory only.** A server that stops forgets them, and
   nothing brings them back on its own. Rebuild a structure from `ServerEntityEvents.ENTITY_LOAD`
   on its anchor (which also fires the first time the anchor is added) and despawn it from
   `ENTITY_UNLOAD`; set a block's shape from whatever loads with it, and clear it when the block
@@ -2399,6 +2399,14 @@ renderers work the same way, through `PandoricalApi`; read the javadoc on `Struc
   one that rebuilds it as its anchor loads. A scaled structure is drawn scaled and nothing else:
   walking on it, using it and keeping it dry all take it at full size, so leave it neither walkable
   nor dry.
+- **A build that stands still belongs in the land, not on an anchor.** `blockCells().setCells(level,
+  pos, drawings)` (since 15.63.0) draws builds cut into cells inside one block of your mod's as part
+  of the chunk's own mesh, so a crowd of them costs no entity, no tick and no draw each; hundreds in
+  view as structures cost most of a frame. The block's render shape has to be `MODEL`, with an empty
+  model if the build is all there is to see. Set them as the block loads and clear them as it goes,
+  like a shape. Each change builds that part of the chunk again on every client that has it, so keep
+  one that changes every few ticks a structure, and show a player without the `block_cells`
+  capability (`blockCells().draws(player)`) a structure or displays instead.
 - **A block shape has to be answered by the server block too**, or the player rubber-bands: give
   the block `dynamicShape()` so its shape is not cached by state, answer `getShape` and
   `getCollisionShape` with the shape you set, and answer a player without the `block_shapes`

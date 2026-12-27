@@ -37,6 +37,8 @@ public final class Capabilities {
      * turns at that rate.
      */
     public static final String DECLARED_MOTION = "declared_motion";
+    /** The client draws builds in the chunk's own mesh; see {@link BlockCellsApi}. */
+    public static final String BLOCK_CELLS = "block_cells";
     /** The client holds keys for a screen through {@link ComponentType#KEYS}. */
     public static final String HELD_KEYS = "held_keys";
     /** The client draws a map from where {@link ComponentType#PROP_MAP_VIEW} says, with {@link ComponentType#PROP_MAP_SHEETS} beside it. */
@@ -59,13 +61,13 @@ public final class Capabilities {
     /** What a Pandorical client of this version declares. */
     public static final List<String> CLIENT = List.of(SCREENS, CONTENT, HUD, CAMERA, STRUCTURES, ENTITY_OVERLAYS,
         CHEST_OVERLAYS, KEYBINDS, HUD_ELEMENTS, SKINS, RENDER_POLICY, ANIMATIONS, MOUNT_POLICY, WALKABLE_STRUCTURES,
-        DRY_STRUCTURES, SCALED_STRUCTURES, BLOCK_SHAPES, BLOCK_MATERIALS, STRUCTURE_CELLS, DECLARED_MOTION, HELD_KEYS, MAP_SHEETS);
+        DRY_STRUCTURES, SCALED_STRUCTURES, BLOCK_SHAPES, BLOCK_MATERIALS, STRUCTURE_CELLS, DECLARED_MOTION, HELD_KEYS, MAP_SHEETS, BLOCK_CELLS);
 
     /** What a Pandorical server of this version announces. */
     public static final List<String> SERVER = List.of(SCREENS, CONTENT, CAMERA, HUD, STRUCTURES, ENTITY_OVERLAYS,
         CHEST_OVERLAYS, KEYBINDS, HUD_ELEMENTS, SKINS, RENDER_POLICY, ANIMATIONS, MOUNT_POLICY, Server.SETTINGS,
         Server.BLOCK_MARKS, WALKABLE_STRUCTURES, DRY_STRUCTURES, SCALED_STRUCTURES, BLOCK_SHAPES, BLOCK_MATERIALS,
-        STRUCTURE_CELLS, DECLARED_MOTION, HELD_KEYS, MAP_SHEETS);
+        STRUCTURE_CELLS, DECLARED_MOTION, HELD_KEYS, MAP_SHEETS, BLOCK_CELLS);
 
     /** True for a string only a server announces, which no client can ever declare. */
     static boolean isServerOnly(String capability) {

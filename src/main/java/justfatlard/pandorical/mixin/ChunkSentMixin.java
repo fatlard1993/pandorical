@@ -1,6 +1,7 @@
 package justfatlard.pandorical.mixin;
 
 import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.push.BlockCells;
 import justfatlard.pandorical.push.BlockShapes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.PlayerChunkSender;
@@ -19,5 +20,6 @@ public abstract class ChunkSentMixin {
 		long at = chunk.getPos().pack();
 		PandoricalApi.blockMarksImpl().sendChunk(connection.player, level, at);
 		BlockShapes.INSTANCE.sendChunk(connection.player, level, at);
+		BlockCells.INSTANCE.sendChunk(connection.player, level, at);
 	}
 }

@@ -527,6 +527,12 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.BlockShapesV2S2C.TYPE,
             justfatlard.pandorical.protocol.BlockShapesV2S2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.CellDesignsS2C.TYPE,
+            justfatlard.pandorical.protocol.CellDesignsS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.BlockCellsS2C.TYPE,
+            justfatlard.pandorical.protocol.BlockCellsS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
             justfatlard.pandorical.protocol.BlockMaterialsS2C.TYPE,
             justfatlard.pandorical.protocol.BlockMaterialsS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(EntityOverlayS2C.TYPE, EntityOverlayS2C.STREAM_CODEC);
@@ -856,6 +862,7 @@ public class Pandorical implements ModInitializer {
             clearOnStop("block entries", PandoricalApi.contentRegistry()::forgetBlockEntries);
             clearOnStop("block marks", PandoricalApi.blockMarksImpl()::clear);
             clearOnStop("block shapes", justfatlard.pandorical.push.BlockShapes.INSTANCE::clear);
+            clearOnStop("block cells", justfatlard.pandorical.push.BlockCells.INSTANCE::clear);
             clearOnStop("block materials", justfatlard.pandorical.push.BlockMaterials.INSTANCE::clear);
             clearOnStop("structures", PandoricalApi.structuresImpl()::clear);
             clearOnStop("pictures", PictureRegistry.INSTANCE::forgetAll);
@@ -965,6 +972,7 @@ public class Pandorical implements ModInitializer {
             ClientMods.forget(handler.player);
             Viewports.forget(handler.player);
             justfatlard.pandorical.structure.StructureRegistry.INSTANCE.forgetStander(handler.player);
+            justfatlard.pandorical.push.BlockCells.INSTANCE.forget(handler.player);
             notUnderstood.remove(handler.player.getUUID());
         });
 
@@ -975,6 +983,9 @@ public class Pandorical implements ModInitializer {
         PandoricalApi.onPlayerReady(player -> justfatlard.pandorical.push.BlockShapes.INSTANCE.sendAll(player));
         ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
             (player, origin, destination) -> justfatlard.pandorical.push.BlockShapes.INSTANCE.sendAll(player));
+        PandoricalApi.onPlayerReady(player -> justfatlard.pandorical.push.BlockCells.INSTANCE.sendAll(player));
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
+            (player, origin, destination) -> justfatlard.pandorical.push.BlockCells.INSTANCE.sendAll(player));
         PandoricalApi.onPlayerReady(player -> justfatlard.pandorical.push.BlockMaterials.INSTANCE.sendAll(player));
         ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
             (player, origin, destination) -> justfatlard.pandorical.push.BlockMaterials.INSTANCE.sendAll(player));

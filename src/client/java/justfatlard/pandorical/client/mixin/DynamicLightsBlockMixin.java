@@ -1,6 +1,7 @@
 package justfatlard.pandorical.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import justfatlard.pandorical.client.cells.CellsView;
 import justfatlard.pandorical.client.render.DynamicLights;
 import justfatlard.pandorical.client.structure.StructureMeshView;
 import net.minecraft.core.BlockPos;
@@ -23,7 +24,7 @@ public abstract class DynamicLightsBlockMixin {
 		at = @At("RETURN"))
 	private static int pandorical$addDynamicLight(int packed, LightCoordsUtil.BrightnessGetter getter,
 			BlockAndLightGetter level, BlockState state, BlockPos pos) {
-		if (packed == LightCoordsUtil.FULL_BRIGHT || !DynamicLights.active()) return packed;
+		if (packed == LightCoordsUtil.FULL_BRIGHT || !DynamicLights.active() || level instanceof CellsView) return packed;
 		int dynamic = DynamicLights.levelAt(level instanceof StructureMeshView structure ? structure.world(pos) : pos);
 		return dynamic > LightCoordsUtil.block(packed) ? LightCoordsUtil.withBlock(packed, dynamic) : packed;
 	}

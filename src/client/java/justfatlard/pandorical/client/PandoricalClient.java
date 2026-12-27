@@ -167,6 +167,7 @@ public class PandoricalClient implements ClientModInitializer {
         }
         justfatlard.pandorical.client.renderer.TintHiding.init();
         if (!skipped("leafculling")) LeafCulling.init();
+        justfatlard.pandorical.client.cells.LandModel.init();
 
         if (!skipped("suppressor")) VanillaHudElementSuppressor.init();
 
@@ -388,9 +389,17 @@ public class PandoricalClient implements ClientModInitializer {
             // In order with the chunk packets, as block_marks_v3.
             justfatlard.pandorical.protocol.BlockShapesV2S2C.TYPE, (payload, context) ->
                 justfatlard.pandorical.client.renderer.ClientBlockShapes.apply(payload));
+        ClientPlayNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.CellDesignsS2C.TYPE, (payload, context) ->
+                justfatlard.pandorical.client.cells.LandCells.apply(payload));
+        ClientPlayNetworking.registerGlobalReceiver(
+            // In order with the chunk packets, as block_shapes_v2.
+            justfatlard.pandorical.protocol.BlockCellsS2C.TYPE, (payload, context) ->
+                justfatlard.pandorical.client.cells.LandCells.apply(payload));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
             ClientBlockMarks.forgetWorlds();
             justfatlard.pandorical.client.renderer.ClientBlockShapes.forgetWorlds();
+            justfatlard.pandorical.client.cells.LandCells.forgetWorlds();
         });
         ClientPlayNetworking.registerGlobalReceiver(
             justfatlard.pandorical.protocol.BlockMaterialsS2C.TYPE, (payload, context) ->
@@ -736,6 +745,7 @@ public class PandoricalClient implements ClientModInitializer {
         ViewportReporter.clear();
         ClientBlockMarks.clear();
         justfatlard.pandorical.client.renderer.ClientBlockShapes.clear();
+        justfatlard.pandorical.client.cells.LandCells.clear();
         justfatlard.pandorical.client.renderer.ClientBlockMaterials.clear();
         // Server state, and no use on the next one: left behind, it showed through as another
         // server's decals and painted blocks.

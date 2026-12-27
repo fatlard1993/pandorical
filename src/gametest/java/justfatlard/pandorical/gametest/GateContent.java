@@ -29,10 +29,14 @@ import java.util.Optional;
  */
 public final class GateContent implements ModInitializer {
 	static final String BLOCK_ID = "pandorical-gametest:gate_block";
+	/** Drawn as nothing by its own model. */
+	static final String HOLLOW_ID = "pandorical-gametest:hollow_block";
 	/** Sounds of wool when soft and copper when not, standing in as oak planks: for {@code StandInsSoundTrue}. */
 	static final String MUFFLED_ID = "pandorical-gametest:muffled_block";
 	/** A whole block by its outline that lets the sky down through it: for {@code StandInsLetTheSkyIn}. */
 	static final String CLEAR_ID = "pandorical-gametest:clear_block";
+	/** Whether the hollow block lets the sky through whole, as a stair does, or takes a level of it, as leaves do. */
+	static final BooleanProperty CLEAR = BooleanProperty.create("clear");
 	static final BooleanProperty SOFT = BooleanProperty.create("soft");
 	static final Identifier POCKET = Identifier.fromNamespaceAndPath("pandorical-gametest", "pocket");
 	static final Identifier BLOB_ID = Identifier.fromNamespaceAndPath("pandorical-gametest", "blob");
@@ -49,6 +53,10 @@ public final class GateContent implements ModInitializer {
 		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, Identifier.parse(BLOCK_ID));
 		Registry.register(BuiltInRegistries.BLOCK, key, new Block(BlockBehaviour.Properties.of().setId(key)));
 		PandoricalApi.content().registerBlock(BLOCK_ID, new BlockRegistration());
+
+		ResourceKey<Block> hollow = ResourceKey.create(Registries.BLOCK, Identifier.parse(HOLLOW_ID));
+		Registry.register(BuiltInRegistries.BLOCK, hollow, new HollowBlock(BlockBehaviour.Properties.of().noOcclusion().setId(hollow)));
+		PandoricalApi.content().registerBlock(HOLLOW_ID, new BlockRegistration());
 
 		ResourceKey<Block> muffled = ResourceKey.create(Registries.BLOCK, Identifier.parse(MUFFLED_ID));
 		Registry.register(BuiltInRegistries.BLOCK, muffled, new MuffledBlock(BlockBehaviour.Properties.of()
@@ -101,6 +109,23 @@ public final class GateContent implements ModInitializer {
 		@Override
 		protected Optional<ResourceKey<BlockSoundSet>> getSounds(BlockState state) {
 			return state.getValue(SOFT) ? Optional.of(BlockSoundSets.WOOL) : super.getSounds(state);
+		}
+	}
+
+	private static final class HollowBlock extends Block {
+		HollowBlock(Properties properties) {
+			super(properties);
+			registerDefaultState(stateDefinition.any().setValue(CLEAR, false));
+		}
+
+		@Override
+		protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+			builder.add(CLEAR);
+		}
+
+		@Override
+		protected boolean propagatesSkylightDown(BlockState state) {
+			return state.getValue(CLEAR);
 		}
 	}
 }
