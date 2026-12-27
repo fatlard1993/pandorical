@@ -6,6 +6,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 
@@ -88,8 +89,10 @@ public final class ClientBlockMarks {
     /** The block did not change, but what is drawn for it did. */
     private static void dirty(Minecraft client, Identifier dimension, long at) {
         if (client.level == null || !client.level.dimension().identifier().equals(dimension)) return;
-        BlockPos pos = BlockPos.of(at);
-        client.level.setBlocksDirty(pos, client.level.getBlockState(pos), client.level.getBlockState(pos));
+        int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
+        // Not setBlocksDirty, which draws nothing again for a block whose state is the same.
+        client.level.setSectionRangeDirty(SectionPos.blockToSectionCoord(x - 1), SectionPos.blockToSectionCoord(y - 1), SectionPos.blockToSectionCoord(z - 1),
+            SectionPos.blockToSectionCoord(x + 1), SectionPos.blockToSectionCoord(y + 1), SectionPos.blockToSectionCoord(z + 1));
     }
 
     public static void clear() {
