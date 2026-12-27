@@ -41,9 +41,10 @@ public final class BlockShapes implements BlockShapeApi {
 				(float) box.maxX, (float) box.maxY, (float) box.maxZ));
 		}
 		long chunk = ChunkPos.pack(pos);
-		shapes.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>())
+		List<BlockShapesS2C.Box> was = shapes.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>())
 			.computeIfAbsent(chunk, k -> new ConcurrentHashMap<>())
 			.put(pos.asLong(), List.copyOf(wire));
+		if (wire.equals(was)) return;
 		tell(level, chunk, List.of(new BlockShapesS2C.Entry(pos.asLong(), wire)));
 	}
 
