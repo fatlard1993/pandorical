@@ -8,15 +8,20 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The shapes the server has set by position, built once into shapes as they arrive. Asked from
@@ -31,6 +36,11 @@ public final class ClientBlockShapes {
     private static final Map<Identifier, Long2ObjectOpenHashMap<Long2ObjectOpenHashMap<VoxelShape>>> shapes = new HashMap<>();
     /** Whether any shape is set anywhere; read without a lock on every shape asked for. */
     public static volatile boolean any;
+    /**
+     * Where the shape set is less than a whole block. Chunks are drawn on threads of their own, which
+     * cannot ask {@link #at}, and need only this of a shape: whether it shadows the blocks beside it.
+     */
+    private static final Set<Long> open = ConcurrentHashMap.newKeySet();
     /** The server speaks chunk by chunk, and says a chunk's shapes again whenever it sends the chunk. */
     private static boolean byChunk;
 
@@ -39,9 +49,10 @@ public final class ClientBlockShapes {
         if (payload.replace()) {
             // The server only ever speaks of the world the player is in: what it held for any
             // world, this one included, is out of date, and its old positions' outlines with it.
-            var before = shapes.get(payload.dimension());
             shapes.clear();
-            if (before != null) for (var inChunk : before.values()) for (long pos : inChunk.keySet()) dirty(client, payload.dimension(), pos);
+            Set<Long> kept = new HashSet<>();
+            for (BlockShapesS2C.Entry entry : payload.entries()) kept.add(entry.pos());
+            for (long pos : List.copyOf(open)) if (!kept.contains(pos)) shadow(client, payload.dimension(), pos, true);
         }
         add(client, payload.dimension(), payload.entries());
     }
@@ -53,7 +64,11 @@ public final class ClientBlockShapes {
         if (payload.replace()) {
             var level = shapes.get(payload.dimension());
             var before = level == null ? null : level.remove(payload.chunk());
-            if (before != null) for (long pos : before.keySet()) dirty(client, payload.dimension(), pos);
+            if (before != null) {
+                // Those said again are left to add: taken away in between, a chunk drawn then would shadow them.
+                for (BlockShapesS2C.Entry entry : payload.entries()) before.remove(entry.pos());
+                for (long pos : before.keySet()) shadow(client, payload.dimension(), pos, true);
+            }
         }
         add(client, payload.dimension(), payload.entries());
     }
@@ -63,6 +78,7 @@ public final class ClientBlockShapes {
         for (BlockShapesS2C.Entry entry : entries) {
             long chunk = ChunkPos.pack(BlockPos.of(entry.pos()));
             if (entry.boxes().isEmpty()) {
+                shadow(client, dimension, entry.pos(), true);
                 var inChunk = level.get(chunk);
                 if (inChunk != null) {
                     inChunk.remove(entry.pos());
@@ -71,9 +87,10 @@ public final class ClientBlockShapes {
             } else {
                 List<AABB> boxes = new ArrayList<>(entry.boxes().size());
                 for (BlockShapesS2C.Box box : entry.boxes()) boxes.add(new AABB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
-                level.computeIfAbsent(chunk, k -> new Long2ObjectOpenHashMap<>()).put(entry.pos(), BoxShapes.union(boxes));
+                VoxelShape shape = BoxShapes.union(boxes);
+                level.computeIfAbsent(chunk, k -> new Long2ObjectOpenHashMap<>()).put(entry.pos(), shape);
+                shadow(client, dimension, entry.pos(), Block.isShapeFullBlock(shape));
             }
-            dirty(client, dimension, entry.pos());
         }
         settle();
     }
@@ -82,13 +99,17 @@ public final class ClientBlockShapes {
     public static void forgetChunk(Identifier dimension, long chunk) {
         if (!byChunk) return;
         var level = shapes.get(dimension);
-        if (level != null && level.remove(chunk) != null) settle();
+        var gone = level == null ? null : level.remove(chunk);
+        if (gone == null) return;
+        open.removeAll(gone.keySet());
+        settle();
     }
 
     /** The client changed world: every chunk comes again, with its shapes, from a server that speaks by chunk. */
     public static void forgetWorlds() {
         if (!byChunk) return;
         shapes.clear();
+        open.clear();
         any = false;
     }
 
@@ -97,17 +118,28 @@ public final class ClientBlockShapes {
         any = !shapes.isEmpty();
     }
 
-    /** Its outline changed, though the block did not. */
-    private static void dirty(Minecraft client, Identifier dimension, long at) {
+    /**
+     * Whether the block here shadows those beside it, as its state says, and them drawn again if that
+     * changed. The game's own setBlocksDirty draws nothing again for a block whose state is the same.
+     */
+    private static void shadow(Minecraft client, Identifier dimension, long at, boolean shadows) {
+        if (!(shadows ? open.remove(at) : open.add(at))) return;
         if (client.level == null || !client.level.dimension().identifier().equals(dimension)) return;
-        BlockPos pos = BlockPos.of(at);
-        client.level.setBlocksDirty(pos, client.level.getBlockState(pos), client.level.getBlockState(pos));
+        int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
+        client.level.setSectionRangeDirty(SectionPos.blockToSectionCoord(x - 1), SectionPos.blockToSectionCoord(y - 1), SectionPos.blockToSectionCoord(z - 1),
+            SectionPos.blockToSectionCoord(x + 1), SectionPos.blockToSectionCoord(y + 1), SectionPos.blockToSectionCoord(z + 1));
     }
 
     public static void clear() {
         shapes.clear();
+        open.clear();
         any = false;
         byChunk = false;
+    }
+
+    /** Whether this position has a shape set that is less than a whole block; from any thread. */
+    public static boolean open(BlockPos pos) {
+        return any && open.contains(pos.asLong());
     }
 
     /** The shape set for this position in the world the client is in, or null; only on the client's own thread. */
