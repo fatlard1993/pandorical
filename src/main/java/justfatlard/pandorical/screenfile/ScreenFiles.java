@@ -36,7 +36,7 @@ public final class ScreenFiles implements ScreenFileApi {
     private static final String FOLDER = "pandorical/screens";
     /** Kinds a data screen can hold: every one but those that need a container behind them. */
     private static final Set<String> TYPES = Set.of("panel", "scroll_panel", "text", "button", "text_input", "sprite",
-        "item_icon", "map", "radar", "particle_burst", "dial", "pixel_canvas", "player_face", "keys");
+        "item_icon", "map", "radar", "particle_burst", "dial", "pixel_canvas", "player_face", "keys", "item_view");
 
     /** A screen as written: its size, its title, its components, and which of them are buttons. */
     public record Written(int width, int height, String title, List<ComponentDef> components, Set<String> buttons) {}

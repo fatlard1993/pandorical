@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 
 public class ItemIconComponent extends AbstractComponent {
-    private ItemStack stack = ItemStack.EMPTY;
+    protected ItemStack stack = ItemStack.EMPTY;
 
     @Override
     public void init(ComponentDef def, ComponentContext context) {

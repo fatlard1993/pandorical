@@ -254,7 +254,7 @@ Screens and HUD overlays are composed from these component types:
 
 `panel` · `scroll_panel` · `text` · `button` · `text_input` · `sprite` · `item_slot` ·
 `item_icon` · `inventory_grid` · `map` · `radar` · `particle_burst` · `dial` · `pixel_canvas` ·
-`player_face` · `keys`
+`player_face` · `keys` · `item_view`
 
 `ScreenBuilder` and `HudBuilder` carry shorthand for the ones used most. The rest,
 `text_input` and `item_slot` among them, are built with `ComponentBuilder` and passed to
@@ -584,6 +584,21 @@ packed. A client older than 15.35 ignores it and draws the plain item, and so do
 cannot read it. Components too large for one prop (32767 characters, packed) come back empty
 rather than failing to send. Send only what the player may see: a shulker box's contents ride
 along if you pack its stack. New in 15.35.
+
+### An item to look at from every side
+
+`item_view` takes the same `item_id` and `item_components` as `item_icon` and draws the item in the
+round, as large as its bounds hold and sharp at any size: a build, a prize, whatever is worth more
+than sixteen pixels. It turns slowly on its own; a player drags to turn it by hand, and it stays as
+they left it. `turns` set to `false` starts it still. New in 15.61; name `item_icon` as its
+`fallback`, which draws the same stack small on an older client.
+
+```java
+new ComponentBuilder("preview", ComponentType.ITEM_VIEW).bounds(x, y, 110, 110)
+    .prop(ComponentType.PROP_ITEM_ID, "mymod:thing")
+    .prop(ComponentType.PROP_ITEM_COMPONENTS, ItemIcons.components(stack, registries))
+    .prop(ComponentType.PROP_FALLBACK, ComponentType.ITEM_ICON)
+```
 
 ### Item models only Pandorical can draw
 

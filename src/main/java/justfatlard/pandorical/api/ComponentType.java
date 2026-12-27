@@ -67,6 +67,15 @@ public final class ComponentType {
     /** Player face: the player's UUID. */
     public static final String PROP_PLAYER = "player";
     /**
+     * One item drawn in the round, as large as its bounds hold, for looking at rather than picking
+     * out. It turns slowly; dragging turns it by hand and leaves it there, and a click stops it or
+     * sets it off again. Takes {@link #PROP_ITEM_ID} and {@link #PROP_ITEM_COMPONENTS} as
+     * {@link #ITEM_ICON} does, which is the {@link #PROP_FALLBACK} for a client older than 15.61.
+     */
+    public static final String ITEM_VIEW = "item_view";
+    /** Item view: "false" for one that stands still until it is turned. Default true. */
+    public static final String PROP_TURNS = "turns";
+    /**
      * A grid of palette-coloured cells painted by hand: drag to lay the current ink under a square
      * brush, right-click to pick the colour under the pointer. See {@link PixelCanvas} for the
      * rule, the reports and the replies. Cells are drawn square, as large as fit, centred.
