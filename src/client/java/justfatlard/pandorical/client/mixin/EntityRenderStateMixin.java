@@ -11,7 +11,21 @@ import org.spongepowered.asm.mixin.Unique;
 @Mixin(EntityRenderState.class)
 public class EntityRenderStateMixin implements OverlayTextureHolder,
 		AnimationHolder, justfatlard.pandorical.client.renderer.EntityModelHolder,
-		justfatlard.pandorical.client.renderer.OrientationHolder {
+		justfatlard.pandorical.client.renderer.OrientationHolder,
+		justfatlard.pandorical.client.body.RagdollHolder {
+
+	@Unique
+	private justfatlard.pandorical.client.body.Ragdolls.Drawn pandorical$ragdoll;
+
+	@Override
+	public void pandorical$setRagdoll(justfatlard.pandorical.client.body.Ragdolls.Drawn drawn) {
+		this.pandorical$ragdoll = drawn;
+	}
+
+	@Override
+	public justfatlard.pandorical.client.body.Ragdolls.Drawn pandorical$getRagdoll() {
+		return this.pandorical$ragdoll;
+	}
 
 	@Unique
 	private org.joml.Quaternionfc pandorical$orientation;

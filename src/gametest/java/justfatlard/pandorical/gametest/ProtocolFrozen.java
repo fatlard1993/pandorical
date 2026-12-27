@@ -310,6 +310,12 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 		out.put("inventory_button_names", encode(justfatlard.pandorical.protocol.InventoryButtonNamesS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.InventoryButtonNamesS2C(List.of(
 				new justfatlard.pandorical.protocol.InventoryButtonNamesS2C.Name("mymod", "sort", "Sort")))));
+		net.minecraft.core.BlockPos grave = new net.minecraft.core.BlockPos(1, 64, -2);
+		out.put("ragdoll", encode(justfatlard.pandorical.protocol.RagdollS2C.STREAM_CODEC.mapStream(net.minecraft.network.FriendlyByteBuf::new),
+			new justfatlard.pandorical.protocol.RagdollS2C(7, new net.minecraft.world.phys.Vec3(0.25, 0.5, -0.25), Optional.of(grave),
+				Optional.of(new justfatlard.pandorical.protocol.RagdollS2C.Rest(9, new net.minecraft.world.phys.Vec3(1.5, 64, -1.5), 90F)))));
+		out.put("drawn_instead", encode(justfatlard.pandorical.protocol.DrawnInsteadS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.DrawnInsteadS2C(9, grave)));
 		return out;
 	}
 

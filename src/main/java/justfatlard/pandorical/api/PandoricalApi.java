@@ -401,6 +401,9 @@ public final class PandoricalApi {
     /** Entities drawn as another kind of mob, for a client that can. New in 15.45.1. */
     public static DisguiseApi disguises() { return justfatlard.pandorical.entitymodel.EntityDisguises.INSTANCE; }
 
+    /** A death drawn as a limp fall, and a figure drawn in place of a block, for a client that can. New in 15.61.0. */
+    public static BodyApi bodies() { return justfatlard.pandorical.body.Bodies.INSTANCE; }
+
     public static BlockTintApi blockTints() { return BLOCK_TINTS; }
 
     public static BlockMarkApi blockMarks() { return BLOCK_MARKS; }

@@ -5,6 +5,14 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.61.0": [
+      "A server can have the dead fall limp, tumbling the way they were knocked, instead of toppling over sideways.",
+      "Breaking a detailed miniature throws as many crumbs as any block, not thousands.",
+      "Screens can show an item in the round, large and turning, and turned by hand.",
+      "Miniatures and other carved blocks no longer cast a full block's shadow on the blocks touching them, plainest beside ones that give off light.",
+      "Doors cut loose, joined again or set to slide look it at once, instead of only when something beside them changes.",
+      "Miniatures and other small builds are no longer brighter than the blocks they are made of when Sodium is installed."
+    ],
     "15.60.3": [
       "Walking into view of detailed miniatures no longer holds your game up while their shapes are worked out."
     ],

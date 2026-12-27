@@ -20,5 +20,6 @@ public abstract class ModelFeatureRendererMixin {
 	private void pandorical$partTransforms(Model<?> model, Object state, Operation<Void> original) {
 		original.call(model, state);
 		ClientEntityModels.afterPose(model, state);
+		justfatlard.pandorical.client.body.Ragdolls.afterPose(model, state);
 	}
 }

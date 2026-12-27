@@ -118,6 +118,34 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
 	private void pandorical$poseForLayers(EntityModel<?> posed, Object state, Operation<Void> original) {
 		original.call(posed, state);
 		ClientEntityModels.afterPose(posed, state);
+		justfatlard.pandorical.client.body.Ragdolls.afterPose(posed, state);
+	}
+
+	/** A fading body, see-through by as much as is left of it. */
+	@WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;getModelTint(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;)I"))
+	private int pandorical$fade(LivingEntityRenderer<?, ?, ?> renderer, LivingEntityRenderState state, Operation<Integer> original) {
+		int tint = original.call(renderer, state);
+		var drawn = justfatlard.pandorical.client.body.Ragdolls.drawn(state);
+		return drawn == null || drawn.shown() >= 1F ? tint
+			: net.minecraft.util.ARGB.multiply(tint, net.minecraft.util.ARGB.colorFromFloat(drawn.shown(), 1F, 1F, 1F));
+	}
+
+	@WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;getRenderType(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;ZZZ)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
+	private net.minecraft.client.renderer.rendertype.RenderType pandorical$fadeThrough(LivingEntityRenderer<?, ?, ?> renderer, LivingEntityRenderState state,
+			boolean visible, boolean transparent, boolean glowing, Operation<net.minecraft.client.renderer.rendertype.RenderType> original) {
+		var drawn = justfatlard.pandorical.client.body.Ragdolls.drawn(state);
+		boolean through = drawn != null && drawn.shown() < 1F && visible;
+		return original.call(renderer, state, visible, transparent || through, glowing);
+	}
+
+	/** What it wore goes as the fade begins: it is drawn by layers that know no half. */
+	@WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;shouldRenderLayers(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;)Z"))
+	private boolean pandorical$fadeWithout(LivingEntityRenderer<?, ?, ?> renderer, LivingEntityRenderState state, Operation<Boolean> original) {
+		var drawn = justfatlard.pandorical.client.body.Ragdolls.drawn(state);
+		return (drawn == null || drawn.shown() >= 1F) && original.call(renderer, state);
 	}
 
 	@WrapOperation(method = "getRenderType", at = @At(value = "INVOKE",

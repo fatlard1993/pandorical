@@ -897,6 +897,31 @@ Kept, sent and dropped as entity models are: broadcast off tracking, kept by UUI
 so set it again when the entity loads. Sent only to clients that registered `pandorical:entity_disguise`.
 
 
+## Bodies
+
+A death drawn as a limp fall, and a figure drawn in place of a block, for clients with Pandorical
+15.61 or later:
+
+```java
+Vec3 push = PandoricalApi.bodies().push(dying, source);
+PandoricalApi.bodies().fall(dying, push, BodyApi.Landing.FADES);
+```
+
+Call `fall` as the entity dies (`ServerLivingEntityEvents.AFTER_DEATH` will do). Everybody tracking
+it, and the player themselves, is sent one message, and their client does the rest: the entity's own
+renderer draws it thrown over the world's blocks, its limbs hanging by the names the game gives a
+model's parts (`arm`, `leg`, `wing`, `tail`, `head` and the like). The dying entity is not drawn
+meanwhile. A client keeps at most 24 at once; the server keeps nothing.
+
+A `Landing` says what the fall comes to. `FADES` lies a moment and goes in a puff. `on(pos)` also holds
+back the drawing of a block the death put down, a grave say, until then. With a `figure`, the entity id
+of something lying in the sleeping pose, the fall ends in that pose and place, and the figure is not
+shown until it has.
+
+`drawnInstead(viewer, entityId, pos)` stops that viewer's client drawing the block entity at `pos` for
+as long as it has that entity. The block is still there to aim at and click. Tell each viewer again
+whenever they are sent the entity again.
+
 ## NPCs
 
 `PandoricalApi.npcs()` makes and finds non-player characters: somebody a mod can put in the world and count on finding there. An NPC is the game's mannequin made to walk, turn, talk and answer a click. It never despawns, takes no hurt but `/kill` and the void, cannot be shoved, and goes by a **handle** unique on the server, so a quest can send a player to one and know they will be there. Vanilla clients see a mannequin wearing its skin; Pandorical clients see its model or disguise too. [npcd](https://github.com/fatlard1993/npcd) is the in-game tool ops make and script them with; this is the code underneath.

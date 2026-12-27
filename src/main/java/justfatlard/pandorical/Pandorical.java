@@ -401,6 +401,7 @@ public class Pandorical implements ModInitializer {
         PictureRegistry.register();
         justfatlard.pandorical.entitymodel.EntityModelRegistry.register();
         justfatlard.pandorical.entitymodel.EntityDisguises.register();
+        justfatlard.pandorical.body.Bodies.register();
         justfatlard.pandorical.screenfile.ScreenFiles.register();
         justfatlard.pandorical.capture.Captures.register();
         MapReliefRegistry.register();
