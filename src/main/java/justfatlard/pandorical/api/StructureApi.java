@@ -117,9 +117,9 @@ public interface StructureApi {
      * of them, so a structure scaled to an eighth reads as one block carved to its shape, the way
      * a slab or a stair is cut from a full block's texture, rather than as many tiny blocks.
      *
-     * <p>Only faces that are a slice of their block take the span: cube faces, slabs, stairs,
-     * panes, carpets and their like. A face that is a picture of its own (a torch, a flower, a
-     * fence post) keeps its texture as it is. Sent to clients that read it; any other draws every
+     * <p>Only blocks that read as cut from a full one take the span, each on all its faces: cubes,
+     * slabs, stairs, fences, walls, glass panes and their like. A block whose textures are pictures
+     * of their own (a torch, a flower, iron bars, an anvil) keeps them as they are. Sent to clients that read it; any other draws every
      * block with its own textures. Like the scale, set it again after every {@link #spawn}.
      *
      * @param span at least 1
