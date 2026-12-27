@@ -281,12 +281,20 @@ public final class DynamicLights {
 		int listed = itemLevels().getInt(item);
 		if (listed > 0) return listed;
 		if (item instanceof BlockItem block) {
-			BlockState state = block.getBlock().defaultBlockState();
-			BlockItemStateProperties stored = stack.get(DataComponents.BLOCK_STATE);
-			if (stored != null && !stored.isEmpty()) state = stored.apply(state);
-			return state.getLightEmission();
+			return placed(stack, block).getLightEmission();
 		}
 		return 0;
+	}
+
+	private static BlockState placed(ItemStack stack, BlockItem block) {
+		BlockState state = block.getBlock().defaultBlockState();
+		BlockItemStateProperties stored = stack.get(DataComponents.BLOCK_STATE);
+		return stored == null || stored.isEmpty() ? state : stored.apply(state);
+	}
+
+	/** Whether this one gives light where others of its item give none, which nothing in its name or picture need say. */
+	public static boolean litUnlikeItsKind(ItemStack stack) {
+		return stack.getItem() instanceof BlockItem block && block.getBlock().defaultBlockState().getLightEmission() == 0 && placed(stack, block).getLightEmission() > 0;
 	}
 
 	/**

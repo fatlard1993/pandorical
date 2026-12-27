@@ -172,6 +172,9 @@ public class PandoricalClient implements ClientModInitializer {
 
         // ItemCountRendererMixin abbreviates the slot label of an oversized stack.
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+            if (justfatlard.pandorical.client.render.DynamicLights.litUnlikeItsKind(stack)) {
+                lines.add(Math.min(1, lines.size()), Component.translatableWithFallback("pandorical.gives_light", "Gives off light").withStyle(ChatFormatting.YELLOW));
+            }
             int count = stack.getCount();
             if (count >= 100) {
                 lines.add(Component.literal(
