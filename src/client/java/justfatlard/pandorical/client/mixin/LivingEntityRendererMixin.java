@@ -115,10 +115,12 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
 	/** Posed for the layers to read: with the part transforms on, so a held item finds the moved hand. */
 	@WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Ljava/lang/Object;)V"))
-	private void pandorical$poseForLayers(EntityModel<?> posed, Object state, Operation<Void> original) {
+	private void pandorical$poseForLayers(EntityModel<?> posed, Object state, Operation<Void> original,
+			@com.llamalad7.mixinextras.sugar.Local(argsOnly = true) PoseStack poseStack) {
 		original.call(posed, state);
 		ClientEntityModels.afterPose(posed, state);
 		justfatlard.pandorical.client.body.Ragdolls.afterPose(posed, state);
+		justfatlard.pandorical.client.body.Ragdolls.posed(posed, poseStack);
 	}
 
 	/** A fading body, see-through by as much as is left of it. */

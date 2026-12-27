@@ -89,6 +89,7 @@
 			"justfatlard.pandorical.gametest.NpcsFeelPowers",
 			"justfatlard.pandorical.gametest.NpcsCarryOver",
 			"justfatlard.pandorical.gametest.EntityBodies",
+			"justfatlard.pandorical.gametest.CreaturesMeasured",
 			"justfatlard.pandorical.gametest.KeysHeld",
 			"justfatlard.pandorical.gametest.KeyboardReachesComponents",
 			"justfatlard.pandorical.gametest.InventoryButtonsByKeys",

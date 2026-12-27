@@ -21,6 +21,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -55,7 +56,7 @@ public final class Ragdolls {
 	}
 
 	/** @param dying the very entity: a player who respawns has the same id, and is another */
-	private record Falling(LivingEntity dying, ClientLevel level, LivingEntityRenderState state, Ragdoll ragdoll, float height,
+	private record Falling(LivingEntity dying, ClientLevel level, LivingEntityRenderState state, Ragdoll ragdoll,
 		@Nullable BlockPos leaves, int figure) {}
 
 	private static final List<Falling> FALLING = new ArrayList<>();
@@ -124,23 +125,24 @@ public final class Ragdolls {
 		Vector3f size = new Vector3f(width * 0.85F, height, height > width * 1.5F ? width * 0.42F : width * 0.85F);
 		if (dying.hasPose(Pose.SLEEPING) || height < 0.3F) {
 			size.set(0.5F, 1.8F * dying.getScale(), 0.25F);
-			height = size.y;
 		}
+		BodyShape measured = measure(client, state);
+		BodyShape shape = measured != null ? measured : BodyShape.box(size);
 		Quaternionf turn = new Quaternionf().rotationY((float) Math.toRadians(180.0 - dying.yBodyRot));
-		Ragdoll.Rest rest = payload.rest().map(at -> rest(at, size.y)).orElse(null);
+		Ragdoll.Rest rest = payload.rest().map(at -> rest(at, shape.middle())).orElse(null);
 		Vec3 push = payload.push();
-		Ragdoll ragdoll = new Ragdoll(new Vector3d(dying.getX(), dying.getY() + 0.01, dying.getZ()), turn, size,
+		Ragdoll ragdoll = new Ragdoll(new Vector3d(dying.getX(), dying.getY() + 0.01, dying.getZ()), turn, shape,
 			new Vector3d(push.x, push.y, push.z), rest, payload.entityId() * 31L + 7L);
 		if (FALLING.size() >= MOST) FALLING.removeFirst();
-		FALLING.add(new Falling(dying, client.level, state, ragdoll, height,
+		FALLING.add(new Falling(dying, client.level, state, ragdoll,
 			payload.leaves().orElse(null), payload.rest().map(RagdollS2C.Rest::figureId).orElse(0)));
 	}
 
 	/** The turn the game's renderer gives an entity in the sleeping pose with no bed under it. */
-	static Ragdoll.Rest rest(RagdollS2C.Rest at, float height) {
+	static Ragdoll.Rest rest(RagdollS2C.Rest at, Vector3f shapeMiddle) {
 		Quaternionf turn = new Quaternionf().rotationY((float) Math.toRadians(at.yaw()))
 			.rotateZ((float) (Math.PI / 2)).rotateY((float) (Math.PI * 1.5));
-		Vector3f middle = turn.transform(new Vector3f(0, height / 2, 0));
+		Vector3f middle = turn.transform(new Vector3f(shapeMiddle));
 		return new Ragdoll.Rest(new Vector3d(at.feet().x + middle.x, at.feet().y + middle.y, at.feet().z + middle.z), turn);
 	}
 
@@ -170,6 +172,87 @@ public final class Ragdolls {
 		} catch (RuntimeException e) {
 			Pandorical.LOGGER.warn("{} cannot be drawn limp: {}", dying.getType(), e.toString());
 			return null;
+		}
+	}
+
+	/** What this creature would fall as, or null where it can only fall as a plain box. */
+	public static @Nullable BodyShape measured(LivingEntity one) {
+		Minecraft client = Minecraft.getInstance();
+		LivingEntityRenderState state = look(client, one);
+		return state == null ? null : measure(client, state);
+	}
+
+	private static BodyShape.@Nullable Measure measuring;
+
+	/** Its renderer goes through the motions of drawing it, to nowhere, for the model it picks and how it stands. */
+	private static @Nullable BodyShape measure(Minecraft client, LivingEntityRenderState state) {
+		BodyShape.Measure measure = new BodyShape.Measure();
+		measuring = measure;
+		try {
+			submit(client, state, new PoseStack(), NOWHERE, new net.minecraft.client.renderer.state.level.CameraRenderState());
+			return measure.shape();
+		} catch (RuntimeException e) {
+			Pandorical.LOGGER.warn("{} cannot be measured, and falls as a plain box: {}", state.entityType, e.toString());
+			return null;
+		} finally {
+			measuring = null;
+		}
+	}
+
+	private static final SubmitNodeCollector NOWHERE = (SubmitNodeCollector) java.lang.reflect.Proxy.newProxyInstance(
+		Ragdolls.class.getClassLoader(), new Class<?>[] {SubmitNodeCollector.class},
+		(self, method, args) -> method.getReturnType().isInstance(self) ? self : null);
+
+	/** A renderer's model as it is about to be drawn, for a body being measured. */
+	public static void posed(Model<?> model, PoseStack poses) {
+		if (measuring == null) return;
+		poses.pushPose();
+		gather(measuring, model.root(), "", poses);
+		poses.popPose();
+	}
+
+	/** The same walk as {@link #hang}, so each limb is found by the name it is swung by. */
+	private static void gather(BodyShape.Measure measure, ModelPart part, String path, PoseStack poses) {
+		if (!part.visible) return;
+		poses.pushPose();
+		part.translateAndRotate(poses);
+		if (!part.skipDraw) corners(part, poses.last().pose(), measure.trunk);
+		for (Map.Entry<String, ModelPart> entry : ((ModelPartChildrenAccessor) (Object) part).pandorical$children().entrySet()) {
+			ModelPart child = entry.getValue();
+			String name = path + "/" + entry.getKey();
+			Ragdoll.Kind kind = kind(entry.getKey());
+			if (kind == null) {
+				gather(measure, child, name, poses);
+				continue;
+			}
+			if (!child.visible) continue;
+			List<Vector3f> corners = new ArrayList<>();
+			var hanging = child.getInitialPose();
+			limbCorners(child, new PoseStack(), corners);
+			measure.joint(name, kind, new BodyShape.Joint(new org.joml.Matrix4f(poses.last().pose()),
+				new Vector3f(child.x, child.y, child.z).div(16F), new Vector3f(hanging.xRot(), hanging.yRot(), hanging.zRot()),
+				new Vector3f(child.xScale, child.yScale, child.zScale), corners));
+		}
+		poses.popPose();
+	}
+
+	private static void limbCorners(ModelPart limb, PoseStack poses, List<Vector3f> into) {
+		if (!limb.skipDraw) corners(limb, poses.last().pose(), into);
+		for (ModelPart child : ((ModelPartChildrenAccessor) (Object) limb).pandorical$children().values()) {
+			if (!child.visible) continue;
+			poses.pushPose();
+			child.translateAndRotate(poses);
+			limbCorners(child, poses, into);
+			poses.popPose();
+		}
+	}
+
+	private static void corners(ModelPart part, org.joml.Matrix4f pose, List<Vector3f> into) {
+		for (ModelPart.Cube cube : ((ModelPartChildrenAccessor) (Object) part).pandorical$cubes()) {
+			for (int i = 0; i < 8; i++) {
+				into.add(pose.transformPosition(new Vector3f((i & 1) == 0 ? cube.minX : cube.maxX, (i & 2) == 0 ? cube.minY : cube.maxY,
+					(i & 4) == 0 ? cube.minZ : cube.maxZ).div(16F)));
+			}
 		}
 	}
 
@@ -225,6 +308,17 @@ public final class Ragdolls {
 			return hit;
 		}
 
+		@Override
+		public double depth(double x, double y, double z) {
+			double top = y;
+			while (top - y < Ragdoll.NO_TOP) {
+				AABB box = inside(x, top == y ? y : top + 0.01, z, x, Double.MAX_VALUE, z);
+				if (box == null) return top - y;
+				top = box.maxY;
+			}
+			return Ragdoll.NO_TOP;
+		}
+
 		/** The solid box a point would be in, unless it already is: a body that starts in a wall leaves it. */
 		private @Nullable AABB inside(double x, double y, double z, double fromX, double fromY, double fromZ) {
 			BlockPos pos = BlockPos.containing(x, y, z);
@@ -258,16 +352,18 @@ public final class Ragdolls {
 			poses.pushPose();
 			poses.translate(x, y, z);
 			poses.rotate(one.ragdoll.turn(partial));
-			poses.translate(0F, -one.height / 2F, 0F);
-			submit(client, state, poses, context);
+			Vector3f feet = one.ragdoll.shapeMiddle();
+			poses.translate(-feet.x, -feet.y, -feet.z);
+			submit(client, state, poses, context.submitNodeCollector(), camera);
 			poses.popPose();
 		}
 	}
 
 	@SuppressWarnings("unchecked")
-	private static void submit(Minecraft client, LivingEntityRenderState state, PoseStack poses, LevelSubmitContext context) {
+	private static void submit(Minecraft client, LivingEntityRenderState state, PoseStack poses, SubmitNodeCollector to,
+			net.minecraft.client.renderer.state.level.CameraRenderState camera) {
 		var renderer = (EntityRenderer<?, LivingEntityRenderState>) client.getEntityRenderDispatcher().getRenderer(state);
-		renderer.submit(state, poses, context.submitNodeCollector(), context.levelState().cameraRenderState);
+		renderer.submit(state, poses, to, camera);
 	}
 
 	public static @Nullable Drawn drawn(Object state) {

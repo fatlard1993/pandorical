@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.63.0": [
+      "Bodies that fall limp lie on the ground: arms, legs, heads and the back ends of animals no longer sink into it."
+    ],
     "15.61.0": [
       "A server can have the dead fall limp, tumbling the way they were knocked, instead of toppling over sideways.",
       "Breaking a detailed miniature throws as many crumbs as any block, not thousands.",
