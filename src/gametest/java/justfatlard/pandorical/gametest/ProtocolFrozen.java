@@ -331,6 +331,13 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 			new justfatlard.pandorical.protocol.DrawnInsteadS2C(9, grave)));
 		out.put("block_sky", encode(justfatlard.pandorical.protocol.BlockSkyConfigS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.BlockSkyConfigS2C(List.of("mymod:glass"))));
+		out.put("map_tile", encode(justfatlard.pandorical.protocol.MapTileS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.MapTileS2C("s", "map", 2, -1, 3, new byte[] {1, 2, 3})));
+		out.put("menu_buttons", encode(justfatlard.pandorical.protocol.MenuButtonsS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.MenuButtonsS2C(4, List.of(
+				new justfatlard.pandorical.protocol.MenuButtonsS2C.Button("mymod:map", "minecraft:map", "Map", 149, 14)))));
+		out.put("menu_button", encode(justfatlard.pandorical.protocol.MenuButtonC2S.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.MenuButtonC2S(4, "mymod:map")));
 		return out;
 	}
 

@@ -53,10 +53,16 @@ public final class HeldInput {
 		}
 	}
 
-	public static boolean isHeld(Hold hold) {
+	/** Whether something other than the keyboard is holding this, as a pad's stick does. */
+	public static boolean isFed(Hold hold) {
 		for (Set<Hold> held : FED.values()) {
 			if (held.contains(hold)) return true;
 		}
+		return false;
+	}
+
+	public static boolean isHeld(Hold hold) {
+		if (isFed(hold)) return true;
 		var options = Minecraft.getInstance().options;
 		return switch (hold) {
 			case UP -> down(options.keyUp) || InputConstants.isKeyDown(InputConstants.KEY_UP);

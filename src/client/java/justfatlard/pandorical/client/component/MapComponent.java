@@ -469,7 +469,7 @@ public class MapComponent extends AbstractComponent {
     }
 
     /** A map decoration sprite by its full id, or null where the atlas has none by that name. */
-    private static TextureAtlasSprite mapSprite(Minecraft mc, Identifier id) {
+    static TextureAtlasSprite mapSprite(Minecraft mc, Identifier id) {
         var atlas = mc.getAtlasManager().getAtlasOrThrow(AtlasIds.MAP_DECORATIONS);
         TextureAtlasSprite sprite = atlas.getSprite(id);
         return sprite == atlas.missingSprite() ? null : sprite;

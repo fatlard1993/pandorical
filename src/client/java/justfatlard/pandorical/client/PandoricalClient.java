@@ -466,6 +466,17 @@ public class PandoricalClient implements ClientModInitializer {
             });
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.MapTileS2C.TYPE, (payload, context) -> {
+            context.client().execute(() -> {
+                if (Minecraft.getInstance().gui.screen() instanceof PandoricalScreen ps && ps.getScreenId().equals(payload.screenId())) {
+                    ps.takeTile(payload);
+                }
+            });
+        });
+        ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.MenuButtonsS2C.TYPE, (payload, context) -> {
+            context.client().execute(() -> justfatlard.pandorical.client.inventory.ClientMenuButtons.handle(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(CloseScreenS2C.TYPE, (payload, context) -> {
             context.client().execute(() -> {
                 Screen current = Minecraft.getInstance().gui.screen();
@@ -655,6 +666,7 @@ public class PandoricalClient implements ClientModInitializer {
         });
 
         ModsButton.register();
+        justfatlard.pandorical.client.inventory.ClientMenuButtons.register();
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             // There is nobody to tell when the file is read at startup, so it is said here.
@@ -724,6 +736,7 @@ public class PandoricalClient implements ClientModInitializer {
         ClientInventorySlotRegistry.reset();
         // The next server's buttons and their names arrive during configuration too.
         ClientInventoryButtons.clear();
+        justfatlard.pandorical.client.inventory.ClientMenuButtons.clear();
         // Set on the network thread by the next server's ask, so cleared here, not after it.
         justfatlard.pandorical.client.keepsake.ClientKeepsakes.forget();
         Minecraft.getInstance().execute(PandoricalClient::forgetRenderState);

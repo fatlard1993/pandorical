@@ -379,6 +379,9 @@ public final class PandoricalApi {
 
     public static ScreenApi screens() { return SCREENS; }
 
+    /** Buttons on the game's own container screens. */
+    public static MenuButtonApi menuButtons() { return justfatlard.pandorical.menu.MenuButtons.INSTANCE; }
+
     /** Conversations: a speaker, what they say, and answers as buttons, the same screen for every one. */
     public static DialogApi dialogs() { return justfatlard.pandorical.dialog.Dialogs.INSTANCE; }
 

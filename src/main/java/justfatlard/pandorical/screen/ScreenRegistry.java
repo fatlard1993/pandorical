@@ -9,6 +9,7 @@ import justfatlard.pandorical.api.Viewport;
 import justfatlard.pandorical.protocol.CloseScreenS2C;
 import justfatlard.pandorical.protocol.ComponentUpdate;
 import justfatlard.pandorical.protocol.HushScreenS2C;
+import justfatlard.pandorical.protocol.MapTileS2C;
 import justfatlard.pandorical.protocol.OpenScreenS2C;
 import justfatlard.pandorical.protocol.ScreenActionC2S;
 import justfatlard.pandorical.protocol.UpdateScreenS2C;
@@ -178,6 +179,21 @@ public final class ScreenRegistry implements ScreenApi {
 		}
 
 		ServerPlayNetworking.send(player, new UpdateScreenS2C(screenId, updates));
+	}
+
+	@Override
+	public boolean takesTiles(ServerPlayer player) {
+		return ServerPlayNetworking.canSend(player, MapTileS2C.TYPE);
+	}
+
+	@Override
+	public void sendTile(ServerPlayer player, String screenId, String componentId, int level, int x, int y, byte[] png) {
+		if (!screenId.equals(getPlayerScreenId(player.getUUID())) || !takesTiles(player)) return;
+		if (png.length > MapTileS2C.MAX_BYTES) {
+			Pandorical.LOGGER.warn("A map picture of {} bytes at {}/{}/{} was not sent: the most is {}", png.length, level, x, y, MapTileS2C.MAX_BYTES);
+			return;
+		}
+		ServerPlayNetworking.send(player, new MapTileS2C(screenId, componentId, level, x, y, png));
 	}
 
 	/**

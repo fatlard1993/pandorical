@@ -106,6 +106,7 @@
 			"justfatlard.pandorical.gametest.ChoicesStepBothWays",
 			"justfatlard.pandorical.gametest.ColourFieldsKeepTyping",
 			"justfatlard.pandorical.gametest.CanvasByKeys",
+			"justfatlard.pandorical.gametest.TileMapsMove",
 			"justfatlard.pandorical.gametest.CanvasLastStroke",
 			"justfatlard.pandorical.gametest.CarvedBlocksCrumble",
 			"justfatlard.pandorical.gametest.CarvedBlocksCastNoShadow",

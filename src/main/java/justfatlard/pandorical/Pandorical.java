@@ -540,6 +540,15 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.BlockMaterialsS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(EntityOverlayS2C.TYPE, EntityOverlayS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.MapTileS2C.TYPE,
+            justfatlard.pandorical.protocol.MapTileS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.MenuButtonsS2C.TYPE,
+            justfatlard.pandorical.protocol.MenuButtonsS2C.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(
+            justfatlard.pandorical.protocol.MenuButtonC2S.TYPE,
+            justfatlard.pandorical.protocol.MenuButtonC2S.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
             ChestOverlayS2C.TYPE,
             ChestOverlayS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(KeybindDeclarationsS2C.TYPE, KeybindDeclarationsS2C.STREAM_CODEC);
@@ -903,6 +912,9 @@ public class Pandorical implements ModInitializer {
                 context.server().execute(() -> unlessLockedOut(context.player(), () -> PandoricalApi.playerInventoryImpl()
                     .handleButton(context.player(), payload.namespace(), payload.id())));
             });
+        ServerPlayNetworking.registerGlobalReceiver(
+            justfatlard.pandorical.protocol.MenuButtonC2S.TYPE, (payload, context) ->
+                context.server().execute(() -> justfatlard.pandorical.menu.MenuButtons.INSTANCE.pressed(context.player(), payload)));
 
         ServerPlayNetworking.registerGlobalReceiver(
             OpenSettingsC2S.TYPE, (payload, context) -> {

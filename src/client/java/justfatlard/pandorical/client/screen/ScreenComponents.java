@@ -124,6 +124,10 @@ final class ScreenComponents {
         ScreenHelper.applyUpdates(updates, componentIndex);
     }
 
+    PandoricalComponent byId(String id) {
+        return componentIndex.get(id);
+    }
+
     void removed() {
         components.forEach(ScreenHelper::removedTree);
     }

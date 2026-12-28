@@ -110,6 +110,43 @@ public final class ComponentType {
     public static final String PROP_CANVAS_ACK = "ack";
 
     /**
+     * A large map to move about in, drawn from square pictures it asks the server for as they come
+     * into view: dragged or steered with the movement keys, zoomed with the wheel or the plus and
+     * minus keys about the pointer. It has its own zoom buttons, and one back to the player when
+     * {@link #PROP_TILE_MAP_SELF} is on. It keeps the pictures only while it is on screen.
+     *
+     * <p>What it wants arrives as an action holding {@link #TILE_MAP_WANT}: {@code level/x/y} entries
+     * separated by commas. Answer each with {@link ScreenApi#sendTile}. At level 0 a pixel is a
+     * block, and each level above covers twice the blocks across; a picture's x and y count whole
+     * pictures from the origin. Only clients {@link ScreenApi#takesTiles} is true for know it, and
+     * only on a screen without a container.
+     */
+    public static final String TILE_MAP = "tile_map";
+    /** Tile map: names what the pictures are of; changing it drops them all and asks again. */
+    public static final String PROP_TILE_MAP_OF = "of";
+    /** Tile map: the block it opens centred on; later changes do not move it. */
+    public static final String PROP_TILE_MAP_X = "centre_x";
+    public static final String PROP_TILE_MAP_Z = "centre_z";
+    /** Tile map: a picture's side in pixels. Default 512. */
+    public static final String PROP_TILE_MAP_SIDE = "side";
+    /** Tile map: how many levels there are above 0, so how far out it zooms. Default 0. */
+    public static final String PROP_TILE_MAP_LEVELS = "levels";
+    /** Tile map: "true" to fill the window, whatever its bounds say, and follow it as it is resized. */
+    public static final String PROP_TILE_MAP_FILL = "fill";
+    /** Tile map: "true" while the map is of the world the player is in, to draw their arrow on it. */
+    public static final String PROP_TILE_MAP_SELF = "self";
+    /** Tile map: what is written at its top left. */
+    public static final String PROP_TILE_MAP_TITLE = "title";
+    /**
+     * Tile map: any prop beginning so holds marks, per {@link TileMapMarks}, so that one kind of mark
+     * can be sent again without the rest. They are drawn in the order of their props' names, and where
+     * names would overlap the earlier keeps its name and the later shows it under the pointer.
+     */
+    public static final String PROP_TILE_MAP_MARKS = "marks.";
+    /** Tile map: the report key carrying the pictures it wants. */
+    public static final String TILE_MAP_WANT = "want";
+
+    /**
      * Nothing drawn: while it is on screen it holds the keyboard's movement and use keys for the
      * server, for a screen played rather than clicked. Up is W or the up arrow, down S or down,
      * left A or left, right D or right, and use space, E or enter. The client watches which are

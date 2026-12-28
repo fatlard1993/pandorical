@@ -254,7 +254,7 @@ Screens and HUD overlays are composed from these component types:
 
 `panel` · `scroll_panel` · `text` · `button` · `text_input` · `sprite` · `item_slot` ·
 `item_icon` · `inventory_grid` · `map` · `radar` · `particle_burst` · `dial` · `pixel_canvas` ·
-`player_face` · `keys` · `item_view`
+`player_face` · `keys` · `item_view` · `tile_map`
 
 `ScreenBuilder` and `HudBuilder` carry shorthand for the ones used most. The rest,
 `text_input` and `item_slot` among them, are built with `ComponentBuilder` and passed to
@@ -435,6 +435,37 @@ A stroke carries the ink and brush the client saw while making it, so a colour c
 moment before the server heard about it still paints in that colour. They came from the
 client: `apply` holds the brush to `PixelCanvas.MAX_BRUSH` and gives an ink past the end of the
 supply none, and whether the ink is one your palette offers is yours to check.
+
+### A map to move about in
+
+`tile_map` draws a large map out of square pictures, asking for each as it comes into view. It is
+dragged, steered with the movement keys or a pad's stick, and zoomed with the wheel or the plus and
+minus keys, and draws its own zoom buttons. New in 15.63, and only on a screen without a container:
+offer it only where `screens.takesTiles(player)` is true.
+
+```java
+screen.component(new ComponentBuilder("map", ComponentType.TILE_MAP)
+    .prop(ComponentType.PROP_TILE_MAP_FILL, "true")          // the whole window, resized with it
+    .prop(ComponentType.PROP_TILE_MAP_OF, "overworld")
+    .prop(ComponentType.PROP_TILE_MAP_X, player.getBlockX())
+    .prop(ComponentType.PROP_TILE_MAP_Z, player.getBlockZ())
+    .prop(ComponentType.PROP_TILE_MAP_LEVELS, 4)
+    .prop(ComponentType.PROP_TILE_MAP_SELF, "true")
+    .prop(ComponentType.PROP_TILE_MAP_MARKS + "homes", TileMapMarks.encode(homes)));
+
+screens.onAction(SCREEN_TYPE, "map", (player, data) -> {
+    for (String tile : data.getOrDefault(ComponentType.TILE_MAP_WANT, "").split(",")) {
+        // level/x/y: at level 0 a pixel is a block, and each level up covers twice as many across
+    }
+});
+screens.sendTile(player, screenId, "map", level, x, y, png);   // an empty array for nothing there
+```
+
+Read the pictures off the server thread, and check what is asked for as you would any action: the
+client chooses the numbers. Answer everything, since what goes unanswered is asked for again after
+ten seconds. A picture sent unasked replaces the one the client holds, which is how a map stays
+current; one the client has let go is dropped. The client keeps about 64 beyond those in view, in
+memory only, and none once the screen closes.
 
 ### Hushing everything else
 
@@ -1504,6 +1535,24 @@ Pressing it closes the mod menu and runs the command as the player, so the comma
 decide. The command is asked for again on the server at the press, never read back from the client.
 Buttons line up right to left after Disable and give up before taking more than half the name's row.
 On a client without Pandorical's screens they are buttons on the mod's page form.
+
+## Buttons on the game's own menus
+
+A button on a container screen the game already has, such as the cartography table's:
+
+```java
+PandoricalApi.menuButtons().add(MenuType.CARTOGRAPHY_TABLE, new MenuButtonApi.MenuButton(
+    Identifier.fromNamespaceAndPath("mymod", "map"), "minecraft:filled_map", "World map", 149, 14,
+    (player, menu) -> true,                  // offered, asked as the menu opens and again on a press
+    (player, menu) -> {
+        player.closeContainer();             // hands back what was left in the menu
+        openMyScreen(player);
+    }));
+```
+
+It is one of the game's own buttons, so Tab, a pad and the narrator reach it. A press is taken only
+for the menu still open and still in reach. Clients older than 15.63 see no button. The player's
+inventory has its own, on `playerInventory()`.
 
 ## Notices
 

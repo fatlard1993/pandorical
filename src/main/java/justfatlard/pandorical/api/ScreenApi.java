@@ -87,6 +87,15 @@ public interface ScreenApi {
      */
     Viewport viewport(ServerPlayer player);
 
+    /** Whether this player's client knows {@link ComponentType#TILE_MAP} (15.63 and later). */
+    boolean takesTiles(ServerPlayer player);
+
+    /**
+     * One picture for a {@link ComponentType#TILE_MAP}: a square PNG, or an empty array for nothing
+     * there. Dropped unless that screen is the one the player has open.
+     */
+    void sendTile(ServerPlayer player, String screenId, String componentId, int level, int x, int y, byte[] png);
+
     /** When the container menu goes, by close or disconnect: return items to the player here. */
     void onContainerRemoved(String screenType, Consumer<ServerPlayer> handler);
 

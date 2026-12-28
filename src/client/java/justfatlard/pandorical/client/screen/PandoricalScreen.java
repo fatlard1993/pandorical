@@ -139,6 +139,16 @@ public class PandoricalScreen extends Screen implements NavigableScreen {
         components.applyUpdates(updates);
     }
 
+    /** The component with this id, or null. */
+    public PandoricalComponent component(String id) {
+        return components.byId(id);
+    }
+
+    /** A picture for a tile map on this screen. */
+    public void takeTile(justfatlard.pandorical.protocol.MapTileS2C tile) {
+        if (components.byId(tile.componentId()) instanceof TileMapComponent map) map.take(tile);
+    }
+
     public String getScreenId() {
         return screenDef.screenId();
     }

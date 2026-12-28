@@ -110,5 +110,8 @@
   "structure.minecraft.village_snowy": "Snowy Village",
   "structure.minecraft.village_taiga": "Taiga Village",
   "pandorical.canvas.narration": "Canvas, %s by %s",
+  "pandorical.tile_map.narration": "Map",
+  "pandorical.tile_map.usage": "The movement keys or arrows move the map. Plus and minus zoom. Space goes back to you.",
+  "pandorical.tile_map.on_me": "On me",
   "pandorical.canvas.usage": "Arrow keys move. Space paints, Shift with the arrows paints as it moves, and Shift with Space picks the colour under the cell."
 }
