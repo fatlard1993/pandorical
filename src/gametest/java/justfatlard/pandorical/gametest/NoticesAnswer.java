@@ -73,7 +73,14 @@ public final class NoticesAnswer implements FabricClientGameTest {
 			// positions without sizing, so it clipped against the screen edge to a white sliver.
 			// The notice had landed, the count was right, and every check below passed while what
 			// the player actually saw was a stray mark in the corner.
+			// Clear of the longest line the game writes over the hotbar, whose backdrop ends 74 up.
+			session.onServer(server -> session.player().sendOverlayMessage(net.minecraft.network.chat.Component.literal(
+				"A line over the hotbar can be nearly as wide as the screen, and all of it is there to be read")));
+			session.waitTicks(3);
 			context.takeScreenshot("notices-badge");
+			int clear = context.computeOnClient(client ->
+				justfatlard.pandorical.client.hud.HudManager.getActiveOverlays().get("pandorical:notices_badge").offsetY);
+			if (clear < 74) throw new AssertionError("the badge starts " + clear + " up, over the line above the hotbar");
 
 			// Before the tray is opened, which is the only moment the badge carries the key hint.
 			// No pad in a gametest, so the driver is stood in for by a one-word names function.

@@ -239,9 +239,10 @@ public final class Notices implements NoticeApi {
 	private static final String BADGE_HINT = "#FFE0B23C";
 	/**
 	 * How far above the bottom the hotbar and its furniture reach: the bar itself, the experience
-	 * bar over it, and the hearts and armour above that.
+	 * bar over it, the hearts and armour above that, and the line of text the game writes over
+	 * them all, whose backdrop ends 74 up and which can be nearly as wide as the screen.
 	 */
-	private static final int HOTBAR_BAND = 52;
+	private static final int HOTBAR_BAND = 78;
 	/** The badge once the player knows what it is: one line, what it is about, and how many. */
 	private static final int BADGE_SMALL_WIDTH = 156;
 	private static final int BADGE_SMALL_HEIGHT = 22;
