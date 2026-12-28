@@ -22,6 +22,7 @@ public class DynamicBlock extends Block {
     private final List<Property<?>> dynamicProperties;
     private Map<BlockState, VoxelShape> outlineShapes;
     private Map<BlockState, VoxelShape> collisionShapes;
+    private boolean skyThrough;
 
     public DynamicBlock(Properties props, List<Property<?>> properties) {
         super(props);
@@ -52,6 +53,18 @@ public class DynamicBlock extends Block {
     public void setShapes(Map<BlockState, VoxelShape> outline, Map<BlockState, VoxelShape> collision) {
         this.outlineShapes = outline;
         this.collisionShapes = collision;
+    }
+
+    void letSkyThrough(boolean through) {
+        if (skyThrough == through) return;
+        skyThrough = through;
+        // The states answered for the light when they were built.
+        for (BlockState state : getStateDefinition().getPossibleStates()) state.initCache();
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state) {
+        return skyThrough ? state.getFluidState().isEmpty() : super.propagatesSkylightDown(state);
     }
 
     @Override

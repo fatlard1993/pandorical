@@ -550,6 +550,12 @@ declare. A client older than the channel keeps its base's sounds. To check your 
 gametest, compare each state's `getSounds()` with `PandoricalApi.contentRegistry().standInSounds(id)`,
 what a Pandorical client that lacks the block plays, state by state. New after 15.46.0.
 
+Daylight goes the same way. A client that lacks a block judges by its outline whether the sky comes
+down through it, and takes a level off the light inside a whole one. A block whose outline is whole
+and whose `propagatesSkylightDown` is true all the same (glass, a block that is really what was
+built in it) is named to the client on `block_sky`, and its stand-in lets the light in. Nothing to
+declare: override the method on your block. A client older than the channel goes by the outline.
+
 Register during `onInitialize`. Content syncs to clients in the configuration phase,
 before Fabric's registry sync.
 

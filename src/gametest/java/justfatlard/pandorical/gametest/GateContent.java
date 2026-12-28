@@ -31,6 +31,8 @@ public final class GateContent implements ModInitializer {
 	static final String BLOCK_ID = "pandorical-gametest:gate_block";
 	/** Sounds of wool when soft and copper when not, standing in as oak planks: for {@code StandInsSoundTrue}. */
 	static final String MUFFLED_ID = "pandorical-gametest:muffled_block";
+	/** A whole block by its outline that lets the sky down through it: for {@code StandInsLetTheSkyIn}. */
+	static final String CLEAR_ID = "pandorical-gametest:clear_block";
 	static final BooleanProperty SOFT = BooleanProperty.create("soft");
 	static final Identifier POCKET = Identifier.fromNamespaceAndPath("pandorical-gametest", "pocket");
 	static final Identifier BLOB_ID = Identifier.fromNamespaceAndPath("pandorical-gametest", "blob");
@@ -53,6 +55,10 @@ public final class GateContent implements ModInitializer {
 			.sound(BlockSoundSets.COPPER).setId(muffled)));
 		PandoricalApi.content().registerBlock(MUFFLED_ID, new BlockRegistration().baseBlock("minecraft:oak_planks"));
 
+		ResourceKey<Block> clear = ResourceKey.create(Registries.BLOCK, Identifier.parse(CLEAR_ID));
+		Registry.register(BuiltInRegistries.BLOCK, clear, new ClearBlock(BlockBehaviour.Properties.of().noOcclusion().setId(clear)));
+		PandoricalApi.content().registerBlock(CLEAR_ID, new BlockRegistration());
+
 		Registry.register(BuiltInRegistries.ENTITY_TYPE, BLOB_ID, BLOB);
 		// A cow cannot read a blob's own values, so vanilla clients are not shown one after all.
 		PandoricalApi.content().registerEntity(BLOB, new EntityRegistration()
@@ -67,6 +73,17 @@ public final class GateContent implements ModInitializer {
 			justfatlard.pandorical.api.SwingStyle.HEAVY);
 		PandoricalApi.swings().style(net.minecraft.tags.TagKey.create(Registries.ITEM, HEAVY_SWINGS),
 			new justfatlard.pandorical.api.SwingStyle(0.2F, 0.1F, 0.3F, 60F));
+	}
+
+	static final class ClearBlock extends Block {
+		ClearBlock(BlockBehaviour.Properties properties) {
+			super(properties);
+		}
+
+		@Override
+		protected boolean propagatesSkylightDown(BlockState state) {
+			return true;
+		}
 	}
 
 	/** A block whose sound is per state, as a mixed slab's is its top half's. */

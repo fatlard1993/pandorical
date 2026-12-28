@@ -316,6 +316,8 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 				Optional.of(new justfatlard.pandorical.protocol.RagdollS2C.Rest(9, new net.minecraft.world.phys.Vec3(1.5, 64, -1.5), 90F)))));
 		out.put("drawn_instead", encode(justfatlard.pandorical.protocol.DrawnInsteadS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.DrawnInsteadS2C(9, grave)));
+		out.put("block_sky", encode(justfatlard.pandorical.protocol.BlockSkyConfigS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.BlockSkyConfigS2C(List.of("mymod:glass"))));
 		return out;
 	}
 

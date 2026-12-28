@@ -373,6 +373,9 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.BlockSoundsConfigS2C.TYPE,
             justfatlard.pandorical.protocol.BlockSoundsConfigS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundConfiguration().register(
+            justfatlard.pandorical.protocol.BlockSkyConfigS2C.TYPE,
+            justfatlard.pandorical.protocol.BlockSkyConfigS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundConfiguration().register(
             justfatlard.pandorical.protocol.EntityBodiesConfigS2C.TYPE,
             justfatlard.pandorical.protocol.EntityBodiesConfigS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundConfiguration().register(SyncAssetsConfigS2C.TYPE, SyncAssetsConfigS2C.STREAM_CODEC);
@@ -736,6 +739,11 @@ public class Pandorical implements ModInitializer {
                                 ServerConfigurationNetworking.send(handler,
                                     new justfatlard.pandorical.protocol.BlockSoundsConfigS2C(sounds));
                             }
+                        }
+                        if (ServerConfigurationNetworking.canSend(handler, justfatlard.pandorical.protocol.BlockSkyConfigS2C.TYPE)
+                                && !contentRegistry.skyThrough().isEmpty()) {
+                            ServerConfigurationNetworking.send(handler,
+                                new justfatlard.pandorical.protocol.BlockSkyConfigS2C(contentRegistry.skyThrough()));
                         }
                         var task = new PandoricalSyncTask(handler, packed, blocks, items, assets,
                             entityTypes, blockEntityTypes, villagerProfessions,

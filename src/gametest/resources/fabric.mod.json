@@ -14,6 +14,9 @@
 			"justfatlard.pandorical.gametest.DreamContent",
 			"justfatlard.pandorical.gametest.TradersBringCurios"
 		],
+		"client": [
+			"justfatlard.pandorical.gametest.StandInContent"
+		],
 		"modmenu": [
 			"justfatlard.pandorical.gametest.GametestModMenu"
 		],
@@ -23,6 +26,7 @@
 			"justfatlard.pandorical.gametest.LaunchGate",
 			"justfatlard.pandorical.gametest.PackedContent",
 			"justfatlard.pandorical.gametest.StandInsSoundTrue",
+			"justfatlard.pandorical.gametest.StandInsLetTheSkyIn",
 			"justfatlard.pandorical.gametest.PlayPhaseChunks",
 			"justfatlard.pandorical.gametest.NoticesAnswer",
 			"justfatlard.pandorical.gametest.LeavesMidDialog",

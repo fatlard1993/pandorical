@@ -991,6 +991,33 @@ public class ContentRegistry implements ContentApi {
         return cached;
     }
 
+    private volatile List<String> cachedSkyThrough = null;
+
+    /** Every synced block that lets the sky down through it where its stand-in, going by its outline, would not. */
+    public List<String> skyThrough() {
+        var cached = cachedSkyThrough;
+        if (cached != null) return cached;
+        List<String> out = new ArrayList<>();
+        for (SyncContentS2C.BlockEntry entry : buildBlockEntries()) {
+            Identifier id = Identifier.tryParse(entry.id());
+            Block block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
+            if (block != null && letsSkyThroughWhole(block)) out.add(entry.id());
+        }
+        cached = List.copyOf(out);
+        cachedSkyThrough = cached;
+        return cached;
+    }
+
+    private static boolean letsSkyThroughWhole(Block block) {
+        boolean whole = false;
+        for (var state : block.getStateDefinition().getPossibleStates()) {
+            if (!state.getFluidState().isEmpty()) continue;
+            if (!state.propagatesSkylightDown()) return false;
+            whole |= Block.isShapeFullBlock(state.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO));
+        }
+        return whole;
+    }
+
     private static justfatlard.pandorical.protocol.BlockSoundsConfigS2C.Entry blockSoundsOf(String id, String baseBlockId) {
         Identifier blockId = Identifier.tryParse(id);
         if (blockId == null) return null;
