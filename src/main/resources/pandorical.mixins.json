@@ -35,6 +35,7 @@
 		"OrientedRiderMixin",
 		"SlotMixin",
 		"InventoryMenuMixin",
+		"FlyerSteeringMixin",
 		"HorseSteeringMixin",
 		"HorsePillionMixin",
 		"MountCapacityMixin",
