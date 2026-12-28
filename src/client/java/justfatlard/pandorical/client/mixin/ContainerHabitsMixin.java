@@ -1,6 +1,7 @@
 package justfatlard.pandorical.client.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import justfatlard.pandorical.client.content.DeepStacks;
 import justfatlard.pandorical.client.settings.ContainerHabits;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -95,7 +96,7 @@ public abstract class ContainerHabitsMixin {
 				continue;
 			}
 			if (ItemStack.isSameItemSameComponents(held, moving)
-					&& held.getCount() < candidate.getMaxStackSize(held)) {
+					&& held.getCount() < DeepStacks.limit(candidate, held)) {
 				return candidate;
 			}
 		}

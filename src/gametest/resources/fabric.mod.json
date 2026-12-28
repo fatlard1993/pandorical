@@ -128,6 +128,7 @@
 			"justfatlard.pandorical.gametest.MouseButtonsBind",
 			"justfatlard.pandorical.gametest.EnterSubmits",
 			"justfatlard.pandorical.gametest.ClicksMoveBetweenFields",
+			"justfatlard.pandorical.gametest.DeepStacksDrag",
 			"justfatlard.pandorical.gametest.GiftsAsTheGames",
 			"justfatlard.pandorical.gametest.LinesBreakWhereWritten",
 			"justfatlard.pandorical.gametest.MountsSteerLikeBoats"

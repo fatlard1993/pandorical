@@ -67,6 +67,7 @@
     "ContainerStackSizeMixin",
     "CushionInterpolationMixin",
     "CustomDataAccessor",
+    "DeepStackDragMixin",
     "DeathScreenDelayMixin",
     "EntityRenderStateMixin",
     "EntityDisguiseMixin",
