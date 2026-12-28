@@ -6,6 +6,8 @@ import justfatlard.pandorical.protocol.ComponentUpdate;
 import justfatlard.pandorical.protocol.OpenScreenS2C;
 import justfatlard.pandorical.screen.PandoricalMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -96,6 +98,20 @@ public class PandoricalContainerScreen extends AbstractContainerScreen<Pandorica
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor context) {
+    }
+
+    /**
+     * The game takes a kind of slot for one box around all of them, and every slot a mod's screen has is one kind:
+     * with some on either side of it, another mod's button was inside the box and never got its click.
+     */
+    @Override
+    public Optional<GuiEventListener> getChildAt(double x, double y) {
+        for (GuiEventListener child : children()) {
+            if (!child.isMouseOver(x, y)) continue;
+            if (child instanceof SlotGroup group && group.children().stream().noneMatch(slot -> slot.isMouseOver(x, y))) continue;
+            return Optional.of(child);
+        }
+        return Optional.empty();
     }
 
     @Override
