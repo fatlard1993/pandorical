@@ -102,6 +102,15 @@ tasks.matching { it.name == "runGameTest" }.configureEach {
 	if (project.hasProperty("test.report")) systemProperty("fabric-api.gametest.report-file", project.property("test.report"))
 }
 
+// A run that passed leaves no world behind: each is tens of megabytes, in every checkout, and nothing
+// reads one again. doLast is reached only by a run that passed, so a failed run's world stays to be
+// looked at. -Pkeep.worlds keeps them all.
+tasks.matching { it.name in ["runClientGameTest", "runGameTest"] }.configureEach {
+	def worlds = files(layout.buildDirectory.dir("run/clientGameTest/saves"), layout.buildDirectory.dir("run/gameTest/world"))
+	def keep = project.hasProperty("keep.worlds")
+	doLast { if (!keep) worlds.each { it.deleteDir() } }
+}
+
 // The game's memory. Unset, Java takes a quarter of the box for its heap and holds what it grows
 // into: one mod's test client reached 2 GB on the vps, beside the live server. A test game needs far
 // less, so its heap is capped (-Ptest.heap, which mc-test raises for its shared game of every mod).
