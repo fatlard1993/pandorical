@@ -32,7 +32,8 @@ public final class ScreenRegistry implements ScreenApi {
 	private static final int MAX_ACTION_DATA_ENTRIES = 32;
 	private static final int MAX_ACTION_STRING_LENGTH = 1024;
 
-	private record ScreenContext(String screenType, String screenId) {}
+	/** @param atTheDoor opened while the player was locked out, so meant for somebody who is */
+	private record ScreenContext(String screenType, String screenId, boolean atTheDoor) {}
 
 	private final Map<UUID, ScreenContext> playerScreens = new ConcurrentHashMap<>();
 
@@ -53,8 +54,8 @@ public final class ScreenRegistry implements ScreenApi {
 		playerScreens.remove(playerUuid);
 	}
 
-	private void setPlayerScreen(UUID playerUuid, String screenType, String screenId) {
-		playerScreens.put(playerUuid, new ScreenContext(screenType, screenId));
+	private void setPlayerScreen(ServerPlayer player, String screenType, String screenId) {
+		playerScreens.put(player.getUUID(), new ScreenContext(screenType, screenId, PandoricalApi.isLockedOut(player)));
 	}
 
 	private String getPlayerScreenType(UUID playerUuid) {
@@ -104,7 +105,7 @@ public final class ScreenRegistry implements ScreenApi {
 				screen.screenType());
 		}
 		if (refusedToSend(player, screen)) return;
-		setPlayerScreen(player.getUUID(), screen.screenType(), screen.screenId());
+		setPlayerScreen(player, screen.screenType(), screen.screenId());
 		ServerPlayNetworking.send(player, screen);
 		hush(player, screen);
 	}
@@ -134,7 +135,7 @@ public final class ScreenRegistry implements ScreenApi {
 			player.closeContainer();
 		}
 
-		setPlayerScreen(player.getUUID(), screen.screenType(), screen.screenId());
+		setPlayerScreen(player, screen.screenType(), screen.screenId());
 
 		// Before openMenu: the client matches the incoming menu against this definition.
 		ServerPlayNetworking.send(player, screen);
@@ -269,6 +270,9 @@ public final class ScreenRegistry implements ScreenApi {
 				player.getName().getString(), forLog(action.screenId()), expectedScreenId);
 			return;
 		}
+
+		ScreenContext open = playerScreens.get(player.getUUID());
+		if (open != null && !open.atTheDoor() && !"close".equals(action.action()) && PandoricalApi.isLockedOut(player)) return;
 
 		if (action.data().size() > MAX_ACTION_DATA_ENTRIES) {
 			Pandorical.LOGGER.warn(

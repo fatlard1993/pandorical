@@ -1957,6 +1957,17 @@ Two reasons it matters. A player being asked for a password does not need a bell
 a list of forty mods over the one instruction they are trying to read. And that list is the whole
 inventory of the server, which is not a thing to hand to somebody who has not answered yet.
 
+A gate that is there because a name proves nothing, on an offline-mode server, says one thing more:
+
+```java
+PandoricalApi.lockedOutWhile(Gate::isAtDoor);
+```
+
+Until it is answered, whoever joined under an operator's name has an operator's permissions, so
+Pandorical ignores their keys, inventory buttons, mods menu and presses on any screen but one opened
+for them while locked out, such as the gate's own password box. A classroom or a jail knows who it
+holds and leaves this alone. New in 15.63.
+
 The other side of the same gate: a mod that says something to a player on the way in, opens
 something for them, or moves them (a teleport to where the mod wants them pulls them out of the
 pen) asks first, and waits while the answer is yes:

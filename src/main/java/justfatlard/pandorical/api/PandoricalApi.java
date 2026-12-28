@@ -130,6 +130,39 @@ public final class PandoricalApi {
     private static final List<java.util.function.Predicate<ServerPlayer>> heldTests =
         new CopyOnWriteArrayList<>();
 
+    /**
+     * Say when a player has not shown who they are yet, so that nothing their game sends is acted on.
+     *
+     * <p>For a password at the door of an offline-mode server, where a name is a claim: until it is
+     * answered, whoever has joined as an operator has an operator's permissions. While any registered
+     * test says so, Pandorical ignores this player's keys, inventory buttons, mods menu, and presses
+     * on any screen but one opened for them while they were locked out, which is how the door's own
+     * password box still works.
+     *
+     * <p>Not {@link #heldWhile}, which a classroom or a jail says of players it knows, and whose keys
+     * and menus go on working. A gate says both. New in 15.63.
+     */
+    public static void lockedOutWhile(java.util.function.Predicate<ServerPlayer> lockedOut) {
+        if (lockedOut != null) lockedOutTests.add(lockedOut);
+    }
+
+    private static final List<java.util.function.Predicate<ServerPlayer>> lockedOutTests =
+        new CopyOnWriteArrayList<>();
+
+    /** Whether this player has yet to show who they are. A test that throws counts as yes. */
+    public static boolean isLockedOut(ServerPlayer player) {
+        for (var test : lockedOutTests) {
+            try {
+                if (test.test(player)) return true;
+            } catch (RuntimeException e) {
+                Pandorical.LOGGER.error("[pandorical] a locked-out test threw; treating {} as locked out",
+                    player.getName().getString(), e);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether anything is holding this player short of play. */
     public static boolean isHeld(ServerPlayer player) {
         for (var test : heldTests) {

@@ -871,24 +871,24 @@ public class Pandorical implements ModInitializer {
                     PandoricalApi.keybindsImpl().handleBindings(context.player(), payload.keys()));
             });
         ServerPlayNetworking.registerGlobalReceiver(KeyPressC2S.TYPE, (payload, context) -> {
-            context.server().execute(() ->
-                PandoricalApi.keybindsImpl().handleKeyPress(context.player(), payload.slot()));
+            context.server().execute(() -> unlessLockedOut(context.player(), () ->
+                PandoricalApi.keybindsImpl().handleKeyPress(context.player(), payload.slot())));
         });
         ServerPlayNetworking.registerGlobalReceiver(
             KeyReleaseC2S.TYPE, (payload, context) -> {
-                context.server().execute(() ->
-                    PandoricalApi.keybindsImpl().handleKeyRelease(context.player(), payload.slot()));
+                context.server().execute(() -> unlessLockedOut(context.player(), () ->
+                    PandoricalApi.keybindsImpl().handleKeyRelease(context.player(), payload.slot())));
             });
 
         ServerPlayNetworking.registerGlobalReceiver(
             InventoryButtonC2S.TYPE, (payload, context) -> {
-                context.server().execute(() -> PandoricalApi.playerInventoryImpl()
-                    .handleButton(context.player(), payload.namespace(), payload.id()));
+                context.server().execute(() -> unlessLockedOut(context.player(), () -> PandoricalApi.playerInventoryImpl()
+                    .handleButton(context.player(), payload.namespace(), payload.id())));
             });
 
         ServerPlayNetworking.registerGlobalReceiver(
             OpenSettingsC2S.TYPE, (payload, context) -> {
-                context.server().execute(() -> PandoricalApi.settings().open(context.player()));
+                context.server().execute(() -> unlessLockedOut(context.player(), () -> PandoricalApi.settings().open(context.player())));
             });
         ServerPlayNetworking.registerGlobalReceiver(
             ClientSettingsC2S.TYPE, (payload, context) -> {
@@ -984,13 +984,13 @@ public class Pandorical implements ModInitializer {
         TrustScreen.register();
 
         ServerPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.UseStructureC2S.TYPE,
-            (payload, context) -> context.server().execute(() ->
+            (payload, context) -> context.server().execute(() -> unlessLockedOut(context.player(), () ->
                 justfatlard.pandorical.structure.StructureRegistry.INSTANCE.use(context.player(), payload.structureId(),
-                    new justfatlard.pandorical.api.RelPos(payload.x(), payload.y(), payload.z()))));
+                    new justfatlard.pandorical.api.RelPos(payload.x(), payload.y(), payload.z())))));
         ServerPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.StandOnStructureC2S.TYPE,
-            (payload, context) -> context.server().execute(() ->
+            (payload, context) -> context.server().execute(() -> unlessLockedOut(context.player(), () ->
                 justfatlard.pandorical.structure.StructureRegistry.INSTANCE.stand(context.player(), payload.structureId(),
-                    new net.minecraft.world.phys.Vec3(payload.x(), payload.y(), payload.z()))));
+                    new net.minecraft.world.phys.Vec3(payload.x(), payload.y(), payload.z())))));
         ServerPlayNetworking.registerGlobalReceiver(ScreenActionC2S.TYPE, (payload, context) -> {
             context.server().execute(() -> {
                 PandoricalApi.screensImpl().handleAction(context.player(), payload);
@@ -1158,5 +1158,10 @@ public class Pandorical implements ModInitializer {
 
         ServerPlayNetworking.send(player, new EntityRenderersS2C(new HashMap<>(renderers)));
         LOGGER.debug("Sent {} entity renderer mapping(s) to {}", renderers.size(), player.getName().getString());
+    }
+
+    /** For what a player does through Pandorical, as against what their game says of itself. */
+    private static void unlessLockedOut(net.minecraft.server.level.ServerPlayer player, Runnable act) {
+        if (!PandoricalApi.isLockedOut(player)) act.run();
     }
 }
