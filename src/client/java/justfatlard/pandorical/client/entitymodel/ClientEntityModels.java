@@ -156,6 +156,8 @@ public final class ClientEntityModels {
             model = built(renderer, a.model(), definition);
             // Geometry its renderer cannot animate is not drawn at all: the entity stays as it was.
             if (model == null) return;
+        } else if (definition.adds()) {
+            model = grown(renderer, a.model(), definition, entity);
         }
         Identifier texture = a.texture() != null ? a.texture() : definition.texture();
         holder.pandorical$setEntityModel(new Drawn(a.model(), definition.transforms(), model, texture));
@@ -207,6 +209,23 @@ public final class ClientEntityModels {
                 Throwable cause = e.getCause() != null ? e.getCause() : e;
                 Pandorical.LOGGER.warn("Entity model {} cannot stand in for {}: {}", id, type.getSimpleName(), cause.toString());
                 ClientNotices.report(NotUnderstood.ENTITY_MODEL, id + " on " + type.getSimpleName());
+                return Optional.empty();
+            }
+        }).orElse(null);
+    }
+
+    /** An own body with parts added to it for this one entity, moving as the body does. Null until that body's model has arrived, and for an entity whose model is the game's. */
+    private static @Nullable EntityModel<?> grown(LivingEntityRenderer<?, ?, ?> renderer, Identifier id,
+            EntityModelDefinition added, LivingEntity entity) {
+        var body = justfatlard.pandorical.client.entitykind.ClientEntityKinds.bodyOf(entity.getType());
+        EntityModelDefinition own = body == null ? null : definition(body.model());
+        if (own == null || own.geometry() == null) return null;
+        return BUILT.computeIfAbsent(renderer, r -> new HashMap<>()).computeIfAbsent(id, key -> {
+            try {
+                return Optional.of(new justfatlard.pandorical.client.entitykind.BodyModel(own.with(added).geometry().bakeRoot(), own.motion()));
+            } catch (RuntimeException e) {
+                Pandorical.LOGGER.warn("Entity model {} cannot be added to {}: {}", id, body.model(), e.toString());
+                ClientNotices.report(NotUnderstood.ENTITY_MODEL, id + " on " + body.model());
                 return Optional.empty();
             }
         }).orElse(null);

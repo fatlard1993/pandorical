@@ -866,6 +866,12 @@ child `hat`), `body`, `right_arm`, `left_arm`, `right_leg`, `left_leg`; for anyt
 that class looks up. Geometry that does not fit is not drawn. Layers keep their own models: armour,
 clothes and held items follow the named parts' poses, not the shape of your cubes.
 
+**Added parts**, under `add`, hang more parts on an entity registered with its own body, for that one
+entity: `"add": {"head": {"horn": {"pivot": [...], "cubes": [...]}}}`. They are written as `parts`
+are, cut from the same texture, and move with the part they hang on; the body keeps its shape and its
+animation. A part named as one already there takes its place, and a name the body has not got is skipped. New in 15.62: an older client, and an entity drawn
+with the game's own model, is drawn without them and reports nothing.
+
 **Size.** The hitbox is the server's, from the scale attribute, and is what a vanilla client, or a
 Pandorical older than 15.16, draws. `drawScale` multiplies the drawn size only, on a client that has
 this: a mod that halved the attribute for a small hitbox and ships a model already small passes 2.

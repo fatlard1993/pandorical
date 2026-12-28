@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
  * builders, so a part here is built exactly as the game builds its own.
  */
 public record EntityModelDefinition(@Nullable LayerDefinition geometry, @Nullable Identifier texture,
-        Map<String, PartTransform> transforms, @Nullable Motion motion) {
+        Map<String, PartTransform> transforms, @Nullable Motion motion, JsonObject json) {
 
     /**
      * How an entity with its own body moves, from the model's {@code animation} block: the part
@@ -75,7 +75,30 @@ public record EntityModelDefinition(@Nullable LayerDefinition geometry, @Nullabl
             parts(mesh.getRoot(), json.getAsJsonObject("parts"));
             geometry = LayerDefinition.create(mesh, size.get(0).getAsInt(), size.get(1).getAsInt());
         }
-        return new EntityModelDefinition(geometry, texture, Map.copyOf(transforms), motion(json));
+        return new EntityModelDefinition(geometry, texture, Map.copyOf(transforms), motion(json), json);
+    }
+
+    /** Whether it has parts to hang on another model's. */
+    public boolean adds() {
+        return json.has("add");
+    }
+
+    /** This model with another's added parts hung on its own, by name; one named here that this has not got is skipped. */
+    public EntityModelDefinition with(EntityModelDefinition added) {
+        JsonObject whole = json.deepCopy();
+        hang(whole.getAsJsonObject("parts"), added.json.getAsJsonObject("add"));
+        return parse(whole);
+    }
+
+    private static void hang(JsonObject parts, JsonObject added) {
+        for (Map.Entry<String, JsonElement> entry : parts.entrySet()) {
+            JsonObject part = entry.getValue().getAsJsonObject();
+            if (part.has("children")) hang(part.getAsJsonObject("children"), added);
+            if (!added.has(entry.getKey())) continue;
+            if (!part.has("children")) part.add("children", new JsonObject());
+            JsonObject children = part.getAsJsonObject("children");
+            added.getAsJsonObject(entry.getKey()).entrySet().forEach(child -> children.add(child.getKey(), child.getValue()));
+        }
     }
 
     private static @Nullable Motion motion(JsonObject json) {

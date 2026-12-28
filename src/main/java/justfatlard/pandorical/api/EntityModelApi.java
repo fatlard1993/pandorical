@@ -21,6 +21,13 @@ import org.jspecify.annotations.Nullable;
  * game's animation gives each top-level part, every frame, on every model drawn for the entity - its
  * body, its armour, its clothes. The game builds its own model variants the same way (its mesh
  * transformers scale and translate part poses).</li>
+ * <li>{@code add}: for an entity registered with its own body, more parts hung on that body's, by the
+ * name of the part they hang on: {@code "add": {"head": {"horn": {...}}}}. They are written as in
+ * {@code parts}, cut from the same texture, and move with what they hang on; the body keeps its own
+ * shape and animation. A part named as one already hanging there takes its place, and a name the body
+ * has not got is skipped, so one file can serve several bodies.
+ * New in 15.62: a client older than that, and any entity drawn with the game's own model, is drawn
+ * without them.</li>
  * <li>{@code texture}: a texture to draw it with.</li>
  * <li>{@code animation}: for an entity registered with its own body (see {@link EntityRegistration}),
  * how it moves, since there is no vanilla model to move it - {@code look}, the part turned where the

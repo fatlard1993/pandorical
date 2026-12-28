@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.Model;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -25,7 +26,7 @@ public final class Models {
 	}
 
 	/**
-	 * The model an entity with its own body is drawn with, posed as it would be moving: {@code speed}
+	 * The model an entity with its own body is drawn with, parts added to it alone included, posed as it would be moving: {@code speed}
 	 * as the game's walk speed (nought to one), {@code distance} as how far along its stride it is.
 	 * Null if the entity is not drawn from its own body, or its model has not been built yet.
 	 */
@@ -34,11 +35,13 @@ public final class Models {
 		EntityRenderer renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
 		if (!(renderer instanceof BodyRenderer body)) return null;
 		BodyRenderState state = (BodyRenderState) renderer.createRenderState(entity, 1F);
-		if (body.getModel().root().getAllParts().size() <= 1) return null;
+		ClientEntityModels.Drawn drawn = ClientEntityModels.drawn(state);
+		EntityModel<?> model = drawn != null && drawn.model() != null ? drawn.model() : body.getModel();
+		if (model.root().getAllParts().size() <= 1) return null;
 		state.walkAnimationSpeed = speed;
 		state.walkAnimationPos = distance;
-		pose(body.getModel(), state);
-		return body.getModel().root();
+		pose(model, state);
+		return model.root();
 	}
 
 	/** Pose a model for a render state as it is posed to be drawn: its own animation, then any part transforms. */

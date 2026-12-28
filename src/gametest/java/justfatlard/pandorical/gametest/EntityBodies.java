@@ -3,6 +3,7 @@ package justfatlard.pandorical.gametest;
 import java.util.ArrayList;
 import java.util.List;
 
+import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.client.entitykind.AgeableBodyMob;
 import justfatlard.pandorical.client.entitykind.BodyRenderState;
 import justfatlard.pandorical.client.entitykind.BodyRenderer;
@@ -18,6 +19,7 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -164,6 +166,37 @@ public final class EntityBodies implements FabricClientGameTest {
 				return String.join("; ", wrong);
 			});
 			check(drawn.isEmpty(), drawn);
+
+			// One of two given a part more: it hangs on the tail and swings with it, and the other has none.
+			Identifier barbed = Identifier.fromNamespaceAndPath("pandorical-gametest", "barbed");
+			int plain = server.computeOnServer(s -> {
+				ServerLevel level = s.overworld();
+				Entity first = level.getEntity(blob);
+				Blob second = GateContent.BLOB.create(level, EntitySpawnReason.COMMAND);
+				second.snapTo(first.getX(), first.getY(), first.getZ() + 2, 0F, 0F);
+				second.setNoAi(true);
+				level.addFreshEntity(second);
+				PandoricalApi.entityModels().set((Blob) first, barbed);
+				return second.getId();
+			});
+			context.waitFor(client -> barbed.equals(Models.assigned(blob)) && client.level.getEntity(plain) != null);
+			String added = context.computeOnClient(client -> {
+				List<String> wrong = new ArrayList<>();
+				var tail = Models.posedBody(client.level.getEntity(blob), 1F, 2.5F).getChild("body").getChild("tail");
+				if (!tail.hasChild("barb")) wrong.add("the part added to the tail is not on it");
+				float least = 9, most = -9;
+				for (float along = 0; along < 10; along += 1.25F) {
+					float hers = Models.posedBody(client.level.getEntity(blob), 1F, along).getChild("body").getChild("tail").yRot;
+					float theirs = Models.posedBody(client.level.getEntity(plain), 1F, along).getChild("body").getChild("tail").yRot;
+					if (Math.abs(hers - theirs) > 0.001F) wrong.add("at " + along + " a blob with a part added holds its tail at " + hers + ", and one without at " + theirs);
+					least = Math.min(least, hers);
+					most = Math.max(most, hers);
+				}
+				if (most - least < 0.3F) wrong.add("a blob with a part added no longer swings its tail");
+				if (Models.posedBody(client.level.getEntity(plain), 1F, 0F).getChild("body").getChild("tail").hasChild("barb")) wrong.add("a part added to one blob is on another");
+				return String.join("; ", wrong);
+			});
+			check(added.isEmpty(), added);
 		}
 		System.out.println("[pandorical test] PASSED EntityBodies");
 	}
