@@ -69,6 +69,7 @@
 			"justfatlard.pandorical.gametest.TextureSpans",
 			"justfatlard.pandorical.gametest.BuildsInTheLand",
 			"justfatlard.pandorical.gametest.BuildsMatchBlocks",
+			"justfatlard.pandorical.gametest.LateMeshes",
 			"justfatlard.pandorical.gametest.PictureItems",
 			"justfatlard.pandorical.gametest.PointingWorks",
 			"justfatlard.pandorical.gametest.PointingPictured",

@@ -8,6 +8,7 @@
     "BlockShadowMixin",
     "BlockShapeMixin",
     "BlockFaceLightMixin",
+    "OlderMeshMixin",
     "AnvilPriceMixin",
     "ScreenHushMixin",
     "PlayerTabOverlayFacesMixin",
