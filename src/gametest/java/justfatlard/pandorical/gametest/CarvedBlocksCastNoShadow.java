@@ -10,7 +10,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -44,8 +45,8 @@ public final class CarvedBlocksCastNoShadow implements FabricClientGameTest {
 		BlockPos at = server.computeOnServer(s -> connection.getServerPlayer().blockPosition()).above(8);
 		server.runCommand("fill %d %d %d %d %d %d minecraft:white_concrete".formatted(at.getX() - 3, at.getY() - 1, at.getZ() - 3, at.getX() + 3, at.getY() - 1, at.getZ() + 3));
 		double open = floor(context, server, connection, at, "open");
-		// A slime block lets the sky's light by: all that darkens the floor beside it is its shadow.
-		server.runOnServer(s -> s.overworld().setBlockAndUpdate(at, Blocks.SLIME_BLOCK.defaultBlockState()));
+		// It takes nothing off the sky's light, as slime does by a level: all that darkens the floor beside it is its shadow.
+		server.runOnServer(s -> s.overworld().setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Identifier.parse(GateContent.CLEAR_ID)).defaultBlockState()));
 		double shadowed = floor(context, server, connection, at, "whole");
 		if (open - shadowed < 10) throw new AssertionError("a whole block leaves the floor beside it at " + shadowed + " of " + open + ", so nothing here is measured");
 		step(context, server, connection, at, "a post", List.of(POST), open);
