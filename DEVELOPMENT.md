@@ -359,6 +359,11 @@ screens.update(player, screenId, List.of(new ComponentUpdateBuilder("cylinder")
     .prop(ComponentType.PROP_TURN_RATE, declared ? degreesPerTick : 0f).build()));
 ```
 
+**Maps laid side by side.** `view` (`PROP_MAP_VIEW`) is the map pixel drawn at the frame's top left
+corner, and `sheets` (`PROP_MAP_SHEETS`) the maps of the same scale to draw past this one's edges,
+`mapId,x,z` each, in this map's pixels. Dots, markers and the compass target may then lie past the
+edge too. Both need a client with `Capabilities.MAP_SHEETS`; to any other, keep them on the map.
+
 **Map dots that glide.** `mob_keys` (`PROP_MAP_DOT_KEYS`) gives each entry of a map's `mobs`
 (`PROP_MAP_DOTS`) a key, comma-separated in the same order. A dot whose key was there last time
 glides from where it is drawn to its new place over `interp_ticks`, so dots sent every ten ticks

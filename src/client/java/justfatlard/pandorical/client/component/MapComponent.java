@@ -42,8 +42,14 @@ public class MapComponent extends AbstractComponent {
     // Server-computed: the client does not know the map's centre.
     private byte selfDecX = 0;
     private byte selfDecY = 0;
-    private byte compassDecX = 0;
-    private byte compassDecY = 0;
+    private int compassDecX = 0;
+    private int compassDecY = 0;
+    /** The map pixel at the frame's top left corner, or null to work it out from the zoom. */
+    private float[] view;
+    /** Another map, its top left corner {@code x, z} map pixels from this one's. */
+    private record Sheet(MapId id, float x, float z, MapRenderState state) {}
+
+    private List<Sheet> sheets = List.of();
     /** {@code fromX}, {@code fromZ}: where it glides from, its own place when it does not glide. */
     private record Dot(int decX, int decZ, int color, boolean person, String key, float fromX, float fromZ) {}
 
@@ -119,8 +125,10 @@ public class MapComponent extends AbstractComponent {
         compassTargetZ = parseCoord("compass_tz");
         selfDecX = parseByte("self_dec_x");
         selfDecY = parseByte("self_dec_y");
-        compassDecX = parseByte("compass_dec_x");
-        compassDecY = parseByte("compass_dec_y");
+        compassDecX = parseInt("compass_dec_x", 0);
+        compassDecY = parseInt("compass_dec_y", 0);
+        view = parsePair(props.getOrDefault(ComponentType.PROP_MAP_VIEW, ""));
+        sheets = parseSheets(props.getOrDefault(ComponentType.PROP_MAP_SHEETS, ""));
         String needle = props.getOrDefault("needle", "");
         needleTexture = needle.isEmpty() ? null : Identifier.tryParse(needle);
         compassOffMap = parseBool("compass_off_map", false);
@@ -129,6 +137,36 @@ public class MapComponent extends AbstractComponent {
         showHostile = parseBool("show_hostile", true);
         showPassive = parseBool("show_passive", true);
         markers = parseMarkers(props.getOrDefault(ComponentType.PROP_MAP_MARKERS, ""));
+    }
+
+    private static float[] parsePair(String raw) {
+        String[] parts = raw.split(",");
+        if (parts.length != 2) return null;
+        try {
+            float x = Float.parseFloat(parts[0]), z = Float.parseFloat(parts[1]);
+            return Float.isFinite(x) && Float.isFinite(z) ? new float[] {x, z} : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** {@code mapId,x,z} entries, semicolon-separated; one still listed keeps its render state. */
+    private List<Sheet> parseSheets(String raw) {
+        if (raw.isEmpty()) return List.of();
+        List<Sheet> out = new ArrayList<>();
+        for (String entry : raw.split(";")) {
+            int comma = entry.indexOf(',');
+            float[] at = comma < 0 ? null : parsePair(entry.substring(comma + 1));
+            if (at == null) continue;
+            try {
+                MapId id = new MapId(Integer.parseInt(entry.substring(0, comma)));
+                MapRenderState state = sheets.stream().filter(was -> was.id().equals(id)).map(Sheet::state)
+                    .findFirst().orElseGet(MapRenderState::new);
+                out.add(new Sheet(id, at[0], at[1], state));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
     }
 
     /** {@code decX,decZ,colorARGB,icon} entries, semicolon-separated; the icon may be empty. */
@@ -217,14 +255,7 @@ public class MapComponent extends AbstractComponent {
         graphics.blit(GuiPipeline.TEXTURED, CHECKERBOARD_TEXTURE,
             x, y, 0.0F, 0.0F, footprint, footprint, footprint, footprint);
 
-        // The map's own markers stay for vanilla to draw, as it draws a held map's: an explorer
-        // map's X, a banner, a compass mark. Only the player-type ones go, since this draws the
-        // wearer's own marker itself below; they are the ones not drawn on a frame either.
-        List<MapRenderState.MapDecorationRenderState> decorations = new ArrayList<>(renderState.decorations);
-        renderState.decorations.clear();
-        for (MapRenderState.MapDecorationRenderState dec : decorations) {
-            if (dec.renderOnFrame && dec.atlasSprite != null) renderState.decorations.add(dec);
-        }
+        withoutPlayers(renderState);
 
         graphics.enableScissor(mapX, mapY, mapX + mapSize, mapY + mapSize);
 
@@ -234,7 +265,10 @@ public class MapComponent extends AbstractComponent {
         int clampedSelfDecY = Math.max(-127, Math.min(127, (int) selfDecY));
 
         float originX, originY;
-        if (zoom > 1.0f) {
+        if (view != null) {
+            originX = mapX - view[0] * zoomScale;
+            originY = mapY - view[1] * zoomScale;
+        } else if (zoom > 1.0f) {
             originX = mapX + mapSize / 2.0f - (clampedSelfDecX / 2.0f + 64f) * zoomScale;
             originY = mapY + mapSize / 2.0f - (clampedSelfDecY / 2.0f + 64f) * zoomScale;
         } else {
@@ -242,42 +276,41 @@ public class MapComponent extends AbstractComponent {
             originY = mapY;
         }
 
+        Matrix3x2fStack pose = graphics.pose();
+        for (Sheet sheet : sheets) {
+            MapItemSavedData ground = MapItem.getSavedData(sheet.id(), mc.level);
+            if (ground == null) continue;
+            mc.getMapRenderer().extractRenderState(sheet.id(), ground, sheet.state());
+            withoutPlayers(sheet.state());
+            pose.pushMatrix();
+            pose.translate(originX + sheet.x() * zoomScale, originY + sheet.z() * zoomScale);
+            pose.scale(zoomScale, zoomScale);
+            graphics.map(sheet.state());
+            pose.popMatrix();
+        }
+
+        pose.pushMatrix();
+        pose.translate(originX, originY);
+        pose.scale(zoomScale, zoomScale);
+        graphics.map(renderState);
+
         // Places marked by mods, those with an icon drawn as vanilla draws a banner on a map.
         List<Marker> squares = new ArrayList<>();
         for (Marker marker : markers) {
             TextureAtlasSprite sprite = marker.icon() == null ? null : mapSprite(mc, marker.icon());
-            if (sprite == null) {
-                squares.add(marker);
-                continue;
-            }
-            MapRenderState.MapDecorationRenderState mark = new MapRenderState.MapDecorationRenderState();
-            mark.atlasSprite = sprite;
-            mark.x = (byte) Math.max(-128, Math.min(127, marker.decX()));
-            mark.y = (byte) Math.max(-128, Math.min(127, marker.decZ()));
-            mark.renderOnFrame = true;
-            renderState.decorations.add(mark);
+            if (sprite == null) squares.add(marker);
+            else decoration(graphics, sprite, marker.decX(), marker.decZ(), 0);
         }
 
         // Where the compass points, as a marker of the same kind. Off the map the server has
         // moved the point to the border along its bearing, and it turns to face outward there.
         boolean hasCompassTarget = compass && !Double.isNaN(compassTargetX) && !Double.isNaN(compassTargetZ);
         if (hasCompassTarget) {
-            MapRenderState.MapDecorationRenderState target = new MapRenderState.MapDecorationRenderState();
-            target.atlasSprite = mapSprite(mc, compassOffMap ? "target_x" : "target_point");
-            target.x = compassDecX;
-            target.y = compassDecY;
-            float turn = compassOffMap ? (float) Math.toDegrees(Math.atan2(
-                compassTargetX - mapData.centerX, -(compassTargetZ - mapData.centerZ))) : 0f;
-            target.rot = (byte) Math.floorMod(Math.round(turn / DEGREES_PER_ROT_STEP), 16);
-            target.renderOnFrame = true;
-            renderState.decorations.add(target);
+            float fromX = view == null ? 0 : clampedSelfDecX, fromZ = view == null ? 0 : clampedSelfDecY;
+            float turn = compassOffMap ? (float) Math.toDegrees(Math.atan2(compassDecX - fromX, -(compassDecY - fromZ))) : 0f;
+            decoration(graphics, mapSprite(mc, compassOffMap ? "target_x" : "target_point"), compassDecX, compassDecY,
+                Math.round(turn / DEGREES_PER_ROT_STEP));
         }
-
-        Matrix3x2fStack pose = graphics.pose();
-        pose.pushMatrix();
-        pose.translate(originX, originY);
-        pose.scale(zoomScale, zoomScale);
-        graphics.map(renderState);
         pose.popMatrix();
 
         for (Marker marker : squares) {
@@ -394,12 +427,24 @@ public class MapComponent extends AbstractComponent {
     }
 
     /**
-     * A map decoration drawn as {@link GuiGraphicsExtractor#map} draws one, in map pixels from the
-     * map's corner, but on its own, so it can go over what is drawn after the map.
+     * The map's own markers stay for vanilla to draw, as it draws a held map's: an explorer map's X,
+     * a banner, a compass mark. Only the player-type ones go, since the wearer's own marker is drawn
+     * here; they are the ones not drawn on a frame either.
      */
+    private static void withoutPlayers(MapRenderState state) {
+        state.decorations.removeIf(dec -> !dec.renderOnFrame || dec.atlasSprite == null);
+    }
+
     private static void selfArrow(GuiGraphicsExtractor graphics, TextureAtlasSprite sprite, int decX, int decY, float yaw) {
+        decoration(graphics, sprite, decX, decY, Math.round(yaw * 16.0F / 360.0F));
+    }
+
+    /**
+     * A map decoration drawn as {@link GuiGraphicsExtractor#map} draws one, in map pixels from the
+     * map's corner, but on its own, so it can go over what is drawn after the map, and past its edge.
+     */
+    private static void decoration(GuiGraphicsExtractor graphics, TextureAtlasSprite sprite, int decX, int decY, int rot) {
         if (sprite == null) return;
-        byte rot = (byte) Math.round(yaw * 16.0F / 360.0F);
         Matrix3x2fStack pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(decX / 2.0F + 64.0F, decY / 2.0F + 64.0F);

@@ -349,6 +349,21 @@ public final class ComponentType {
      * @since 15.47.0
      */
     public static final String PROP_MAP_MARKERS = "markers";
+    /**
+     * Which point of the map is drawn at the frame's top left corner: {@code x,z} in map pixels, 0 to
+     * 128 across the map, and beyond either way for ground past its edge. Empty, the default, for the
+     * whole map in the frame, or centred on the player when it is zoomed in. Only a client with
+     * {@link Capabilities#MAP_SHEETS} reads it.
+     */
+    public static final String PROP_MAP_VIEW = "view";
+    /**
+     * Other maps of the same scale to draw past this one's edge: {@code mapId,x,z} entries separated
+     * by semicolons, x and z being where the other's top left corner is in this one's map pixels.
+     * They go under this map where they overlap. The client draws those it has been sent the ground
+     * of, as it is for any map in the player's inventory. Only a client with
+     * {@link Capabilities#MAP_SHEETS} draws them.
+     */
+    public static final String PROP_MAP_SHEETS = "sheets";
 
     // ParticleBurst props
     /** Number of particles in the burst. Default 8. */
