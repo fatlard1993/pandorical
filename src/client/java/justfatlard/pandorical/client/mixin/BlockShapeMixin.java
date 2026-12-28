@@ -3,7 +3,6 @@ package justfatlard.pandorical.client.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import justfatlard.pandorical.client.renderer.ClientBlockShapes;
-import justfatlard.pandorical.client.structure.StructureMeshView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -39,15 +38,6 @@ public abstract class BlockShapeMixin {
 		at = @At("RETURN"))
 	private VoxelShape pandorical$plainCollision(VoxelShape original, @Local(argsOnly = true) BlockPos pos) {
 		return pandorical$answer(this, pos, original);
-	}
-
-	/**
-	 * As for any block of the game, only a whole one darkens the faces beside it. The state alone says
-	 * a carved block is whole. A structure's own blocks are asked about by their places aboard, not the world's.
-	 */
-	@ModifyReturnValue(method = "getShadeBrightness", at = @At("RETURN"))
-	private float pandorical$shadow(float original, @Local(argsOnly = true) BlockGetter level, @Local(argsOnly = true) BlockPos pos) {
-		return original < 1.0F && !(level instanceof StructureMeshView) && ClientBlockShapes.open(pos) ? 1.0F : original;
 	}
 
 	private static VoxelShape pandorical$answer(Object self, BlockPos pos, VoxelShape original) {

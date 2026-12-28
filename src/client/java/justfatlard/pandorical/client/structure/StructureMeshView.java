@@ -55,6 +55,11 @@ public final class StructureMeshView implements BlockAndTintGetter {
 		this.carried = carried;
 	}
 
+	/** Drawn smaller than the world's blocks: its blocks are the parts of one, not blocks standing together. */
+	public boolean small() {
+		return scale < 1.0F;
+	}
+
 	ClientLevel worldLevel() {
 		return level;
 	}
