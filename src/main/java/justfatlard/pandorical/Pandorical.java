@@ -1049,7 +1049,7 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.entitykind.EntityKinds.forget(handler.getPlayer().getUUID());
             justfatlard.pandorical.settings.ClientVersions.forget(handler.getPlayer().getUUID());
             SkinOverrides.forget(handler.getPlayer().getUUID());
-            Keepsakes.INSTANCE.forget(handler.getPlayer().getUUID());
+            Keepsakes.INSTANCE.forget(handler);
             PandoricalApi.settingsImpl().forget(handler.getPlayer().getUUID());
             justfatlard.pandorical.notice.Notices.forget(handler.getPlayer());
             justfatlard.pandorical.changelog.Changelog.forget(handler.getPlayer());

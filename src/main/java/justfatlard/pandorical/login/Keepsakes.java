@@ -1,23 +1,26 @@
 package justfatlard.pandorical.login;
 
+import com.google.common.collect.MapMaker;
 import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.api.KeepsakeApi;
+import justfatlard.pandorical.mixin.ServerCommonConnectionAccessor;
 import justfatlard.pandorical.protocol.KeepsakeStoreS2C;
 import justfatlard.pandorical.protocol.KeepsakesAskConfigS2C;
 import justfatlard.pandorical.protocol.KeepsakesConfigC2S;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ConfigurationTask;
+import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.util.Util;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,7 +31,15 @@ public final class Keepsakes implements KeepsakeApi {
 
 	private Keepsakes() {}
 
-	private final Map<UUID, Map<String, String>> received = new ConcurrentHashMap<>();
+	/**
+	 * By connection, not by player: two logins can be under way in one name, and what one game
+	 * handed over must not speak for the other. Weak, as a login dropped partway says no goodbye.
+	 */
+	private final Map<Connection, Map<String, String>> received = new MapMaker().weakKeys().makeMap();
+
+	private static Connection connectionOf(ServerCommonPacketListenerImpl handler) {
+		return ((ServerCommonConnectionAccessor) handler).pandorical$connection();
+	}
 
 	private String serverId;
 
@@ -51,8 +62,7 @@ public final class Keepsakes implements KeepsakeApi {
 	}
 
 	public void begin(ServerConfigurationPacketListenerImpl handler) {
-		var profile = handler.getOwner();
-		if (profile != null) received.remove(profile.id());
+		received.remove(connectionOf(handler));
 	}
 
 	public boolean askable(ServerConfigurationPacketListenerImpl handler) {
@@ -60,15 +70,13 @@ public final class Keepsakes implements KeepsakeApi {
 	}
 
 	public void answered(ServerConfigurationPacketListenerImpl handler, KeepsakesConfigC2S payload) {
-		var profile = handler.getOwner();
-		if (profile == null) return;
-		Map<String, String> kept = new HashMap<>();
+		Map<String, String> kept = new ConcurrentHashMap<>();
 		for (Map.Entry<String, String> entry : payload.values().entrySet()) {
 			if (kept.size() >= MOST_KEYS) break;
 			if (entry.getKey().length() > LONGEST_KEY || entry.getValue().length() > LONGEST_VALUE) continue;
 			kept.put(entry.getKey(), entry.getValue());
 		}
-		received.put(profile.id(), kept);
+		received.put(connectionOf(handler), kept);
 		try {
 			handler.completeTask(Task.TYPE);
 		} catch (IllegalStateException e) {
@@ -76,13 +84,13 @@ public final class Keepsakes implements KeepsakeApi {
 		}
 	}
 
-	public void forget(UUID playerId) {
-		received.remove(playerId);
+	public void forget(ServerCommonPacketListenerImpl handler) {
+		received.remove(connectionOf(handler));
 	}
 
 	@Override
 	public String get(ServerPlayer player, String key) {
-		Map<String, String> values = received.get(player.getUUID());
+		Map<String, String> values = player.connection == null ? null : received.get(connectionOf(player.connection));
 		return values == null ? null : values.get(key);
 	}
 
@@ -102,13 +110,13 @@ public final class Keepsakes implements KeepsakeApi {
 			return;
 		}
 		if (!canKeep(player)) return;
-		received.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>()).put(key, value);
+		received.computeIfAbsent(connectionOf(player.connection), k -> new ConcurrentHashMap<>()).put(key, value);
 		ServerPlayNetworking.send(player, new KeepsakeStoreS2C(serverId(), key, value));
 	}
 
 	@Override
 	public void remove(ServerPlayer player, String key) {
-		Map<String, String> values = received.get(player.getUUID());
+		Map<String, String> values = player.connection == null ? null : received.get(connectionOf(player.connection));
 		if (values != null) values.remove(key);
 		if (ServerPlayNetworking.canSend(player, KeepsakeStoreS2C.TYPE)) {
 			ServerPlayNetworking.send(player, new KeepsakeStoreS2C(serverId(), key, ""));
