@@ -203,10 +203,12 @@ public final class Visits implements VisitApi {
 	 * is looked up afresh, because they may have logged out or died in between.
 	 */
 	private void changedLevel(ServerPlayer player, ServerLevel from, ServerLevel to) {
-		if (leftListeners.isEmpty() && enteredListeners.isEmpty()) return;
 		RealmApi.Realm left = Realms.INSTANCE.of(from.dimension());
 		RealmApi.Realm entered = Realms.INSTANCE.of(to.dimension());
 		if (left == entered) return;
+		// The game carries a fall across worlds, to be paid for on the first ground touched there.
+		player.resetFallDistance();
+		if (leftListeners.isEmpty() && enteredListeners.isEmpty()) return;
 		MinecraftServer server = to.getServer();
 		UUID id = player.getUUID();
 		ResourceKey<Level> fromKey = from.dimension();

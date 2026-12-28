@@ -315,11 +315,16 @@ public final class DreamsCome implements FabricClientGameTest {
 			check(PandoricalApi.dreams().dreamNow(player, DreamContent.MEADOW), "could not dream the meadow");
 			ServerLevel dream = player.level();
 			player.teleportTo(dream, 0.5, dream.getMinY() - 20, 0.5, Set.<Relative>of(), 0, 0, true);
+			// A teleport down is no fall: as far as they would have come from the dream's ground.
+			player.fallDistance = 80;
 		});
-		session.waitTicks(3);
+		// Long enough to be standing on the ground at home, which is where a fall would be paid for.
+		session.waitTicks(60);
 		onServer(session, server -> {
 			ServerPlayer player = server.getPlayerList().getPlayer(session.player().getUUID());
 			check(player.isAlive(), "falling from the dream killed them");
+			check(player.onGround() || player.isSleeping(), "not on the ground at home yet, so the landing is not tested");
+			check(player.getHealth() >= player.getMaxHealth(), "the fall from the dream hurt them at home: " + player.getHealth());
 			check(!PandoricalApi.dreams().dreaming(player), "falling below the dream did not wake them");
 			check(player.level().dimension() == Level.OVERWORLD, "falling below the dream did not bring them home");
 			check(count(player, Items.STONE) == 5, "their pack did not come back from the fall");
