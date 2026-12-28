@@ -321,7 +321,7 @@ public final class StructureMesh implements AutoCloseable {
 		float scale = key.scale();
 		Map<RelPosKey, BlockState> blocks = structure.blocks;
 		Map<RelPosKey, StructureDrawing> drawings = structure.drawings;
-		CarriedLight carried = CarriedLight.of(blocks);
+		CarriedLight carried = CarriedLight.of(blocks, scale);
 
 		StructureMeshView view = new StructureMeshView(blocks, drawings, level, pose, cos, sin, scale, carried);
 		BlockColors colors = new WorldTints(mc.getBlockColors(), view);

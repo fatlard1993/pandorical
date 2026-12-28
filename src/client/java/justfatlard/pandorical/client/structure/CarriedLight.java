@@ -48,7 +48,13 @@ final class CarriedLight {
 		known.defaultReturnValue(-1);
 	}
 
-	static CarriedLight of(Map<RelPosKey, BlockState> blocks) {
+	/**
+	 * Nothing for a structure drawn smaller than the world's blocks: the whole of it stands within a
+	 * level or so of its lamps, where a level lost for each of its small blocks left all but the
+	 * nearest dark, and whatever stands it there lights the world as brightly.
+	 */
+	static CarriedLight of(Map<RelPosKey, BlockState> blocks, float scale) {
+		if (scale < 1.0F) return NONE;
 		IntArrayList lamps = new IntArrayList();
 		for (Map.Entry<RelPosKey, BlockState> entry : blocks.entrySet()) {
 			int level = entry.getValue().getLightEmission();
