@@ -451,7 +451,7 @@ public class MapComponent extends AbstractComponent {
         pose.rotate((float) Math.toRadians(rot * 360.0F / 16.0F));
         pose.scale(4.0F, 4.0F);
         pose.translate(-0.125F, 0.125F);
-        graphics.blit(sprite.atlasLocation(), -1, 1, -1, 1, sprite.getU0(), sprite.getU1(), sprite.getV1(), sprite.getV0());
+        graphics.blit(sprite.atlasLocation(), -1, -1, 1, 1, sprite.getU0(), sprite.getU1(), sprite.getV1(), sprite.getV0());
         pose.popMatrix();
     }
 
