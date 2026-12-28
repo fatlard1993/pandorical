@@ -172,12 +172,16 @@ final class ComponentWidgets {
      */
     private void followTextFocus(Screen screen) {
         GuiEventListener focused = screen.getFocused();
+        AbstractWidget clickedInto = null;
+        boolean clickedOut = false;
         for (Map.Entry<PandoricalComponent, AbstractWidget> entry : widgets.entrySet()) {
             if (!(entry.getKey() instanceof TextInputComponent)) continue;
             AbstractWidget box = entry.getValue();
-            if (box.isFocused() && focused != box) screen.setFocused(box);
-            else if (!box.isFocused() && focused == box) screen.setFocused(null);
+            if (box.isFocused() && focused != box) clickedInto = box;
+            else if (!box.isFocused() && focused == box) clickedOut = true;
         }
+        if (clickedInto != null) screen.setFocused(clickedInto);
+        else if (clickedOut) screen.setFocused(null);
     }
 
     /** The focused button's outline and tooltip, which the mouse-only drawing cannot show. */
