@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.64.0": [
+      "A dream another mod adds can happen in the world you fell asleep in, near other people, and not only in a world of its own."
+    ],
     "15.63.1": [
     	"Falling asleep into a dream no longer freezes the server for everyone for up to ten seconds.",
     	"Arriving in new land no longer stops the server while it asks which structures are near."

@@ -72,6 +72,7 @@ public final class DreamsCome implements FabricClientGameTest {
 			part(session, complaints, "outranked", () -> outranked(session));
 			part(session, complaints, "teleported", () -> teleported(session));
 			part(session, complaints, "asleep", () -> asleep(session));
+			part(session, complaints, "roaming", () -> roaming(session));
 			// Other mods' dreams, switched off for these parts, back as they were for whoever runs next.
 			session.onServer(server -> {
 				for (DreamApi.Dream dream : PandoricalApi.dreams().all()) reset((SettingsRegistry) PandoricalApi.settings(), session.player(), "dream." + key(dream.id()));
@@ -112,7 +113,7 @@ public final class DreamsCome implements FabricClientGameTest {
 		now.setHealth(now.getMaxHealth());
 		SettingsRegistry settings = (SettingsRegistry) PandoricalApi.settings();
 		for (String key : new String[] {"dreams", "dreamChance", "dreamChanceGrowth"}) reset(settings, now, key);
-		List<Identifier> ours = List.of(DreamContent.MEADOW, DreamContent.FOG, DreamContent.SHUT, DreamContent.NOWHERE);
+		List<Identifier> ours = List.of(DreamContent.MEADOW, DreamContent.FOG, DreamContent.SHUT, DreamContent.NOWHERE, DreamContent.WANDER);
 		for (Identifier dream : ours) {
 			reset(settings, now, "dream." + key(dream));
 			reset(settings, now, "dreamWeight." + key(dream));
@@ -442,6 +443,50 @@ public final class DreamsCome implements FabricClientGameTest {
 		});
 		onServer(session, server -> tidy(server, session.player()));
 		session.waitTicks(5);
+	}
+
+	// --- In the waking world ---
+
+	private static void roaming(Smoke.Session session) {
+		onServer(session, server -> {
+			ServerPlayer player = session.player();
+			DreamContent.heard.clear();
+			player.getInventory().setItem(0, new ItemStack(Items.STONE, 5));
+			double lay = player.getY();
+			run(server, "time set noon");
+			check(PandoricalApi.dreams().dreamNow(player, DreamContent.WANDER), "could not dream in the waking world");
+			check(PandoricalApi.dreams().dreaming(player, DreamContent.WANDER), "not dreaming the wander");
+			check(player.level().dimension() == Level.OVERWORLD && player.getY() > lay + 5, "the dream did not take them up: " + player.getY());
+			check(count(player, Items.STONE) == 5, "a dream in the waking world took their pack");
+			player.getInventory().setItem(1, new ItemStack(Items.DIRT, 3));
+			check(PandoricalApi.visits().leave(player, VisitApi.Reason.OUTRANKED) == VisitApi.Result.LEFT, "leave(OUTRANKED) did not wake them");
+			check(DreamContent.heard.contains("left OUTRANKED"), "the dream was not asked to let them go: " + DreamContent.heard);
+			check(Math.abs(player.getY() - lay) < 1, "not set down where they lay: " + player.getY() + ", not " + lay);
+			check(count(player, Items.STONE) == 5 && count(player, Items.DIRT) == 3, "waking in the waking world changed what they carry");
+
+			// Let go by the dream itself: awake where they are.
+			check(PandoricalApi.dreams().dreamNow(player, DreamContent.WANDER), "could not dream it again");
+			DreamContent.wandering.clear();
+			player.setNoGravity(false);
+		});
+		session.waitTicks(25);
+		onServer(session, server -> check(!PandoricalApi.dreams().dreaming(session.player()), "let go by the dream, still dreaming"));
+
+		// Among the level's own players, and still one sleeper, not one asleep and one awake.
+		onServer(session, server -> {
+			SleepSpeed.choose(server, true);
+			SleepSpeed.chooseFastest(server, FASTEST);
+			run(server, "time set midnight");
+		});
+		session.waitTicks(5);
+		onServer(session, server -> check(PandoricalApi.dreams().dreamNow(session.player(), DreamContent.WANDER), "could not dream it at night"));
+		session.waitTicks(10);
+		onServer(session, server -> {
+			check(rate(server) == FASTEST, "with the lone player dreaming in the waking world, the night runs " + rate(server) + " times faster, not " + FASTEST);
+			run(server, "time set noon");
+		});
+		session.waitTicks(10);
+		onServer(session, server -> check(rate(server) == 1F, "dreaming on by day, the day runs " + rate(server) + " times faster"));
 	}
 
 	private static boolean night(MinecraftServer server) {

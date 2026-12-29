@@ -104,24 +104,67 @@ public interface DreamApi {
 	}
 
 	/**
+	 * A dream dreamed in the waking world, for one that needs what is there (other players, their
+	 * towns) and so cannot have a world of its own. Pandorical rolls for it, picks it, counts the
+	 * dreamer asleep and hears the wake key as for any dream; the mod does the rest: it takes them in,
+	 * holds whatever of theirs it moves or changes, and puts them back. No pack is put aside, no
+	 * {@link Rules} are kept and nothing is a keepsake, since what they carry stays their own.
+	 *
+	 * <p>It ends as they leave the server, woken by {@link Waking#LEFT}: a body in the waking world is
+	 * not saved mid-dream. New in 15.64.
+	 */
+	interface Roaming {
+		/** Whether this player could dream it now; false puts it out of tonight's draw. Changes nothing. */
+		boolean ready(ServerPlayer player);
+
+		/** Takes them in, just up from {@code bed}, or where they stood if in none. False, with nothing changed, if it could not. */
+		boolean enter(ServerPlayer player, BlockPos bed);
+
+		/** Whether they are still in it. Asked every tick; false wakes them where they are. */
+		boolean holds(ServerPlayer player);
+
+		/**
+		 * The way out, done before this returns: themselves again, set down where they lay. False to
+		 * refuse, and then they dream on. Pandorical lays them back in bed after, if it is still dark.
+		 */
+		boolean leave(ServerPlayer player, Waking why);
+	}
+
+	/**
 	 * One dream.
 	 *
 	 * @param id              the dream's own id, which also names its settings
 	 * @param name            shown on the settings page
-	 * @param dimension       where it is dreamed; registered as a {@link RealmApi.Trait#HOLDS_PACK} realm
+	 * @param dimension       where it is dreamed; registered as a {@link RealmApi.Trait#HOLDS_PACK} realm.
+	 *                        Null for a {@link #roaming} one
 	 * @param enabledByDefault whether it is dreamed before an op says
 	 * @param defaultWeight   0 to 100: how often against the other dreams, before an op says
 	 * @param arrival         where this player lands in this level, or null for nowhere yet, which is a
 	 *                        night without this dream. Asked only for the dream picked, as they fall
 	 *                        asleep, so it may take its time finding ground
 	 * @param keepsake        what comes back with them; everything else they carry is the dream's
+	 * @param roaming         how a dream in the waking world takes them in and out; null for one with a
+	 *                        world of its own
 	 */
-	record Dream(Identifier id, Component name, ResourceKey<Level> dimension, boolean enabledByDefault, int defaultWeight,
-			BiFunction<ServerPlayer, ServerLevel, @Nullable Vec3> arrival, Predicate<ItemStack> keepsake, Rules rules, Hooks hooks) {
+	record Dream(Identifier id, Component name, @Nullable ResourceKey<Level> dimension, boolean enabledByDefault, int defaultWeight,
+			BiFunction<ServerPlayer, ServerLevel, @Nullable Vec3> arrival, Predicate<ItemStack> keepsake, Rules rules, Hooks hooks,
+			@Nullable Roaming roaming) {
+		/** A dream with a world of its own. */
+		public Dream(Identifier id, Component name, ResourceKey<Level> dimension, boolean enabledByDefault, int defaultWeight,
+				BiFunction<ServerPlayer, ServerLevel, @Nullable Vec3> arrival, Predicate<ItemStack> keepsake, Rules rules, Hooks hooks) {
+			this(id, name, dimension, enabledByDefault, defaultWeight, arrival, keepsake, rules, hooks, null);
+		}
+
+		/** A dream in the waking world: see {@link Roaming}. New in 15.64. */
+		public static Dream roaming(Identifier id, Component name, boolean enabledByDefault, int defaultWeight, Roaming roaming, Hooks hooks) {
+			return new Dream(id, name, null, enabledByDefault, defaultWeight, (player, level) -> null, null, null, hooks,
+				Objects.requireNonNull(roaming, "roaming"));
+		}
+
 		public Dream {
 			Objects.requireNonNull(id, "id");
 			Objects.requireNonNull(name, "name");
-			Objects.requireNonNull(dimension, "dimension");
+			if (roaming == null) Objects.requireNonNull(dimension, "dimension");
 			Objects.requireNonNull(arrival, "arrival");
 			if (keepsake == null) keepsake = stack -> false;
 			if (rules == null) rules = Rules.DEFAULT;

@@ -1986,6 +1986,25 @@ PandoricalApi.dreams().dreamNow(player, ISLANDS);                    // in now, 
 PandoricalApi.dreams().wake(player, DreamApi.Waking.PLAYER);
 ```
 
+**A dream in the waking world** has no dimension, for one that needs what is there: other players,
+their towns. Pandorical rolls, picks, counts the dreamer asleep and hears the wake key and `/wake` as
+ever; the mod does the taking in and the putting back, and says whether they are still in it:
+
+```java
+PandoricalApi.dreams().register(DreamApi.Dream.roaming(MyMod.id("dream"), Component.literal("Somebody else"), true, 50,
+    new DreamApi.Roaming() {
+        public boolean ready(ServerPlayer player) { return somewhereToGo(player); }   // false: out of tonight's draw
+        public boolean enter(ServerPlayer player, BlockPos bed) { return Mine.begin(player, bed); }
+        public boolean holds(ServerPlayer player) { return Mine.has(player); }        // false: woken where they are
+        public boolean leave(ServerPlayer player, DreamApi.Waking why) { return Mine.end(player); } // set down where they lay
+    }, hooks));
+```
+
+Nothing is put aside, no `Rules` apply and there are no keepsakes: what they carry stays their own.
+A dreamer who leaves the server is woken first (`leave` with `LEFT`), before they are saved. After a
+crash the mod finds its own way to put them back, and Pandorical, finding `holds` false, ends the
+dream. New in 15.64.
+
 A dreamer counts as asleep in the world they lay down in: for the vanilla night skip and its
 sleeping percentage, and for a night sped up by sleeping. Alone on the server, a dreamer's night
 passes as a sleeper's would. It is for that one night: somebody who dreams on past dawn is asleep

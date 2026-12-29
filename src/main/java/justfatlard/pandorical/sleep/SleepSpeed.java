@@ -94,13 +94,10 @@ public final class SleepSpeed {
 		return (float) (1.0 + (fastest - 1) * bent);
 	}
 
-	/** Its dreamers among them, though they are in their dream's world. */
+	/** Its dreamers among them, wherever their dream has them, and once each. */
 	static int playersIn(ServerLevel level) {
 		int players = justfatlard.pandorical.dream.Dreams.dreamersFrom(level);
-		for (ServerPlayer player : level.players()) {
-			if (!player.isSpectator()) players++;
-		}
-		return players;
+		return players + justfatlard.pandorical.dream.Dreams.awakeOrInBed(level).size();
 	}
 
 	/** A dreamer is asleep in the level they lay down in, for that one night. */

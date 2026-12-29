@@ -151,7 +151,7 @@ public final class Dreams implements DreamApi {
 			Visit visit = player.getAttached(VISIT);
 			if (visit == null) return;
 			Dream dream = byId(visit.dream());
-			if (dream != null && from.dimension().equals(dream.dimension()) && !to.dimension().equals(dream.dimension())) {
+			if (dream != null && dream.roaming() == null && from.dimension().equals(dream.dimension()) && !to.dimension().equals(dream.dimension())) {
 				finish(player, visit, Waking.LEFT, true);
 			}
 		});
@@ -166,6 +166,11 @@ public final class Dreams implements DreamApi {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			willDream.remove(handler.getPlayer().getUUID());
 			laidBack.remove(handler.getPlayer().getUUID());
+		});
+		// Before the player is saved: a dreamer in the waking world goes to disk as themselves.
+		ServerPlayerEvents.LEAVE.register(player -> {
+			Dream dream = dreamOf(player);
+			if (dream != null && dream.roaming() != null) wake(player, Waking.LEFT);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(this::tick);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -244,7 +249,7 @@ public final class Dreams implements DreamApi {
 		}
 		dreams.add(dream);
 		RealmApi realms = PandoricalApi.realms();
-		if (realms.of(dream.dimension()) == null) {
+		if (dream.roaming() == null && realms.of(dream.dimension()) == null) {
 			realms.register(RealmApi.Realm.covering(dream.id(), dream.name(), Set.of(dream.dimension()), RealmApi.Trait.HOLDS_PACK));
 		}
 		if (!keyed) {
@@ -332,7 +337,9 @@ public final class Dreams implements DreamApi {
 
 	private boolean inDreamWorld(ServerPlayer player, Visit visit) {
 		Dream dream = byId(visit.dream());
-		return dream != null && player.level().dimension().equals(dream.dimension());
+		if (dream == null) return false;
+		if (dream.roaming() != null) return asked(dream, () -> dream.roaming().holds(player), false);
+		return player.level().dimension().equals(dream.dimension());
 	}
 
 	/**
@@ -348,6 +355,22 @@ public final class Dreams implements DreamApi {
 			if (visit != null && visit.home().dimension().equals(level.dimension()) && INSTANCE.sameNight(player, level)) dreamers++;
 		}
 		return dreamers;
+	}
+
+	/** Dreaming in the waking world, in the very level they lay down in: {@link #dreamersFrom} has them already. */
+	private static boolean countedAsDreamer(ServerPlayer player, ServerLevel level) {
+		Dream dream = INSTANCE.dreamOf(player);
+		return dream != null && dream.roaming() != null && level.isDarkOutside() && INSTANCE.sameNight(player, level)
+			&& player.getAttached(VISIT).home().dimension().equals(level.dimension());
+	}
+
+	/** Who is up and about in this level, or in bed: its players, but for spectators and those {@link #dreamersFrom} counts. */
+	public static List<ServerPlayer> awakeOrInBed(ServerLevel level) {
+		List<ServerPlayer> players = new ArrayList<>();
+		for (ServerPlayer player : level.players()) {
+			if (!player.isSpectator() && !countedAsDreamer(player, level)) players.add(player);
+		}
+		return players;
 	}
 
 	/** Whether it is still the night they lay down in: not once day has come, nor by the clock for one who was off the server as it came. */
@@ -374,8 +397,7 @@ public final class Dreams implements DreamApi {
 		if (dreamers == 0) return vanilla;
 		int active = dreamers;
 		int asleep = dreamers;
-		for (ServerPlayer player : level.players()) {
-			if (player.isSpectator()) continue;
+		for (ServerPlayer player : awakeOrInBed(level)) {
 			active++;
 			if (deep ? player.isSleepingLongEnough() : player.isSleeping()) asleep++;
 		}
@@ -432,8 +454,8 @@ public final class Dreams implements DreamApi {
 
 	// --- The pick ---
 
-	/** A dream picked, with its level and where in it they land. */
-	public record Choice(Dream dream, ServerLevel level, Vec3 at) {}
+	/** A dream picked, with its level and where in it they land: neither for one in the waking world, which finds its own. */
+	public record Choice(Dream dream, @Nullable ServerLevel level, @Nullable Vec3 at) {}
 
 	/**
 	 * One dream by weight among those switched on with somewhere to land. Each is asked for its
@@ -446,7 +468,7 @@ public final class Dreams implements DreamApi {
 		List<Integer> weighed = new ArrayList<>();
 		for (Dream dream : dreams) {
 			int weight = switchedOn(server, dream) ? weight(server, dream) : 0;
-			if (weight <= 0 || server.getLevel(dream.dimension()) == null) continue;
+			if (weight <= 0 || dream.roaming() == null && server.getLevel(dream.dimension()) == null) continue;
 			pool.add(dream);
 			weighed.add(weight);
 		}
@@ -465,6 +487,7 @@ public final class Dreams implements DreamApi {
 	}
 
 	private @Nullable Choice landing(ServerPlayer player, Dream dream) {
+		if (dream.roaming() != null) return asked(dream, () -> dream.roaming().ready(player), false) ? new Choice(dream, null, null) : null;
 		ServerLevel level = player.level().getServer().getLevel(dream.dimension());
 		if (level == null) return null;
 		Vec3 at = asked(dream, () -> dream.arrival().apply(player, level), null);
@@ -486,7 +509,22 @@ public final class Dreams implements DreamApi {
 		return choice != null && enter(player, choice);
 	}
 
+	/** Their pack, mode and vitals are left alone: what is changed for the dream is the mod's to change and put back. */
+	private boolean roam(ServerPlayer player, Dream dream) {
+		BlockPos bed = player.getSleepingPos().orElse(player.blockPosition());
+		if (player.isSleeping()) player.stopSleeping();
+		player.setAttached(VISIT, new Visit(dream.id(), Home.of(player), bed, Pack.take(player)));
+		if (!asked(dream, () -> dream.roaming().enter(player, bed), false)) {
+			player.removeAttached(VISIT);
+			return false;
+		}
+		tellAmbience(player);
+		remind(player, dream, false);
+		return true;
+	}
+
 	private boolean enter(ServerPlayer player, Choice choice) {
+		if (choice.dream().roaming() != null) return roam(player, choice.dream());
 		Dream dream = choice.dream();
 		Rules rules = dream.rules();
 		BlockPos bed = player.getSleepingPos().orElse(player.blockPosition());
@@ -564,7 +602,7 @@ public final class Dreams implements DreamApi {
 				if (second && !player.isDeadOrDying()) finish(player, visit, Waking.LEFT, false);
 				continue;
 			}
-			if (player.getY() < player.level().getMinY() - dream.rules().wakeBelow()) {
+			if (dream.roaming() == null && player.getY() < player.level().getMinY() - dream.rules().wakeBelow()) {
 				wake(player, Waking.FELL);
 				continue;
 			}
@@ -581,7 +619,7 @@ public final class Dreams implements DreamApi {
 		Visit visit = player.getAttached(VISIT);
 		if (visit == null || !inDreamWorld(player, visit)) return false;
 		Dream dream = byId(visit.dream());
-		if (dream == null || !dream.rules().wakeOnDeath()) return false;
+		if (dream == null || dream.roaming() != null || !dream.rules().wakeOnDeath()) return false;
 		// Alive for the moment it takes to wake, where health is put back as it was.
 		player.setHealth(1F);
 		player.clearFire();
@@ -597,6 +635,13 @@ public final class Dreams implements DreamApi {
 		if (visit == null) return false;
 		if (!inDreamWorld(player, visit)) {
 			finish(player, visit, Waking.LEFT, false);
+			return true;
+		}
+		Dream dream = byId(visit.dream());
+		if (dream.roaming() != null) {
+			if (!asked(dream, () -> dream.roaming().leave(player, why), false)) return false;
+			finish(player, visit, why, false);
+			if (why == Waking.PLAYER || why == Waking.DIED) backToBed(player, player.level(), visit.bed());
 			return true;
 		}
 		ServerLevel to;
@@ -643,6 +688,7 @@ public final class Dreams implements DreamApi {
 		}
 		player.removeAttached(VISIT);
 		nightOver.remove(player.getUUID());
+		tellAmbience(player);
 		player.containerMenu.broadcastChanges();
 
 		Component said = switch (why) {
