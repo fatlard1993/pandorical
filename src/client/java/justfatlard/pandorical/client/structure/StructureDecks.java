@@ -117,9 +117,42 @@ public final class StructureDecks {
 		others.clear();
 	}
 
+	/**
+	 * How long after the local player gets up the server's word on where they stand is taken as the
+	 * seat's: it comes with the news that they are up, or a tick behind it, and may come twice.
+	 */
+	private static final int SET_DOWN_TICKS = 5;
+	private static int sinceSeated = SET_DOWN_TICKS;
+
+	/** A seat's cushion or a step at most: how far into the deck feet may be put and be stood on it. */
+	private static final double SUNK = 0.6;
+
+	/**
+	 * The server has just put the local player somewhere. Getting up off a seat on a deck under way,
+	 * that is where the seat is on the deck as the server has it, which is ahead of the deck as drawn:
+	 * taken as it stands, it is blocks from the seat on a fast deck, and inside a deck going down,
+	 * which nobody stands on. So it is the same spot of the drawn deck they are stood on.
+	 */
+	public static void setDown(LocalPlayer player) {
+		if (sinceSeated >= SET_DOWN_TICKS || player.isPassenger() || player.isSpectator()) return;
+		ClientStructure deck = deckUnder(player.position().add(0, SUNK, 0), player.getBbWidth() / 2, ClientStructure::newest, null);
+		if (deck == null || deck.newest().equals(deck.thisTick())) return;
+		Vec3 spot = toWorld(toLocal(player.position(), deck.newest()), deck.thisTick());
+		double half = player.getBbWidth() / 2;
+		AABB feet = new AABB(spot.x - half, spot.y, spot.z - half, spot.x + half, spot.y + SUNK, spot.z + half);
+		double floor = spot.y;
+		for (VoxelShape shape : collisions(feet)) {
+			double top = shape.max(net.minecraft.core.Direction.Axis.Y);
+			if (top <= spot.y + SUNK) floor = Math.max(floor, top);
+		}
+		player.setPos(spot.x, floor, spot.z);
+		player.setOldPosAndRot();
+	}
+
 	/** At the head of the local player's tick. */
 	public static void carry(LocalPlayer player) {
 		carried = null;
+		sinceSeated = player.isPassenger() ? 0 : Math.min(SET_DOWN_TICKS, sinceSeated + 1);
 		if (player.isPassenger() || player.isSpectator() || player.getAbilities().flying) {
 			riding = null;
 			return;
