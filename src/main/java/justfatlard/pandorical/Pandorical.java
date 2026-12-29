@@ -304,6 +304,7 @@ public class Pandorical implements ModInitializer {
         registerStructureTracking();
         justfatlard.pandorical.sleep.SleepSpeed.register();
         justfatlard.pandorical.realm.Visits.register();
+        justfatlard.pandorical.sail.WayHome.register();
         justfatlard.pandorical.dream.Dreams.register();
         justfatlard.pandorical.push.StructurePresence.register();
         justfatlard.pandorical.push.AmbienceZones.register();

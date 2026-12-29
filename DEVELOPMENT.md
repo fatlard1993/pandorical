@@ -1817,8 +1817,14 @@ where it puts them down:
 Home home = Home.of(player);
 Pack pack = Pack.take(player, EnumSet.allOf(Pack.Part.class)); // snapshot, and those parts emptied
 // ...the visit...
+home.lead(player);                                             // back where they stood (new in 15.64)
 pack.restore(player, true, stack -> stack.is(PRIZE));          // theirs back, the visit's own cleared but prizes
 ```
+
+Use `lead`, never a teleport to the home's coordinates: a home written down on a ship's deck is a spot on
+that ship, and `lead` finds her wherever she has sailed, holds them weightless until her deck is under
+them, and sets them on the ground, the water or at spawn if she is gone. A mod with ships answers
+`SailingApi.Provider.mooredUnder` so a deck in port, which is only blocks, is known for hers.
 
 The parts are `INVENTORY`, `HANDS` (the pointer and the 2x2 grid, handed back into the pack),
 `ADDED_SLOTS` (the slots other mods add through `playerInventory()`), `XP`, `EFFECTS`, `VITALS`

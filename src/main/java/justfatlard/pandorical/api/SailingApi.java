@@ -1,7 +1,10 @@
 package justfatlard.pandorical.api;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,6 +54,15 @@ public interface SailingApi {
 		 */
 		default boolean aboard(Worker worker, ServerPlayer player) {
 			return false;
+		}
+
+		/**
+		 * The moored ship whose own block holds up feet at this spot, or null, as for a quay or a plank laid
+		 * over her. In port a deck is the world's own blocks, and only the mod that sails her knows whose
+		 * they are; {@link Home} asks, to bring somebody back aboard after she has sailed. New in 15.64.
+		 */
+		default @Nullable Entity mooredUnder(ServerLevel level, Vec3 feet) {
+			return null;
 		}
 	}
 

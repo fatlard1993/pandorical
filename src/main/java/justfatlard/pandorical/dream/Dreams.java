@@ -599,18 +599,14 @@ public final class Dreams implements DreamApi {
 			finish(player, visit, Waking.LEFT, false);
 			return true;
 		}
-		MinecraftServer server = player.level().getServer();
-		Home home = visit.home();
-		ServerLevel there = server.getLevel(home.dimension());
-		if (there == null) there = server.overworld();
-		ServerLevel to = there;
+		ServerLevel to;
 		waking.add(player.getUUID());
 		try {
-			PandoricalApi.visits().throughDoor(() -> player.teleportTo(to, home.x(), home.y(), home.z(), Set.<Relative>of(), home.yaw(), home.pitch(), true));
+			to = visit.home().lead(player);
 		} finally {
 			waking.remove(player.getUUID());
 		}
-		if (player.level() != to) {
+		if (to == null) {
 			Pandorical.LOGGER.warn("[pandorical] {} could not be taken out of their dream; they dream on", player.getName().getString());
 			return false;
 		}
