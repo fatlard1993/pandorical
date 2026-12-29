@@ -5,4 +5,9 @@ public interface RagdollHolder {
 	void pandorical$setRagdoll(Ragdolls.Drawn drawn);
 
 	Ragdolls.Drawn pandorical$getRagdoll();
+
+	/** Whether its limbs are to hang as the model was made, and not as its pose has them. */
+	void pandorical$setLimp(boolean limp);
+
+	boolean pandorical$isLimp();
 }

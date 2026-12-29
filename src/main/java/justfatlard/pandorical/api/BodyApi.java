@@ -19,7 +19,7 @@ public interface BodyApi {
      * What a fall comes to.
      *
      * @param leaves a block the death put down, not drawn until the fall is over, or null
-     * @param figure the entity id of a figure in the sleeping pose the fall ends as, shown once it
+     * @param figure the entity id of a figure the fall ends as, in the sleeping pose or dead, shown once it
      *               has, or 0 for a fall that ends by fading
      * @param feet   where the figure's feet are; null without a figure
      * @param yaw    the figure's yaw

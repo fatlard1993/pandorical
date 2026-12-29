@@ -9,6 +9,7 @@ import java.util.Map;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import justfatlard.pandorical.Pandorical;
+import justfatlard.pandorical.client.mixin.FlipDegreesInvoker;
 import justfatlard.pandorical.client.mixin.ModelPartChildrenAccessor;
 import justfatlard.pandorical.protocol.DrawnInsteadS2C;
 import justfatlard.pandorical.protocol.RagdollS2C;
@@ -23,12 +24,14 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -129,7 +132,7 @@ public final class Ragdolls {
 		BodyShape measured = measure(client, state);
 		BodyShape shape = measured != null ? measured : BodyShape.box(size);
 		Quaternionf turn = new Quaternionf().rotationY((float) Math.toRadians(180.0 - dying.yBodyRot));
-		Ragdoll.Rest rest = payload.rest().map(at -> rest(at, shape.middle())).orElse(null);
+		Ragdoll.Rest rest = payload.rest().map(at -> rest(client, at, shape.middle())).orElse(null);
 		Vec3 push = payload.push();
 		Ragdoll ragdoll = new Ragdoll(new Vector3d(dying.getX(), dying.getY() + 0.01, dying.getZ()), turn, shape,
 			new Vector3d(push.x, push.y, push.z), rest, payload.entityId() * 31L + 7L);
@@ -138,10 +141,14 @@ public final class Ragdolls {
 			payload.leaves().orElse(null), payload.rest().map(RagdollS2C.Rest::figureId).orElse(0)));
 	}
 
-	/** The turn the game's renderer gives an entity in the sleeping pose with no bed under it. */
-	static Ragdoll.Rest rest(RagdollS2C.Rest at, Vector3f shapeMiddle) {
-		Quaternionf turn = new Quaternionf().rotationY((float) Math.toRadians(at.yaw()))
-			.rotateZ((float) (Math.PI / 2)).rotateY((float) (Math.PI * 1.5));
+	/** The turn the game's renderer gives the figure: toppled if it is a dead one, and otherwise asleep with no bed under it. */
+	private static Ragdoll.Rest rest(Minecraft client, RagdollS2C.Rest at, Vector3f shapeMiddle) {
+		Quaternionf turn = client.level.getEntity(at.figureId()) instanceof LivingEntity figure && figure.isDeadOrDying()
+				&& client.getEntityRenderDispatcher().getRenderer(figure) instanceof LivingEntityRenderer<?, ?, ?> renderer
+			? new Quaternionf().rotationY((float) Math.toRadians(180F - at.yaw()))
+				.rotateZ((float) Math.toRadians(((FlipDegreesInvoker) renderer).pandorical$flipDegrees()))
+			: new Quaternionf().rotationY((float) Math.toRadians(at.yaw()))
+				.rotateZ((float) (Math.PI / 2)).rotateY((float) (Math.PI * 1.5));
 		Vector3f middle = turn.transform(new Vector3f(shapeMiddle));
 		return new Ragdoll.Rest(new Vector3d(at.feet().x + middle.x, at.feet().y + middle.y, at.feet().z + middle.z), turn);
 	}
@@ -374,6 +381,31 @@ public final class Ragdolls {
 	public static void afterPose(Model<?> model, Object state) {
 		Drawn drawn = drawn(state);
 		if (drawn != null) hang(model.root(), "", drawn);
+		else if (state instanceof RagdollHolder holder && holder.pandorical$isLimp()) relax(model.root());
+	}
+
+	/** A dead creature lying in place of a block: fallen already, not still falling red, and holding no pose. */
+	public static void atRest(LivingEntity entity, LivingEntityRenderState state) {
+		boolean limp = entity instanceof Mob && lies(entity);
+		((RagdollHolder) state).pandorical$setLimp(limp);
+		if (!limp || !entity.isDeadOrDying()) return;
+		state.deathTime = TOPPLED;
+		state.hasRedOverlay = false;
+	}
+
+	/** Ticks of dying after which the game's renderer has turned a body all the way over. */
+	private static final float TOPPLED = 20F;
+
+	private static void relax(ModelPart parent) {
+		for (Map.Entry<String, ModelPart> entry : ((ModelPartChildrenAccessor) (Object) parent).pandorical$children().entrySet()) {
+			ModelPart part = entry.getValue();
+			if (kind(entry.getKey()) == null) {
+				relax(part);
+				continue;
+			}
+			var hanging = part.getInitialPose();
+			part.setRotation(hanging.xRot(), hanging.yRot(), hanging.zRot());
+		}
 	}
 
 	private static void hang(ModelPart parent, String path, Drawn drawn) {

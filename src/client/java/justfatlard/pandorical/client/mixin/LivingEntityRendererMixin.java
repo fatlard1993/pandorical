@@ -64,6 +64,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
 			animation == null ? 0L : System.currentTimeMillis() - animation.startedAt());
 
 		ClientEntityModels.extract((LivingEntityRenderer<?, ?, ?>) (Object) this, entity, state);
+		justfatlard.pandorical.client.body.Ragdolls.atRest(entity, state);
 
 		var vehicle = entity.getVehicle();
 		org.joml.Quaternionfc turned = vehicle == null ? null : justfatlard.pandorical.client.animation.ClientOrientations.now(vehicle.getId());

@@ -28,6 +28,19 @@ public class EntityRenderStateMixin implements OverlayTextureHolder,
 	}
 
 	@Unique
+	private boolean pandorical$limp;
+
+	@Override
+	public void pandorical$setLimp(boolean limp) {
+		this.pandorical$limp = limp;
+	}
+
+	@Override
+	public boolean pandorical$isLimp() {
+		return this.pandorical$limp;
+	}
+
+	@Unique
 	private org.joml.Quaternionfc pandorical$orientation;
 
 	@Override

@@ -78,6 +78,7 @@
     "BodyHidesBlockMixin",
     "BodyHidesEntityMixin",
     "BodyKeepsPuffMixin",
+    "FlipDegreesInvoker",
     "ModelPartChildrenAccessor",
     "LivingEntityBodyAccessor",
     "HiddenDisplayMixin",
