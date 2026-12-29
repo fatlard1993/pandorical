@@ -182,7 +182,7 @@ client can take. Nothing about either refuses a player, which is why neither mov
 ## Guards and timing
 
 ```java
-// Guards players on vanilla clients
+// Guards players without Pandorical, who are on Bedrock
 if (!PandoricalApi.isAvailable(player)) return;
 
 // Per-capability guard, for anything a client might lack

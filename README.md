@@ -29,7 +29,7 @@ None of that is content of Pandorical's own: no items, no blocks, no recipes, no
 
 ## Do I need it?
 
-- **Playing on a server that uses it**: yes. A server whose mods add blocks, items or creatures turns a game without it away as it connects. One whose mods only change how things behave lets you in, and a screen or overlay you would have seen is simply not there, or a mod tells you in chat that it needs Pandorical.
+- **Playing on a server that uses it**: yes. A server running Pandorical turns away a Java game without it as it connects, whatever its other mods do. Bedrock players come in through [Pandorical Geyser](https://github.com/fatlard1993/pandorical-geyser).
 - **Playing on a vanilla or unrelated server**: the handshake never happens and nothing is drawn for the server, but everything under **On its own, in your game** works as it does anywhere, and sixteen rebindable "Pandorical Action" rows wait in your controls screen until a server names them.
 - **Running a server**: install it on the server too, alongside whichever mods depend on it. It is the one mod in this suite that belongs on both sides.
 
