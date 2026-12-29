@@ -36,7 +36,7 @@ public interface PlayerInventoryApi {
     record SlotEntry(int slotIndex, int screenX, int screenY, Predicate<ItemStack> validator,
                      @Nullable String backgroundSprite) {
 
-        SlotEntry(int slotIndex, int screenX, int screenY, Predicate<ItemStack> validator) {
+        public SlotEntry(int slotIndex, int screenX, int screenY, Predicate<ItemStack> validator) {
             this(slotIndex, screenX, screenY, validator, null);
         }
     }
