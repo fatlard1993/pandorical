@@ -12,6 +12,7 @@ import justfatlard.pandorical.protocol.DespawnStructureS2C;
 import justfatlard.pandorical.protocol.SetStructureDrawingsS2C;
 import justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C;
 import justfatlard.pandorical.protocol.SetStructureDryS2C;
+import justfatlard.pandorical.protocol.SetStructureSignsS2C;
 import justfatlard.pandorical.protocol.SetStructureTextureSpanS2C;
 import justfatlard.pandorical.protocol.SetStructureVisibleS2C;
 import justfatlard.pandorical.protocol.SetStructureWalkableS2C;
@@ -27,6 +28,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Iterator;
@@ -44,6 +46,8 @@ public final class StructureRegistry implements StructureApi {
 		final Map<RelPos, BlockState> blocks;
 		/** The blocks drawn as a build in their place; see {@link StructureRegistry#drawings()}. */
 		final Map<RelPos, CellsDrawing> drawings = new java.util.HashMap<>();
+		/** The words on its signs, as the game saves them. */
+		final Map<RelPos, CompoundTag> signs = new java.util.HashMap<>();
 		StructurePose pose;
 		/** The poses it has held lately, newest last: what a client may still be drawing. */
 		final java.util.ArrayDeque<StructurePose> recent = new java.util.ArrayDeque<>();
@@ -363,12 +367,15 @@ public final class StructureRegistry implements StructureApi {
 		for (BlockEntry entry : blocks) {
 			if (entry.drawing() != null) state.drawings.put(entry.pos(), entry.drawing());
 			else state.drawings.remove(entry.pos());
+			if (entry.signWords() != null) state.signs.put(entry.pos(), entry.signWords());
+			else state.signs.remove(entry.pos());
 		}
 		put(structureId, state);
 
 		SpawnStructureS2C packet = buildSpawnPacket(structureId, state);
 		broadcastToTrackers(state.anchorEntity, packet);
 		sendDrawings(state.anchorEntity, structureId, state.drawings);
+		sendSigns(state.anchorEntity, structureId, state.signs);
 	}
 
 	private final Drawings drawings = new Drawings();
@@ -416,6 +423,26 @@ public final class StructureRegistry implements StructureApi {
 		}
 	}
 
+	private void sendSigns(Entity anchorEntity, String structureId, Map<RelPos, CompoundTag> written) {
+		if (written.isEmpty()) return;
+		List<SetStructureSignsS2C> packets = signPackets(structureId, written);
+		for (ServerPlayer player : PlayerLookup.tracking(anchorEntity)) {
+			if (PandoricalApi.hasCapability(player, Capabilities.STRUCTURES)) sendSigns(player, packets);
+		}
+	}
+
+	/** A client from before signs were sent has no such channel, and draws them blank. */
+	private static void sendSigns(ServerPlayer player, List<SetStructureSignsS2C> packets) {
+		if (!ServerPlayNetworking.canSend(player, SetStructureSignsS2C.TYPE)) return;
+		for (SetStructureSignsS2C packet : packets) ServerPlayNetworking.send(player, packet);
+	}
+
+	private static List<SetStructureSignsS2C> signPackets(String structureId, Map<RelPos, CompoundTag> written) {
+		return batches(written, CompoundTag::sizeInBytes,
+			(pos, words) -> new SetStructureSignsS2C.Entry(pos.x(), pos.y(), pos.z(), words),
+			batch -> new SetStructureSignsS2C(structureId, batch));
+	}
+
 	/**
 	 * A batch of drawings as each channel carries it, made once for however many players it goes
 	 * to: with their texture spans to a client that reads {@link SetStructureDrawingsV2S2C}, and on
@@ -434,25 +461,25 @@ public final class StructureRegistry implements StructureApi {
 
 		void send(ServerPlayer player) {
 			if (ServerPlayNetworking.canSend(player, SetStructureDrawingsV2S2C.TYPE)) {
-				if (spanned == null) spanned = batches(drawn, (pos, drawing) -> SetStructureDrawingsV2S2C.Entry.of(pos.x(), pos.y(), pos.z(), drawing),
+				if (spanned == null) spanned = batches(drawn, CellsDrawing::weight, (pos, drawing) -> SetStructureDrawingsV2S2C.Entry.of(pos.x(), pos.y(), pos.z(), drawing),
 					batch -> new SetStructureDrawingsV2S2C(structureId, batch));
 				for (SetStructureDrawingsV2S2C packet : spanned) ServerPlayNetworking.send(player, packet);
 			} else {
-				if (plain == null) plain = batches(drawn, (pos, drawing) -> SetStructureDrawingsS2C.Entry.of(pos.x(), pos.y(), pos.z(), drawing),
+				if (plain == null) plain = batches(drawn, CellsDrawing::weight, (pos, drawing) -> SetStructureDrawingsS2C.Entry.of(pos.x(), pos.y(), pos.z(), drawing),
 					batch -> new SetStructureDrawingsS2C(structureId, batch));
 				for (SetStructureDrawingsS2C packet : plain) ServerPlayNetworking.send(player, packet);
 			}
 		}
 	}
 
-	/** The drawings as entries, split into payloads so no one is too large to send. */
-	private static <E, P> List<P> batches(Map<RelPos, CellsDrawing> drawn, java.util.function.BiFunction<RelPos, CellsDrawing, E> entry,
+	/** These as entries, split into payloads so no one is too large to send. */
+	private static <V, E, P> List<P> batches(Map<RelPos, V> drawn, java.util.function.ToIntFunction<V> weigh, java.util.function.BiFunction<RelPos, V, E> entry,
 			java.util.function.Function<List<E>, P> payload) {
 		List<P> out = new java.util.ArrayList<>();
 		List<E> batch = new java.util.ArrayList<>();
 		int weight = 0;
-		for (Map.Entry<RelPos, CellsDrawing> drawing : drawn.entrySet()) {
-			int next = drawing.getValue().weight();
+		for (Map.Entry<RelPos, V> drawing : drawn.entrySet()) {
+			int next = weigh.applyAsInt(drawing.getValue());
 			if (!batch.isEmpty() && weight + next > DRAWINGS_PER_PAYLOAD) {
 				out.add(payload.apply(batch));
 				batch = new java.util.ArrayList<>();
@@ -545,6 +572,7 @@ public final class StructureRegistry implements StructureApi {
 		sendPendingPose(structureId, state);
 
 		Map<RelPos, CellsDrawing> drawn = new LinkedHashMap<>();
+		Map<RelPos, CompoundTag> written = new LinkedHashMap<>();
 		for (BlockEntry entry : added) {
 			state.blocks.put(entry.pos(), entry.state());
 			if (entry.drawing() != null) {
@@ -554,11 +582,20 @@ public final class StructureRegistry implements StructureApi {
 				state.drawings.remove(entry.pos());
 				drawn.remove(entry.pos());
 			}
+			if (entry.signWords() != null) {
+				state.signs.put(entry.pos(), entry.signWords());
+				written.put(entry.pos(), entry.signWords());
+			} else {
+				state.signs.remove(entry.pos());
+				written.remove(entry.pos());
+			}
 		}
 		for (RelPos pos : removed) {
 			state.blocks.remove(pos);
 			state.drawings.remove(pos);
 			drawn.remove(pos);
+			state.signs.remove(pos);
+			written.remove(pos);
 		}
 		for (Map.Entry<RelPos, BlockState> entry : changed.entrySet()) state.blocks.put(entry.getKey(), entry.getValue());
 		state.bound();
@@ -574,6 +611,7 @@ public final class StructureRegistry implements StructureApi {
 		broadcastToTrackers(state.anchorEntity, new UpdateStructureBlocksS2C(
 			structureId, addedWire, removedWire, changedWire));
 		sendDrawings(state.anchorEntity, structureId, drawn);
+		sendSigns(state.anchorEntity, structureId, written);
 	}
 
 	@Override
@@ -672,6 +710,7 @@ public final class StructureRegistry implements StructureApi {
 				if (!state.drawings.isEmpty() && PandoricalApi.hasCapability(player, Capabilities.STRUCTURE_CELLS)) {
 					new DrawingPackets(structureId, state.drawings).send(player);
 				}
+				if (!state.signs.isEmpty()) sendSigns(player, signPackets(structureId, state.signs));
 				if (state.walkable && PandoricalApi.hasCapability(player, Capabilities.WALKABLE_STRUCTURES)) {
 					ServerPlayNetworking.send(player, new SetStructureWalkableS2C(structureId, true));
 				}

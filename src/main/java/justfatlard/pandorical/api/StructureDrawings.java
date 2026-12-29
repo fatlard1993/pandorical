@@ -27,9 +27,23 @@ public interface StructureDrawings {
     /** The drawing the first provider gives this block, if any does. */
     Optional<CellsDrawing> find(BlockState state, @Nullable CompoundTag blockEntityData);
 
-    /** An entry for this block, carrying the drawing the first provider gives it, if any does. */
+    /**
+     * An entry for this block, carrying the drawing the first provider gives it, if any does, and
+     * otherwise, for a sign, the words written on it.
+     */
     default BlockEntry entry(RelPos pos, BlockState state, @Nullable CompoundTag blockEntityData) {
-        return new BlockEntry(pos, state, find(state, blockEntityData).orElse(null));
+        CellsDrawing drawing = find(state, blockEntityData).orElse(null);
+        return new BlockEntry(pos, state, drawing, drawing == null ? signWords(state, blockEntityData) : null);
+    }
+
+    private static @Nullable CompoundTag signWords(BlockState state, @Nullable CompoundTag blockEntityData) {
+        if (blockEntityData == null || !(state.getBlock() instanceof net.minecraft.world.level.block.SignBlock)) return null;
+        CompoundTag words = new CompoundTag();
+        for (String side : new String[] {"front_text", "back_text"}) {
+            net.minecraft.nbt.Tag written = blockEntityData.get(side);
+            if (written != null) words.put(side, written.copy());
+        }
+        return words.isEmpty() ? null : words;
     }
 
     @FunctionalInterface

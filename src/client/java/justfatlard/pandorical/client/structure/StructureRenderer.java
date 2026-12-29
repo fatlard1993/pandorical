@@ -66,19 +66,19 @@ public final class StructureRenderer {
         // COLLECT_SUBMITS gets no DeltaTracker.
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
 
-        Vec3 camPos = context.levelState().cameraRenderState.pos;
         Frustum frustum = context.levelState().cameraRenderState.cullFrustum;
         PoseStack poseStack = context.poseStack();
         SubmitNodeCollector collector = context.submitNodeCollector();
 
         for (StructureManager.ClientStructure structure : structures) {
             if (!structure.visible) continue;
-            renderStructure(structure, level, camPos, frustum, poseStack, collector, partialTick);
+            renderStructure(structure, level, context.levelState().cameraRenderState, frustum, poseStack, collector, partialTick);
         }
     }
 
-    private static void renderStructure(StructureManager.ClientStructure structure, ClientLevel level, Vec3 camPos,
+    private static void renderStructure(StructureManager.ClientStructure structure, ClientLevel level, net.minecraft.client.renderer.state.level.CameraRenderState camera,
                                          Frustum frustum, PoseStack poseStack, SubmitNodeCollector collector, float partialTick) {
+        Vec3 camPos = camera.pos;
         DrawList drawn = structure.drawList(level);
         if (drawn.empty()) return;
 
@@ -103,6 +103,7 @@ public final class StructureRenderer {
         if (scale != 1.0F) poseStack.scale(scale, scale, scale);
         if (mesh == null) submitBlocks(drawn, level, pose, cos, sin, scale, poseStack, collector);
 
+        StructureSigns.submit(drawn.signs, level, poseStack, collector, camera, pose, cos, sin, scale);
         StructureFluids.submit(drawn.fluids, level, poseStack, collector, pose, cos, sin, scale);
         StructureHolds.submitMask(structure, poseStack, collector);
 
@@ -222,6 +223,7 @@ public final class StructureRenderer {
         final List<Shown> blocks;
         final List<Spot> spots;
         final List<StructureFluids.Wet> fluids;
+        final List<net.minecraft.world.level.block.entity.SignBlockEntity> signs;
         /** Relative bounds of everything drawn, models' reach included; min > max when nothing is. */
         private final double minX, minY, minZ, maxX, maxY, maxZ;
 
@@ -263,6 +265,7 @@ public final class StructureRenderer {
             this.blocks = shown;
             this.spots = spots;
             this.fluids = StructureFluids.wet(all);
+            this.signs = StructureSigns.written(all, structure.signs, level);
             this.minX = x0 - MODEL_REACH; this.minY = y0 - MODEL_REACH; this.minZ = z0 - MODEL_REACH;
             this.maxX = x1 + 1 + MODEL_REACH; this.maxY = y1 + 1 + MODEL_REACH; this.maxZ = z1 + 1 + MODEL_REACH;
         }

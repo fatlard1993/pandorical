@@ -514,6 +514,9 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.SetStructureTextureSpanS2C.TYPE,
             justfatlard.pandorical.protocol.SetStructureTextureSpanS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
+            justfatlard.pandorical.protocol.SetStructureSignsS2C.TYPE,
+            justfatlard.pandorical.protocol.SetStructureSignsS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
             justfatlard.pandorical.protocol.SetStructureDrawingsS2C.TYPE,
             justfatlard.pandorical.protocol.SetStructureDrawingsS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(

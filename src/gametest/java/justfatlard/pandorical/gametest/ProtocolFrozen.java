@@ -210,6 +210,11 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 			new justfatlard.pandorical.protocol.SetStructureDrawingsS2C("mymod:ship", List.of(
 				new justfatlard.pandorical.protocol.SetStructureDrawingsS2C.Entry(1, -2, 3, 2, 1,
 					List.of(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()), new byte[] {1, 0, 0, 1}, 0.5F, 3)))));
+		var words = new net.minecraft.nbt.CompoundTag();
+		words.putString("side", "a");
+		out.put("structure_signs", encode(justfatlard.pandorical.protocol.SetStructureSignsS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.SetStructureSignsS2C("mymod:ship", List.of(
+				new justfatlard.pandorical.protocol.SetStructureSignsS2C.Entry(1, -2, 3, words)))));
 		out.put("structure_drawings_v2", encode(justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C("mymod:ship", List.of(
 				new justfatlard.pandorical.protocol.SetStructureDrawingsV2S2C.Entry(

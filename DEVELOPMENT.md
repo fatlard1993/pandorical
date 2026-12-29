@@ -2451,6 +2451,11 @@ renderers work the same way, through `PandoricalApi`; read the javadoc on `Struc
   does for a whole structure: a build at `textureSpan = n` reads as one block carved to its shape,
   as a full-scale miniature does aboard a ship. It goes on its own channel, so a client too old to
   read it draws the cells with their own textures. New after 15.49.0.
+- **A structure's signs keep their words.** `drawings().entry` takes them from the saved block
+  entity data along with any drawing, and the client draws them with the game's own sign renderer,
+  dye, glow and both sides. They go with the block as a drawing does: a block in `changed` keeps
+  them, so words that change are sent again as that one entry. A client too old for the channel
+  draws the board blank. New after 15.61.0.
 - **Anything drawn on a moving structure blends by the structure's own rule**
   (`StructureInterpolationHandler`, over `StructureManager.INTERPOLATION_TICKS`). A vanilla blend
   sits a different distance behind the server, and the gap is what a rider sees. Server-only

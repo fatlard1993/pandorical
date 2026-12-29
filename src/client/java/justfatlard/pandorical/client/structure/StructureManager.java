@@ -62,11 +62,13 @@ public final class StructureManager {
             RelPosKey key = new RelPosKey(entry.x(), entry.y(), entry.z());
             structure.blocks.put(key, entry.state());
             structure.drawings.remove(key);
+            structure.signs.remove(key);
         }
         for (StructureRelPos pos : payload.removed()) {
             RelPosKey key = new RelPosKey(pos.x(), pos.y(), pos.z());
             structure.blocks.remove(key);
             structure.drawings.remove(key);
+            structure.signs.remove(key);
         }
         for (StructureBlockEntry entry : payload.changed()) {
             structure.blocks.put(new RelPosKey(entry.x(), entry.y(), entry.z()), entry.state());
@@ -104,6 +106,16 @@ public final class StructureManager {
         ClientStructure structure = structures.get(payload.structureId());
         if (structure == null) return;
         structure.textureSpan = Math.max(1, payload.span());
+    }
+
+    public static void handleSetSigns(justfatlard.pandorical.protocol.SetStructureSignsS2C payload) {
+        ClientStructure structure = structures.get(payload.structureId());
+        if (structure == null) return;
+        for (justfatlard.pandorical.protocol.SetStructureSignsS2C.Entry entry : payload.entries()) {
+            RelPosKey key = new RelPosKey(entry.x(), entry.y(), entry.z());
+            if (structure.blocks.containsKey(key)) structure.signs.put(key, entry.words());
+        }
+        structure.revision++;
     }
 
     /** Each drawing culled and turned here, once, not as it is drawn. */
@@ -188,6 +200,8 @@ public final class StructureManager {
         public final Map<RelPosKey, BlockState> blocks;
         /** Blocks drawn as a build in their place, until the block is replaced or removed; see {@link StructureRenderer}. */
         final Map<RelPosKey, StructureDrawing> drawings = new java.util.HashMap<>();
+        /** What is written on its signs, as the game saves it; see {@link StructureSigns}. */
+        final Map<RelPosKey, net.minecraft.nbt.CompoundTag> signs = new java.util.HashMap<>();
         public boolean visible;
         public boolean walkable;
         /** Where the sea is kept out; see {@link StructureHolds}. */
