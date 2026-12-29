@@ -11,6 +11,7 @@ import justfatlard.pandorical.client.mixin.LivingEntityBodyAccessor;
 import justfatlard.pandorical.protocol.EntityDisguiseS2C;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -77,7 +78,8 @@ public final class ClientDisguises {
 
 	/** The stand-in to draw for this entity, posed as it is now, or null to draw the entity itself. */
 	public static @Nullable LivingEntity body(Entity entity) {
-		if (DISGUISED.isEmpty() || !(entity instanceof LivingEntity living)) return null;
+		// The game draws the player whose game this is from a player's own state, and stops at a mob's.
+		if (DISGUISED.isEmpty() || !(entity instanceof LivingEntity living) || entity instanceof LocalPlayer) return null;
 		EntityType<?> as = DISGUISED.get(entity.getId());
 		if (as == null || REFUSED.contains(as)) return null;
 		Body body = BODIES.get(entity.getId());

@@ -96,6 +96,18 @@ public final class Disguises implements FabricClientGameTest {
 			context.waitFor(client -> ClientDisguises.disguise(pirate) == null);
 			EntityType<?> cleared = context.computeOnClient(client -> state(client, pirate).entityType);
 			check(cleared == EntityTypes.HUSK, "cleared, the husk is drawn as " + EntityType.getKey(cleared));
+
+			// Told to disguise the player whose game it is, their game draws them as they are and plays on.
+			context.runOnClient(client -> {
+				ClientDisguises.apply(new justfatlard.pandorical.protocol.EntityDisguiseS2C(client.player.getId(), "minecraft:pillager"));
+				client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+			});
+			context.waitTicks(5);
+			context.runOnClient(client -> {
+				check(ClientDisguises.disguise(client.player.getId()) == EntityTypes.PILLAGER, "the disguise never arrived, so this shows nothing");
+				client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			});
+			context.waitTicks(5);
 		}
 		System.out.println("[pandorical test] PASSED Disguises");
 	}
