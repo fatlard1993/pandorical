@@ -9,7 +9,20 @@
       "Bodies that fall limp lie on the ground: arms, legs, heads and the back ends of animals no longer sink into it.",
       "Screens can show a large map to drag about and zoom.",
       "The game's own tables and furnaces can have buttons that other mods put there.",
-      "A dead mob can lie where it fell, on its side with its legs loose, and a limp fall can end as it."
+      "A dead mob can lie where it fell, on its side with its legs loose, and a limp fall can end as it.",
+      "Signs on a moving ship keep their words, on both sides, dyed and glowing ones too.",
+      "Getting up from a seat on a moving ship leaves you standing beside it, and a slow connection no longer drops you over the side as she docks.",
+      "Many miniatures standing still cost far less to draw.",
+      "The inside corners of small builds, a miniature of stairs for one, are no longer too dark, and daylight inside a miniature is as bright as in the block it copies.",
+      "A carved miniature with a light in it glows all over at night, and a lit one says so under its name.",
+      "A change to a block is no longer sometimes missed until something beside it changes too.",
+      "Waking from a dream, or leaving an arena as it ends, in the middle of a fall no longer hurts you when you land at home.",
+      "Nautiluses and happy ghasts turn with left and right where horses do, and you can look around as you ride them.",
+      "Your own arrow shows on the minimap again.",
+      "One click moves the cursor from one text box to another in a mod's menu.",
+      "Dragging a big stack over slots shares it out among those already holding more than usual.",
+      "The box saying a notice is waiting no longer covers the line of text over your hotbar.",
+      "What you wear in an added inventory slot is kept while the mod it came from is missing."
     ],
     "15.61.0": [
       "A server can have the dead fall limp, tumbling the way they were knocked, instead of toppling over sideways.",
