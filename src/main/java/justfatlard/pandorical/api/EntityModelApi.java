@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * {@code parts}, cut from the same texture, and move with what they hang on; the body keeps its own
  * shape and animation. A part named as one already hanging there takes its place, and a name the body
  * has not got is skipped, so one file can serve several bodies.
- * New in 15.62: a client older than that, and any entity drawn with the game's own model, is drawn
+ * New in 15.61.1: a client older than that, and any entity drawn with the game's own model, is drawn
  * without them.</li>
  * <li>{@code texture}: a texture to draw it with.</li>
  * <li>{@code animation}: for an entity registered with its own body (see {@link EntityRegistration}),
