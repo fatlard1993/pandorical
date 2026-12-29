@@ -13,10 +13,10 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.server.level.ServerPlayer;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Tells each player's richer ambience which structures they are inside, by id and by every tag
@@ -46,31 +46,44 @@ public final class StructurePresence {
 	}
 
 	private static void tell(ServerPlayer player) {
+		Map<String, Float> now = around(player);
+		// Somebody fast is ahead of the land being made for them. What was told holds until it is there.
+		if (now == null) return;
+		Map<String, Float> was = told.getOrDefault(player.getUUID(), Map.of());
+		if (was.equals(now)) return;
+		for (String name : was.keySet()) if (!now.containsKey(name)) PandoricalApi.setAmbience(player, name, 0.0F);
+		now.forEach((name, value) -> {
+			if (!value.equals(was.get(name))) PandoricalApi.setAmbience(player, name, value);
+		});
+		told.put(player.getUUID(), now);
+	}
+
+	/** What a player is told of the structures round them, or null while the land they are over is not there yet. */
+	public static @Nullable Map<String, Float> around(ServerPlayer player) {
 		Map<String, Float> now = new HashMap<>();
 		var level = player.level();
-		var structures = level.structureManager();
+		var loaded = level.getChunkSource();
 		var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
 		BlockPos at = player.blockPosition();
-		for (var structure : structures.getAllStructuresAt(at).keySet()) {
-			// Null where the chunk only refers to a structure whose start is elsewhere and not inside it.
-			var start = structures.getStructureAt(at, structure);
-			if (start == null || start.getPieces().isEmpty()) continue;
-			named(registry.wrapAsHolder(structure), "structure:", 1.0F, now);
-		}
+		ChunkPos centre = ChunkPos.containing(at);
+		if (loaded.getChunkNow(centre.x(), centre.z()) == null) return null;
 		Set<Map.Entry<Structure, Long>> seen = new HashSet<>();
 		int reach = APPROACH / 16 + 1;
-		ChunkPos centre = ChunkPos.containing(at);
-		for (int dx = -reach; dx <= reach; dx += CHUNK_STEP) {
-			for (int dz = -reach; dz <= reach; dz += CHUNK_STEP) {
-				ChunkAccess chunk = level.getChunk(centre.x() + dx, centre.z() + dz, ChunkStatus.STRUCTURE_REFERENCES, false);
+		for (int dx = -reach; dx <= reach; dx++) {
+			for (int dz = -reach; dz <= reach; dz++) {
+				boolean own = dx == 0 && dz == 0;
+				if (!own && ((dx + reach) % CHUNK_STEP != 0 || (dz + reach) % CHUNK_STEP != 0)) continue;
+				// Finished chunks only: asking for any other waits for one that is on its way.
+				ChunkAccess chunk = loaded.getChunkNow(centre.x() + dx, centre.z() + dz);
 				if (chunk == null) continue;
 				for (var refers : chunk.getAllReferences().entrySet()) {
 					for (long origin : refers.getValue()) {
 						if (!seen.add(Map.entry(refers.getKey(), origin))) continue;
-						ChunkAccess home = level.getChunk(ChunkPos.getX(origin), ChunkPos.getZ(origin), ChunkStatus.STRUCTURE_STARTS, false);
+						ChunkAccess home = loaded.getChunkNow(ChunkPos.getX(origin), ChunkPos.getZ(origin));
 						var start = home == null ? null : home.getStartForStructure(refers.getKey());
 						if (start == null || start.getPieces().isEmpty()) continue;
 						BoundingBox box = start.getBoundingBox();
+						if (box.isInside(at)) named(registry.wrapAsHolder(refers.getKey()), "structure:", 1.0F, now);
 						double x = Math.clamp(at.getX(), box.minX(), box.maxX()) - at.getX();
 						double y = Math.clamp(at.getY(), box.minY(), box.maxY()) - at.getY();
 						double z = Math.clamp(at.getZ(), box.minZ(), box.maxZ()) - at.getZ();
@@ -80,13 +93,7 @@ public final class StructurePresence {
 				}
 			}
 		}
-		Map<String, Float> was = told.getOrDefault(player.getUUID(), Map.of());
-		if (was.equals(now)) return;
-		for (String name : was.keySet()) if (!now.containsKey(name)) PandoricalApi.setAmbience(player, name, 0.0F);
-		now.forEach((name, value) -> {
-			if (!value.equals(was.get(name))) PandoricalApi.setAmbience(player, name, value);
-		});
-		told.put(player.getUUID(), now);
+		return now;
 	}
 
 	/** A structure's value under its id and every tag it is in, the nearest of each kind kept. */
