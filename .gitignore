@@ -26,3 +26,7 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# The docs site, built
+site/build/
+site/node_modules/
