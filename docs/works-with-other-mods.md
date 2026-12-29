@@ -1,4 +1,4 @@
-## Works with other mods
+# Works with other mods
 
 Where another mod already does one of Pandorical's jobs and does more, Pandorical leaves the job to it: LambDynamicLights (dynamic lights) and Mod Menu (the mods list on the title screen). Its manifest lists them as conflicts, so the loader says so at startup; nothing breaks. The setting each stands in for is hidden, and for Mod Menu, Pandorical's title screen button. With LambDynamicLights, a structure such as a ship is drawn block by block, and there a miniature built to be drawn full scale shows as tiny blocks.
 
