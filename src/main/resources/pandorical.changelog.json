@@ -6,6 +6,7 @@
   ],
   "versions": {
     "15.63.1": [
+    	"Falling asleep into a dream no longer freezes the server for everyone for up to ten seconds.",
     	"Arriving in new land no longer stops the server while it asks which structures are near."
     ],
     "15.63.0": [
