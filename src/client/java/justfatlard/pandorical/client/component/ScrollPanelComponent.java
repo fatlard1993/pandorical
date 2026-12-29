@@ -1,5 +1,6 @@
 package justfatlard.pandorical.client.component;
 
+import justfatlard.pandorical.api.ComponentType;
 import justfatlard.pandorical.protocol.ComponentDef;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -25,12 +26,17 @@ public class ScrollPanelComponent extends AbstractComponent {
     public void init(ComponentDef def, ComponentContext context) {
         super.init(def, context);
         parseStyle();
+        scrollOffset = parseInt(ComponentType.PROP_SCROLL_OFFSET, 0);
     }
 
     @Override
     public void updateProps(Map<String, String> changedProps) {
         super.updateProps(changedProps);
         parseStyle();
+        // The wheel moves the list here without the server's props hearing of it, so the offset they
+        // hold is only where to go when the server has just said so.
+        if (changedProps.containsKey(ComponentType.PROP_SCROLL_OFFSET)) scrollOffset = parseInt(ComponentType.PROP_SCROLL_OFFSET, 0);
+        else scrollOffset = Math.clamp(scrollOffset, 0, Math.max(0, totalItems - visibleItems));
     }
 
     @Override
@@ -41,7 +47,6 @@ public class ScrollPanelComponent extends AbstractComponent {
     }
 
     private void parseStyle() {
-        scrollOffset = parseInt("scroll_offset", 0);
         scrollStep = Math.max(1, parseInt("scroll_step", 1));
         itemHeight = parseInt("item_height", 22);
         visibleItems = parseInt("visible_items", 5);
