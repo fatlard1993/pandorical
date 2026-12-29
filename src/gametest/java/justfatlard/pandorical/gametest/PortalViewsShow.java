@@ -17,6 +17,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.NetherPortalBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -82,6 +83,10 @@ public final class PortalViewsShow implements FabricClientGameTest {
 				Pictures.look(server, middle.add(0, -1.2, 5), middle);
 				context.waitTicks(20);
 				take(context, connection, "portal-view-back");
+				server.runOnServer(s -> plantFarSide(s.getLevel(Level.NETHER)));
+				Pictures.look(server, middle.add(-0.9, -1.2, -2.9), middle.add(0, 0.4, 0));
+				context.waitTicks(40);
+				take(context, connection, "portal-view");
 			}
 
 			// Out of one face only: both sides of the near sheet show what stands in front of it
@@ -178,6 +183,35 @@ public final class PortalViewsShow implements FabricClientGameTest {
 			}
 		}
 		nether.setBlock(alongX ? portal.offset(1, 0, 5) : portal.offset(5, 0, 1), Blocks.GLOWSTONE.defaultBlockState(), 2);
+	}
+
+	/** For the docs' picture: a lit warped grove out of either side of the nether portal, bright enough to read through the swirl. */
+	private static void plantFarSide(ServerLevel nether) {
+		for (int side : new int[] {-1, 1}) {
+			for (int out = 1; out <= 11; out++) {
+				for (int across = -7; across <= 7; across++) {
+					for (int up = 0; up <= 7; up++) plant(nether, side, out, across, up, Blocks.AIR);
+					plant(nether, side, out, across, -1, (out * 7 + across * 3) % 5 == 0 ? Blocks.NETHERRACK : Blocks.WARPED_NYLIUM);
+				}
+			}
+			for (int[] tree : new int[][] {{5, -2, 3}, {8, 3, 4}, {9, -1, 5}}) {
+				for (int out = -1; out <= 1; out++) {
+					for (int across = -1; across <= 1; across++) plant(nether, side, tree[0] + out, tree[1] + across, tree[2], Blocks.WARPED_WART_BLOCK);
+				}
+				for (int up = 0; up < tree[2]; up++) plant(nether, side, tree[0], tree[1], up, Blocks.WARPED_STEM);
+				plant(nether, side, tree[0] - 1, tree[1] + 1, tree[2] - 1, Blocks.SHROOMLIGHT);
+				plant(nether, side, tree[0] + 1, tree[1] - 1, tree[2] - 1, Blocks.SHROOMLIGHT);
+			}
+			plant(nether, side, 4, 1, 0, Blocks.WARPED_FUNGUS);
+			plant(nether, side, 6, 1, 0, Blocks.GLOWSTONE);
+			plant(nether, side, 6, 2, 0, Blocks.GLOWSTONE);
+			plant(nether, side, 6, 1, 1, Blocks.GLOWSTONE);
+		}
+	}
+
+	private static void plant(ServerLevel nether, int side, int out, int across, int up, Block block) {
+		boolean alongX = glowstoneSide == Direction.SOUTH;
+		nether.setBlock(alongX ? netherPortal.offset(across, up, side * out) : netherPortal.offset(side * out, up, across), block.defaultBlockState(), 2);
 	}
 
 	private static BlockPos portalBlockNear(ServerLevel level, BlockPos around) {

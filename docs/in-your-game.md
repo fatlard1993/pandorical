@@ -3,7 +3,13 @@
 These need nothing from the server. Each is on Pandorical's page of the mod menu, under your client's settings.
 
 - **Dynamic lights** (on): a torch in hand or worn, a glowing item on the ground or in a frame, a burning or glowing mob, a blaze, glow squid, magma cube or allay, a fireball, a falling block lit like its block, and a creeper about to explode light what is around them; flames go out underwater, and how often lights move, whether mobs and your own light count, and how creepers and lit TNT glow are settings. Left to LambDynamicLights when that is installed.
+
+  ![A field at night, lit in a circle around a player holding a torch](../screenshots/dynamic-lights.jpg)
+
 - **Effect timers** (on): a bar on each status effect icon, on the HUD and in the inventory, showing how much of the effect is left; its colour is the effect's own, green, red or blue by whether the effect is good, bad or neutral, green through yellow to red by how much is left, or colours of your own, and on each screen it can be turned off, run any of four ways, sit along either edge and be made thicker, shorter or shifted; it can hide while more than so many seconds are left, and a beacon's effects get one always, never, or once you have left the beacon; none for infinite effects. On the HUD each icon also writes its time left, compact as 45, 1m or 2h, as a clock, or in seconds, with infinite effects as ∞, and its level as a numeral in the corner, in a colour of your own and with or without a shadow; either can be turned off.
+
+  ![Six effect icons at the corner of the HUD, each with its time left, its level, and a bar along its edge](../screenshots/effect-timers.jpg)
+
 - **Shield lowered** (0 for each hand, in percent: how far below its usual place a shield in that hand is held in first person, so it hides less of the view; at 100 only its rim shows above the hotbar; left to ShieldScaler or Custom Shield Scale when one is installed), and **shield hidden until raised** (off).
 - **Container habits** (on): dragging with an empty hand moves every stack you cross, though a crafting, furnace or trade output only with shift held, so a stray drag does not spend a stack of ingredients. `container_habits=false` in `config/pandorical-client.properties` turns it off.
 - **Deep stacks**: on a server whose stacks go past the usual limit, as with Stackz, a stack dragged over slots that already hold that many still shares itself out among them, and shift with a double click still sends every one of a kind.
@@ -14,6 +20,8 @@ These need nothing from the server. Each is on Pandorical's page of the mod menu
 - **Load guard** (on, Windows only): for the first three minutes after launch and the first ninety seconds of each join it keeps the JVM's own log and samples its threads, which stopped a native crash some Windows players hit while loading. It is kept in `config/pandorical/load-guard.properties` as `enabled`.
 
 Faces in chat puts each sender's face beside their chat message, and needs nothing from the server. By default the face goes just before the sender's name, wherever the server's chat format puts it; it can go at the start of the line instead, with other lines moved over to match. When the server says who sent a message, that player's face is used. When it does not, as with many chat plugins and Discord bridges, the sender is worked out from the online players' names, tab list names and nicknames in the message. Finding the sender can be limited to the server's word only or to the text only, and nicknames can be added by hand or learned from EssentialsX's `/realname`. Online players' faces also show in the command suggestions list. The space after the face, a shadow and a slightly raised hat layer are settings too, under **Faces in chat** on Pandorical's client settings. A server can turn faces off with a resource pack carrying the same opt-out file Chat Heads reads, `assets/chat_heads/disable`.
+
+![Four players talking in chat, each line with its sender's face before their name](../screenshots/faces-in-chat.jpg)
 
 Screen overlays, each starting as the game draws it, change what is laid over your view:
 

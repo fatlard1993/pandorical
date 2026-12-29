@@ -1,0 +1,92 @@
+#!/bin/bash
+# Retakes the docs' pictures: take [group...], every group by default (the names in `tests` below).
+#
+# Each group is a real client in a generated world of its own, drawn on a virtual screen, in a copy of this checkout so
+# nothing here is built or changed but screenshots/. Its players and their names are made up. It needs Java 25, xvfb-run,
+# curl, jq and ImageMagick, and about ten minutes a group, two at a time.
+set -euo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+repo=$(readlink -f "$here/../..")
+work=${SHOTS_WORK:-$(mktemp -d)}
+[ -n "${SHOTS_WORK:-}" ] || trap 'command rm -rf "$work"' EXIT
+
+# The game tests that take each group's pictures
+declare -A tests=(
+	[world]=ServerDrawnPictured
+	[pointing]=PointingPictured
+	[menus]=ModMenuPictured
+	[portal]=PortalViewsShow
+)
+
+# What each test leaves in its run folder that the docs show, as <picture>[@<crop, for ImageMagick>]
+declare -A pictures=(
+	[world]="server-drawn hat-of-anything@1100x900+410+90 dynamic-lights effect-timers@420x240+1500+0 faces-in-chat@1000x230+0+740"
+	[pointing]="pointing-at-things@1120x560+560+330"
+	[menus]="mods-screen settings-page the-brief notices trust-page action-menus@720x500+608+260"
+	[portal]="portal-view"
+)
+
+# Mods loaded beside it for the menus, so its lists hold what a server's would: each one's latest release
+beside=(village-mail village-quests player-trade fletch-craft map-plus-plus chest-utils big-boats minicraft)
+
+groups=("$@")
+((${#groups[@]})) || groups=(world pointing menus portal)
+
+mods() {
+	mkdir -p "$work/mods"
+	for mod in "${beside[@]}"; do
+		compgen -G "$work/mods/$mod-*.jar" > /dev/null && continue
+		url=$(curl -sfL "https://api.github.com/repos/fatlard1993/$mod/releases/latest" | jq -r '.assets[0].browser_download_url')
+		curl -sfL -o "$work/mods/$mod-${url##*/}" "$url"
+	done
+}
+
+take() {
+	local group=$1 copy=$work/$1/pandorical extra=()
+	mkdir -p "$copy"
+	(cd "$repo" && git ls-files -z --cached --others --exclude-standard | xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\0" "$f"; done' _ |
+		tar --null -T - -c) | tar -C "$copy" -x
+	local manifest=$copy/src/gametest/resources/fabric.mod.json
+	jq --arg test "justfatlard.pandorical.gametest.${tests[$group]}" '.entrypoints["fabric-client-gametest"] = [$test]' \
+		"$manifest" > "$manifest.next" && mv "$manifest.next" "$manifest"
+	[ "$group" = menus ] && extra=("-Ptest.addMods=$work/mods")
+
+	(cd "$copy" && nice xvfb-run -a -s "-screen 0 2048x1152x24" \
+		./gradlew runClientGameTest -Ppictures -Ptest.level=full -Ptest.heap=3g "${extra[@]}" --console=plain) > "$work/$group.log" 2>&1
+}
+
+keep() {
+	local spec name crop
+	for spec in ${pictures[$1]}; do
+		crop=${spec#*@}
+		[ "$crop" = "$spec" ] && crop=
+		name=${spec%@*}
+		magick "$work/$1/pandorical/build/run/clientGameTest/screenshots/$name.png" ${crop:+-crop "$crop" +repage} \
+			-resize '1600x1600>' -strip -quality 86 "$repo/screenshots/$name.jpg"
+		echo "screenshots/$name.jpg"
+	done
+}
+
+[[ " ${groups[*]} " != *" menus "* ]] || mods
+
+declare -A running
+for group in "${groups[@]}"; do
+	[ -n "${tests[$group]:-}" ] || { echo "no group $group: ${!tests[*]}" >&2; exit 2; }
+	# Each draws its game in software; more than two starve one another
+	while (($(jobs -rp | wc -l) >= 2)); do wait -n || true; done
+	take "$group" &
+	running[$group]=$!
+done
+
+failed=0
+for group in "${groups[@]}"; do
+	if wait "${running[$group]}"; then
+		keep "$group"
+	else
+		echo "$group failed:" >&2
+		grep -E 'AssertionError|error:|Exception|FAILED' "$work/$group.log" | head -20 >&2 || true
+		failed=1
+	fi
+done
+exit $failed

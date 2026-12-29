@@ -2,9 +2,13 @@
 
 Every mod on the server, in-game. A **Mods** button on the pause menu and the options menu opens it on a Pandorical client: the mods down the left, and the chosen one on the right with its description, its settings if it has any, and its readme, read straight out of its jar: every mod in this suite ships its README beside its licence. `/pandorical mods` opens the same screen, or lists the mods as text on a vanilla client. The screen is built to the size of the window it will show in, so a readme gets the room the window has. The readme is rendered by block: titles with a rule beneath, list items hanging off their markers, code in an inset with its spacing kept, quotes with a bar down their side, tables as a list of their rows. A mod that added commands has a **Commands** tab listing every form of each with its arguments, the ones only an op may run under their own heading; a mod that claimed keys has a **Keys** tab showing what each is bound to now, where pressing its button and then a key rebinds it, and Escape clears it.
 
+![The mods screen, open on Village Mail: the server's mods down the left, and the chosen one's readme on the right](../screenshots/mods-screen.jpg)
+
 A mod's settings sit in sections by whose they are: **Your settings**, kept on this server for the player alone; **Your client's settings**, kept by the player's own game wherever they play; and **Server settings**, one value for everyone, which only an op is shown. `/pandorical settings` opens the menu on a mod with settings, or lists them as text on a vanilla client, where `/pandorical settings <mod> <key> <value>` changes them; `/pandorical settings list` lists them as text anywhere. From the server console, or over RCON, the same commands list and change the server settings, so a server's choices can be scripted; a player's own settings stay theirs, and a server setting set while hidden, such as one that waits on another, is kept until it takes effect. Anyone can run these, but a server setting is listed only to ops and refused to anyone else. A switch takes `on` or `off`, a colour `#RRGGBB`, and a list `add <entry>`, `remove <entry>` or `clear`; `/pandorical settings reset <mod> [key]` puts one setting, or all of a mod's, back to its default.
 
 On the page, numbers, text and colours are typed into fields and kept as they are typed; one that will not do is said under the setting and not kept. A list's entries are edited in place, with **Remove** beside each and a field to add one. A setting that has a default gets a reset button beside it while it differs, and each section **Reset all**. Settings can sit under headings that fold away, and one that waits on another is shown greyed out until it can be changed. A change that waits for a restart says so.
+
+![Pandorical's settings page, its settings under headings](../screenshots/settings-page.jpg)
 
 ### The mods screen
 
@@ -26,11 +30,15 @@ It is offered on each visit until you have read it. `/pandorical brief` brings i
 
 A server can speak first, in a word of its own: what kind of place it is, ahead of the mods, and news of its own, which `/pandorical changes` puts ahead of every mod's. The mods are listed under headings they choose for themselves, with libraries and performance mods last, under **Under the hood**.
 
+![The brief: every mod on the server, in a line or two](../screenshots/the-brief.jpg)
+
 ### Action menus
 
 Also on Pandorical's page, under your client's settings: **Action menus**, whose **Edit...** opens an editor for your own grids of buttons. Give a menu a name and a key; fill it with buttons, each with an icon (any item, found by searching or taken from your hand), a label shown when you point at it, and what it does: **run a command**, as if you had typed it, with your own permissions; **press a key**, any key in the controls screen, other mods' keys included; or **open another menu**, so menus can be pages of one another, and a page needs no key of its own. Press the menu's key with nothing else open and the grid comes up in the middle of the screen; click a button to do it. Escape goes back a page, and the key you opened with puts them all away. A key that opens something of the game's own when pressed leaves the menu shut rather than covering it.
 
 **One key opens all of them.** **J** by default, **d-pad up** on a controller, and rebindable as "Open action menus" in the controls screen like any other key. It opens **Menus**, a menu whose buttons are the other menus, each wearing the first thing on it, after anything a mod here has put on the first page itself, such as Learning Blocks. A menu you reach for constantly can still have a key of its own; this is so the rest do not each need one.
+
+![Menus, open in the middle of the screen: a grid of buttons, most of them another menu](../screenshots/action-menus.jpg)
 
 **You do not have to start from nothing.** Some menus are the server's, and they are there the moment you join: **Game**, for corners of the vanilla game worth reaching for (its **Perspective** is a page of the three views, first person, behind and in front, picked outright rather than stepped through), **Server**, which starts with **About this server** (the brief), **What's new**, **Mods**, **Settings** and **Notices** and then has what the mods here have put forward, and one more for each mod with enough to fill a grid of its own: Emotes, or Arena. On **Menus** the mods' menus come first, in order of name, then Server, then Game.
 

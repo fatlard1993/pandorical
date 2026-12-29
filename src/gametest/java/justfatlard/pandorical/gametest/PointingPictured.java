@@ -135,7 +135,7 @@ public final class PointingPictured implements FabricClientGameTest {
 	 * down, so what edge it has drops away from the camera instead of standing behind the scene as
 	 * a wall of dirt. The height stood on.
 	 */
-	private static int level(ServerLevel level, BlockPos centre, int radius) {
+	static int level(ServerLevel level, BlockPos centre, int radius) {
 		int base = centre.getY();
 		for (int dx = -radius; dx <= radius; dx++) {
 			for (int dz = -radius; dz <= radius; dz++) {

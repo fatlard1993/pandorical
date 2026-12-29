@@ -103,7 +103,7 @@ Your mod stays server-side and describes what it wants drawn. Pandorical does th
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for the API, the capability handshake, the settings a mod can put on its page of the mod menu, and the two string mistakes that fail silently. A mod moving its config off Cloth Config has [MIGRATING-FROM-CLOTH.md](MIGRATING-FROM-CLOTH.md).
 
-For a worked example, [pandorical-demo](https://github.com/fatlard1993/pandorical-demo) puts every component type in one screen and every world capability in one frame, and it is where the screenshots on this page come from.
+For a worked example, [pandorical-demo](https://github.com/fatlard1993/pandorical-demo) puts every component type in one screen and every world capability in one frame.
 
 Mods ask through `PandoricalApi.trust()`: `may(player, what)` before doing one of these things their own way, and `mayHurt(attacker, target)` before harming something the game would not check. A place with PvP rules of its own, such as an arena, registers with `pvpDecidedElsewhere`.
 

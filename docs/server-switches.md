@@ -3,6 +3,9 @@
 Pandorical's own page has these server settings, each leaving the game as vanilla has it until an op changes it or a mod on the server asks otherwise. Immersive portals also has a client setting of your own (on), which only ever does anything on a server that has them.
 
 - `immersivePortals` (off): a nether portal shows what is past it through the swirl and you step through in half a second instead of four, the change of world drawn as one swirl rather than a loading screen, with a squelch going in and coming out (it pairs portals too, unless an op has turned pairing off).
+
+  ![A nether portal in a field, with the nether past it showing through the swirl](../screenshots/portal-view.jpg)
+
 - `pairNetherPortals` (off): each nether portal remembers the one its first traveller came out of, both ways round, and a trip home comes out where it went in.
 - `endReturn` (off): the End's exit portal puts you out beside the End portal you came in by rather than at your bed, and at your bed only if that portal is gone.
 - `clumpExperience` (off): XP orbs of any value merge into one that a touch takes whole.
@@ -13,6 +16,9 @@ Pandorical's own page has these server settings, each leaving the game as vanill
 - `rainGrowth` (off) and `rainGrowthTicks` (1, up to 8): a crop under open sky in the rain gets that many extra growth ticks; light and moisture still decide. What counts is the block tag `#pandorical:rain_grown`, which takes in `#useful-hoe:rain_grown`. Useful Hoe asks for it on.
 - `unattendedKillXp` (off) and `unattendedKillPercent` (75): a mob that dies with no player's hand in it, to a fall, lava, a golem or a trapdoor, drops that share of the XP a player's kill would. XP Crush asks for it on.
 - `wearAnything` (off): anything can be put on the head, a block, a tool, a fish, by placing it in the helmet slot of the inventory, with `/hat`, which swaps what is in your hand with what is on your head, by using it on an armour stand's head, or from a dispenser onto a bare head in front of it. On an anvil it takes a helmet's enchantments from a book, and a hat cursed with binding stays on outside creative.
+
+  ![A player in a field with a jukebox on their head](../screenshots/hat-of-anything.jpg)
+
   - `hatListAllows` (what may not be worn) and `hatList` (empty): the list names either what may not be worn or the only things that may, as item ids or `#tags` of items or blocks, such as `#minecraft:wool`.
   - `hatShiftClick` (off): shift-clicking something that may be worn sends it to a bare head, the way it sends a helmet.
   - `hatMobs` (off): a mob that picks up loot puts something that may be worn on its bare head rather than in its hand.

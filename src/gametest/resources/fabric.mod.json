@@ -76,6 +76,8 @@
 			"justfatlard.pandorical.gametest.PictureItems",
 			"justfatlard.pandorical.gametest.PointingWorks",
 			"justfatlard.pandorical.gametest.PointingPictured",
+			"justfatlard.pandorical.gametest.ServerDrawnPictured",
+			"justfatlard.pandorical.gametest.ModMenuPictured",
 			"justfatlard.pandorical.gametest.ProtocolFrozen",
 			"justfatlard.pandorical.gametest.KeybindsNamed",
 			"justfatlard.pandorical.gametest.EveryModNamed",

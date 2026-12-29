@@ -2,6 +2,8 @@
 
 Ops decide, player by player, who may do four things: fight other players, use fire and lava, use explosives, and hurt other people's animals. `/pandorical trust` opens the page for it on a Pandorical client: everyone's defaults on the first row, then every player the server has seen, online first, each switch stepping through **default**, **off** and **on**.
 
+![The trust page: everyone's defaults on the first row, then each player with a switch for PvP, fire and lava, explosives, and others' animals](../screenshots/trust-page.jpg)
+
 | Switch | What it covers |
 |---|---|
 | PvP | Hurting other players and being hurt by them. Off for either player means neither way, so nobody is made a target who cannot hit back |
