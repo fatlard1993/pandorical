@@ -47,6 +47,7 @@ public final class StructureRegistry implements StructureApi {
 		StructurePose pose;
 		/** The poses it has held lately, newest last: what a client may still be drawing. */
 		final java.util.ArrayDeque<StructurePose> recent = new java.util.ArrayDeque<>();
+		final java.util.ArrayDeque<StructurePose> trail = new java.util.ArrayDeque<>();
 		boolean visible;
 		boolean walkable;
 		DryCells dry = new DryCells(List.of());
@@ -63,6 +64,7 @@ public final class StructureRegistry implements StructureApi {
 			this.blocks = blocks;
 			this.pose = pose;
 			this.recent.add(pose);
+			this.trail.add(pose);
 			this.visible = visible;
 			bound();
 		}
@@ -101,6 +103,8 @@ public final class StructureRegistry implements StructureApi {
 			pose = next;
 			recent.addLast(next);
 			while (recent.size() > RECENT_POSES) recent.removeFirst();
+			trail.addLast(next);
+			while (trail.size() > TRAIL_POSES) trail.removeFirst();
 		}
 	}
 
@@ -109,6 +113,12 @@ public final class StructureRegistry implements StructureApi {
 	 * of ticks, enough to cover the client's smoothing and an ordinary round trip.
 	 */
 	private static final int RECENT_POSES = 10;
+	/**
+	 * How far back a player's word that they stand on it is held to: two seconds. On a slow
+	 * connection they are on the deck of a second ago, and docking puts a player it does not believe
+	 * is aboard over the side.
+	 */
+	private static final int TRAIL_POSES = 40;
 
 	private final Map<String, StructureState> structures = new ConcurrentHashMap<>();
 	/**
@@ -205,7 +215,7 @@ public final class StructureRegistry implements StructureApi {
 
 	private static boolean standsNear(ServerPlayer player, StructureState state, net.minecraft.world.phys.Vec3 at) {
 		if (!state.walkable || !state.visible || player.isPassenger() || state.anchorEntity.level() != player.level()) return false;
-		for (StructurePose pose : state.recent) {
+		for (StructurePose pose : state.trail) {
 			if (worldPoint(pose, at.x, at.y, at.z).distanceToSqr(player.position()) <= STANDING_SLACK * STANDING_SLACK) return true;
 		}
 		return false;
