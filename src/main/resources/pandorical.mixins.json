@@ -23,6 +23,7 @@
 		"FarRaidHornMixin",
 		"InstrumentItemMixin",
 		"ItemEntityAccessor",
+		"ArrivalFootingMixin",
 		"AttackChargeAccessor",
 		"FakePlayerMapAccessor",
 		"SupportTypeMemoMixin",
