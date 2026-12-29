@@ -6,7 +6,10 @@
   ],
   "versions": {
     "15.64.0": [
-      "A dream another mod adds can happen in the world you fell asleep in, near other people, and not only in a world of its own."
+      "A dream another mod adds can happen in the world you fell asleep in, near other people, and not only in a world of its own.",
+      "Waking from a dream you had aboard a ship puts you back on the same spot on her, wherever she has sailed since.",
+      "A scrolled list stays where you left it when something else about it changes.",
+      "A server that asks for a password remembers each of your accounts, so switching between them no longer asks again."
     ],
     "15.63.1": [
     	"Falling asleep into a dream no longer freezes the server for everyone for up to ten seconds.",
