@@ -5,8 +5,9 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Small values a server leaves with a player's own game, and gets back each time they join.
  *
- * <p>Kept per server id and per address the player reached the server at, so no other server sees
- * them, even one claiming this server's id, and a second address starts with nothing. Read back
+ * <p>Kept per server id, per address the player reached the server at and per account name, so no
+ * other server sees them, even one claiming this server's id, and a second address or a second
+ * account starts with nothing. Read back
  * during login: {@link #get} answers from the player's first tick in the world.
  *
  * <p>A game without Pandorical, or with one too old to keep anything: {@link #canKeep} is false,
@@ -18,7 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 public interface KeepsakeApi {
 	int LONGEST_KEY = 64;
 	int LONGEST_VALUE = 256;
-	/** A game keeps at most this many keys per server and address; a put beyond it is dropped by the game. */
+	/** A game keeps at most this many keys per server, address and account; a put beyond it is dropped by the game. */
 	int MOST_KEYS = 64;
 
 	boolean canKeep(ServerPlayer player);
