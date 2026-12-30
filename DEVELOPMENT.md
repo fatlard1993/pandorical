@@ -1399,6 +1399,15 @@ in five, spread a knight's move apart, while a block standing alone keeps its st
 frame piece must repeat the faces it lies on exactly, vertex for vertex, or it fights them for depth
 instead of landing on top. Better Glass ships them for every vanilla glass and pane.
 
+A connected block may also frost over at its edges where it is cold and daylight reaches it, on land
+and aboard a structure drawn at full size. `pandorical/connected/<block>.json` in its namespace names
+the pieces, `{"frost": "<namespace>:block/<name>"}`, so many blocks can share one set. Beside every
+frame piece goes its frost, `<name>_<face>_<toward>[_faint]`, or for a pane
+`<name>_<side|side_alt>_<top|bottom|end>` and `<name>_<noside|noside_alt>_<top|bottom>`. Where it
+snows, a corner takes a piece more: `<name>_corner_<face>_<toward>_<beside>`, the two edges in
+`Direction` order, or `<name>_corner_<side|side_alt>_<top|bottom>`. Any piece may ship `_2`, `_3` and
+on, one picked per block by position. Biomes at a base temperature of 0.3 or under count as cold.
+
 **Strands.** A web strung between whatever holds it. A side holds the block when the same block
 carries on beyond it, or when what stands there is anything solid (a face, a fence post, a wall,
 bars); a block held on no side keeps its own model. Held on one side only

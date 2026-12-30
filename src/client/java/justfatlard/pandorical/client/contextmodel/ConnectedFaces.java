@@ -49,6 +49,8 @@ import java.util.Set;
  * <p>A face, or one of the four pane parts, may also ship {@code _bare}: the same without its
  * streaks. A joined sheet draws it on all but one face in {@link #SPARSE}; a block standing alone
  * keeps its streaks everywhere.
+ *
+ * <p>Where it is cold, {@link Frost} creeps in from the frame.
  */
 @Environment(EnvType.CLIENT)
 public final class ConnectedFaces implements ContextModels.Provider {
@@ -84,12 +86,14 @@ public final class ConnectedFaces implements ContextModels.Provider {
 		KEYS.clear();
 		SHEETS.clear();
 		PANES.clear();
+		Frost.clear();
 		for (Block block : BuiltInRegistries.BLOCK) {
 			Identifier id = BuiltInRegistries.BLOCK.getKey(block);
 			String base = id.getPath() + "_connected";
 			if (block instanceof IronBarsBlock) {
 				if (!exists(resources, id, base + "_side")) continue;
 				PANES.add(block);
+				Frost.read(resources, block, id);
 				want(resources, add, block, id, "cap_up", Quadrant.R0);
 				want(resources, add, block, id, "cap_down", Quadrant.R0);
 				for (Direction side : AROUND) {
@@ -97,14 +101,18 @@ public final class ConnectedFaces implements ContextModels.Provider {
 					for (String suffix : new String[] {"", "_bare", "_top", "_bottom", "_end", "_cap_up", "_cap_down"}) {
 						want(resources, add, block, id, arm.model() + suffix, arm.turn());
 					}
+					for (String part : new String[] {"_top", "_bottom", "_end"}) Frost.want(resources, add, block, arm.model() + part, arm.turn());
+					for (String corner : new String[] {"_top", "_bottom"}) Frost.want(resources, add, block, "corner_" + arm.model() + corner, arm.turn());
 					Arm none = NO_ARM.get(side);
 					for (String suffix : new String[] {"", "_bare", "_top", "_bottom"}) {
 						want(resources, add, block, id, none.model() + suffix, none.turn());
 					}
+					for (String part : new String[] {"_top", "_bottom"}) Frost.want(resources, add, block, none.model() + part, none.turn());
 				}
 			} else {
 				if (!exists(resources, id, base + "_up")) continue;
 				SHEETS.add(block);
+				Frost.read(resources, block, id);
 				for (Direction face : Direction.values()) {
 					want(resources, add, block, id, face.getSerializedName(), Quadrant.R0);
 					want(resources, add, block, id, face.getSerializedName() + "_bare", Quadrant.R0);
@@ -112,6 +120,11 @@ public final class ConnectedFaces implements ContextModels.Provider {
 						if (toward.getAxis() == face.getAxis()) continue;
 						want(resources, add, block, id, edge(face, toward), Quadrant.R0);
 						want(resources, add, block, id, edge(face, toward) + "_faint", Quadrant.R0);
+						Frost.want(resources, add, block, edge(face, toward), Quadrant.R0);
+						Frost.want(resources, add, block, edge(face, toward) + "_faint", Quadrant.R0);
+						for (Direction beside : Direction.values()) {
+							if (meet(face, toward, beside)) Frost.want(resources, add, block, corner(face, toward, beside), Quadrant.R0);
+						}
 					}
 				}
 			}
@@ -183,8 +196,12 @@ public final class ConnectedFaces implements ContextModels.Provider {
 			open[face.ordinal()] = true;
 			sheetFace(models, pieces, block, face.getSerializedName(), Quadrant.R0, lone || glints(pos, face));
 		}
+		// The frame goes on first and the frost over it, so no frame cuts across frost from the next edge.
+		Frost.Cold cold = pieces.isEmpty() ? Frost.Cold.NONE : Frost.at(block, level, pos);
+		List<BlockStateModel> frost = new ArrayList<>();
 		for (Direction face : Direction.values()) {
 			if (!open[face.ordinal()]) continue;
+			boolean[] framed = new boolean[6];
 			for (Direction toward : Direction.values()) {
 				if (toward.getAxis() == face.getAxis()) continue;
 				// Carried on flat, or folding inward over the edge or outward round it: still one sheet.
@@ -194,11 +211,24 @@ public final class ConnectedFaces implements ContextModels.Provider {
 				if (level.getBlockState(past.relative(face.getOpposite())).getBlock() == block) continue;
 				String piece = edge(face, toward);
 				if (beyond[toward.ordinal()] || beyond[face.ordinal()]) {
-					if (add(models, pieces, block, piece + "_faint", Quadrant.R0)) continue;
+					if (add(models, pieces, block, piece + "_faint", Quadrant.R0)) {
+						if (cold != Frost.Cold.NONE) Frost.add(models, frost, block, pos, piece + "_faint", Quadrant.R0);
+						continue;
+					}
 				}
 				add(models, pieces, block, piece, Quadrant.R0);
+				framed[toward.ordinal()] = true;
+				if (cold != Frost.Cold.NONE) Frost.add(models, frost, block, pos, piece, Quadrant.R0);
+			}
+			if (cold != Frost.Cold.SNOWY) continue;
+			for (Direction toward : Direction.values()) {
+				for (Direction beside : Direction.values()) {
+					if (!framed[toward.ordinal()] || !framed[beside.ordinal()] || !meet(face, toward, beside)) continue;
+					Frost.add(models, frost, block, pos, corner(face, toward, beside), Quadrant.R0);
+				}
 			}
 		}
+		pieces.addAll(frost);
 	}
 
 	/**
@@ -216,6 +246,16 @@ public final class ConnectedFaces implements ContextModels.Provider {
 	/** A face with its streaks, or the bare one where it has none to spare and the block ships it. */
 	private static void sheetFace(ContextModels.Lookup models, List<BlockStateModel> pieces, Block block, String part, Quadrant turn, boolean streaked) {
 		if (streaked || !add(models, pieces, block, part + "_bare", turn)) add(models, pieces, block, part, turn);
+	}
+
+	/** Whether these two edges of a face meet in a corner, each corner named once. */
+	private static boolean meet(Direction face, Direction toward, Direction beside) {
+		return toward.ordinal() < beside.ordinal() && toward.getAxis() != beside.getAxis()
+			&& toward.getAxis() != face.getAxis() && beside.getAxis() != face.getAxis();
+	}
+
+	private static String corner(Direction face, Direction toward, Direction beside) {
+		return "corner_" + edge(face, toward) + "_" + beside.getSerializedName();
 	}
 
 	private static String edge(Direction face, Direction toward) {
@@ -239,6 +279,8 @@ public final class ConnectedFaces implements ContextModels.Provider {
 		for (Direction side : AROUND) lone &= level.getBlockState(pos.relative(side)).getBlock() != block;
 		boolean streaked = lone || Math.floorMod(pos.getX() + pos.getZ() + 2 * pos.getY(), SPARSE) == 0;
 
+		Frost.Cold cold = Frost.at(block, level, pos);
+		List<BlockStateModel> frost = new ArrayList<>();
 		for (Direction side : AROUND) {
 			BooleanProperty toward = PipeBlock.PROPERTY_BY_DIRECTION.get(side);
 			boolean arm = state.getValue(toward);
@@ -255,16 +297,27 @@ public final class ConnectedFaces implements ContextModels.Provider {
 					add(models, pieces, block, a.model() + "_bottom", a.turn());
 					add(models, pieces, block, a.model() + "_cap_down", a.turn());
 				}
-				if (level.getBlockState(pos.relative(side)).getBlock() != block) {
-					add(models, pieces, block, a.model() + "_end", a.turn());
-				}
+				boolean end = level.getBlockState(pos.relative(side)).getBlock() != block;
+				if (end) add(models, pieces, block, a.model() + "_end", a.turn());
+				if (cold == Frost.Cold.NONE) continue;
+				if (!armAbove) Frost.add(models, frost, block, pos, a.model() + "_top", a.turn());
+				if (!armBelow) Frost.add(models, frost, block, pos, a.model() + "_bottom", a.turn());
+				if (end) Frost.add(models, frost, block, pos, a.model() + "_end", a.turn());
+				if (cold != Frost.Cold.SNOWY || !end) continue;
+				if (!armAbove) Frost.add(models, frost, block, pos, "corner_" + a.model() + "_top", a.turn());
+				if (!armBelow) Frost.add(models, frost, block, pos, "corner_" + a.model() + "_bottom", a.turn());
 			} else {
 				Arm none = NO_ARM.get(side);
 				sheetFace(models, pieces, block, none.model(), none.turn(), streaked);
-				if (!(sameAbove && !armAbove)) add(models, pieces, block, none.model() + "_top", none.turn());
-				if (!(sameBelow && !armBelow)) add(models, pieces, block, none.model() + "_bottom", none.turn());
+				boolean top = !(sameAbove && !armAbove), bottom = !(sameBelow && !armBelow);
+				if (top) add(models, pieces, block, none.model() + "_top", none.turn());
+				if (bottom) add(models, pieces, block, none.model() + "_bottom", none.turn());
+				if (cold == Frost.Cold.NONE) continue;
+				if (top) Frost.add(models, frost, block, pos, none.model() + "_top", none.turn());
+				if (bottom) Frost.add(models, frost, block, pos, none.model() + "_bottom", none.turn());
 			}
 		}
+		pieces.addAll(frost);
 	}
 
 	private static boolean add(ContextModels.Lookup models, List<BlockStateModel> pieces, Block block, String part, Quadrant turn) {

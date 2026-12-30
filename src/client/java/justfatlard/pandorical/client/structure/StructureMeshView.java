@@ -5,9 +5,11 @@ import justfatlard.pandorical.client.structure.StructureManager.StructurePoseSna
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -135,5 +137,15 @@ public final class StructureMeshView implements BlockAndTintGetter {
 	@Override
 	public int getBlockTint(BlockPos pos, ColorResolver color) {
 		return level.getBlockTint(inWorld(pos).immutable(), color);
+	}
+
+	@Override
+	public boolean hasBiomes() {
+		return true;
+	}
+
+	@Override
+	public Holder<Biome> getBiomeFabric(BlockPos pos) {
+		return level.getBiome(inWorld(pos).immutable());
 	}
 }

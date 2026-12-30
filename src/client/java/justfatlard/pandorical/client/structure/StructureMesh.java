@@ -14,6 +14,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import justfatlard.pandorical.client.contextmodel.ContextModels;
 import justfatlard.pandorical.client.contextmodel.DrawnApart;
+import justfatlard.pandorical.client.contextmodel.Frost;
 import justfatlard.pandorical.client.item.CellsItemRenderer;
 import justfatlard.pandorical.client.structure.StructureManager.ClientStructure;
 import justfatlard.pandorical.client.structure.StructureManager.RelPosKey;
@@ -131,7 +132,7 @@ public final class StructureMesh implements AutoCloseable {
 	private final int[] apart;
 	private final StructurePoseSnapshot bakedAt;
 	private final CarriedLight carried;
-	/** Where biomes were read, relative, and what they were; empty for a structure with nothing tinted. */
+	/** Where biomes were read, relative, and what they were; empty for a structure with nothing tinted or frosted by them. */
 	private final int[] biomeAt;
 	private final List<Holder<Biome>> biomes;
 	private final int vertexSize;
@@ -345,6 +346,7 @@ public final class StructureMesh implements AutoCloseable {
 			IntArrayList apart = new IntArrayList();
 			Set<LitCell> cells = new HashSet<>();
 			BlockPos.MutableBlockPos world = new BlockPos.MutableBlockPos();
+			boolean frosts = false;
 			int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE, y0 = 0, y1 = 0;
 
 			for (Map.Entry<RelPosKey, BlockState> entry : blocks.entrySet()) {
@@ -360,6 +362,7 @@ public final class StructureMesh implements AutoCloseable {
 				} else {
 					if (StructureRenderer.DrawList.walledIn(blocks, drawings, rel, state)) continue;
 					BlockPos at = new BlockPos(rel.x(), rel.y(), rel.z());
+					frosts |= scale >= 1.0F && Frost.canCover(state.getBlock());
 					sink.block(state, ModelBlockRenderer.forceOpaque(key.cutoutLeaves(), state));
 					BlockStateModel model = ContextModels.resolve(models.get(state), state, view, at);
 					sink.shaded = shade != null && state.getLightEmission() == 0 && smooth.computeIfAbsent(model, StructureMesh::takesSmoothLight);
@@ -381,10 +384,10 @@ public final class StructureMesh implements AutoCloseable {
 				litWith.add(lightAt(level, world, carried, read.x(), read.y(), read.z()));
 			}
 
-			// Biomes at the corners and middle of what is drawn, only where something takes a tint from them.
+			// Biomes at the corners and middle of what is drawn, only where something is tinted or frosted by them.
 			IntArrayList biomeAt = new IntArrayList();
 			List<Holder<Biome>> biomes = new ArrayList<>();
-			if (sink.tinted && x0 != Integer.MAX_VALUE) {
+			if ((sink.tinted || frosts) && x0 != Integer.MAX_VALUE) {
 				int midY = (y0 + y1) / 2;
 				int[][] spots = {{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}, {(x0 + x1) / 2, (z0 + z1) / 2}};
 				for (int[] spot : spots) {
