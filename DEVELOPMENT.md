@@ -770,6 +770,23 @@ Broadcast to every current and future tracker of the entity, so there is no play
 argument. State is in-memory only and dropped when the entity unloads: re-call `set`
 when your entity loads, from a tick hook reading your own persisted flag.
 
+## Head rings
+
+A ring round the top of one creature's head, a flower crown or a circlet, fitted to the head its model
+has: any mob's, any mod's, grown or young, from one 64 by 8 picture. It is a layer of its own, over
+wool, armour and an entity overlay. It lies level round the top however the
+head slopes. A model with no part named `head` wears it round its biggest box.
+
+```java
+PandoricalApi.headRings().set(cow, Identifier.fromNamespaceAndPath("mymod", "textures/entity/circlet.png"));
+PandoricalApi.headRings().clear(cow);
+```
+
+The picture's top three rows lie on the head, outer edge first; the next three hang down its sides,
+rim first. Each side starts eight pixels along from the last, so draw something that repeats every
+sixteen. In memory only, like an overlay: set it again when the entity loads. Sent only to clients
+that registered `pandorical:entity_head_ring`.
+
 ## Display spins
 
 A display entity can turn by itself on the client: say once how fast, instead of sending a new

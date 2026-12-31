@@ -540,6 +540,8 @@ public class Pandorical implements ModInitializer {
             justfatlard.pandorical.protocol.BlockMaterialsS2C.TYPE,
             justfatlard.pandorical.protocol.BlockMaterialsS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(EntityOverlayS2C.TYPE, EntityOverlayS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(justfatlard.pandorical.protocol.EntityHeadRingS2C.TYPE,
+            justfatlard.pandorical.protocol.EntityHeadRingS2C.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
             justfatlard.pandorical.protocol.MapTileS2C.TYPE,
             justfatlard.pandorical.protocol.MapTileS2C.STREAM_CODEC);
@@ -837,6 +839,7 @@ public class Pandorical implements ModInitializer {
                 // Tracking starts before this handshake completes, so state sent to tracked
                 // entities so far has to be replayed.
                 PandoricalApi.entityOverlaysImpl().handlePlayerReady(player);
+                justfatlard.pandorical.push.HeadRings.INSTANCE.handlePlayerReady(player);
                 PandoricalApi.keybindsImpl().handlePlayerReady(player);
 
                 SkinOverrides.sendAllTo(player);
@@ -885,6 +888,7 @@ public class Pandorical implements ModInitializer {
             clearOnStop("entity models", justfatlard.pandorical.entitymodel.EntityModelRegistry.INSTANCE::forgetAll);
             clearOnStop("disguises", justfatlard.pandorical.entitymodel.EntityDisguises.INSTANCE::forgetAll);
             clearOnStop("entity overlays", PandoricalApi.entityOverlaysImpl()::forgetAll);
+            clearOnStop("head rings", justfatlard.pandorical.push.HeadRings.INSTANCE::forgetAll);
             clearOnStop("map reliefs", MapReliefRegistry.INSTANCE::forgetAll);
             clearOnStop("config acks", ackedConfigConnections::clear);
             clearOnStop("fake players", () -> justfatlard.pandorical.mixin.FakePlayerMapAccessor.pandorical$fakePlayers().clear());
@@ -1167,6 +1171,7 @@ public class Pandorical implements ModInitializer {
             (entity, player) -> {
                 PandoricalApi.structuresImpl().handleStartTracking(entity, player);
                 PandoricalApi.entityOverlaysImpl().handleStartTracking(entity, player);
+                justfatlard.pandorical.push.HeadRings.INSTANCE.handleStartTracking(entity, player);
                 PlayingAnimations.handleStartTracking(entity, player);
                 justfatlard.pandorical.push.DisplaySpins.handleStartTracking(entity, player);
                 justfatlard.pandorical.push.EntityOrientations.handleStartTracking(entity, player);
@@ -1175,7 +1180,10 @@ public class Pandorical implements ModInitializer {
             (entity, player) -> PandoricalApi.structuresImpl().handleStopTracking(entity, player));
         // Overlay state does not persist; the owning mod sets it again on load.
         ServerEntityEvents.ENTITY_UNLOAD.register(
-            (entity, world) -> PandoricalApi.entityOverlaysImpl().handleEntityUnload(entity));
+            (entity, world) -> {
+                PandoricalApi.entityOverlaysImpl().handleEntityUnload(entity);
+                justfatlard.pandorical.push.HeadRings.INSTANCE.handleEntityUnload(entity);
+            });
     }
 
     /** One clear as the server stops: one that throws is logged, not let skip every clear after it. */

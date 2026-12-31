@@ -628,6 +628,8 @@ public class PandoricalClient implements ClientModInitializer {
             context.client().execute(() -> StructureManager.handleDespawn(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(justfatlard.pandorical.protocol.EntityHeadRingS2C.TYPE, (payload, context) ->
+            context.client().execute(() -> justfatlard.pandorical.client.renderer.HeadRingStore.handle(payload)));
         ClientPlayNetworking.registerGlobalReceiver(EntityOverlayS2C.TYPE, (payload, context) -> {
             context.client().execute(() ->
                 EntityOverlayStore.handle(payload));
@@ -635,6 +637,7 @@ public class PandoricalClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD.register(
             (entity, level) -> {
                 EntityOverlayStore.forget(entity.getId());
+                justfatlard.pandorical.client.renderer.HeadRingStore.forget(entity.getId());
                 EntityAnimations.forget(entity.getId());
                 justfatlard.pandorical.client.animation.ClientDisplaySpins.forget(entity.getId());
                 justfatlard.pandorical.client.animation.ClientOrientations.forget(entity.getId());
@@ -751,6 +754,7 @@ public class PandoricalClient implements ClientModInitializer {
         ClientEntityRendererRegistry.reset();
         StructureManager.clear();
         EntityOverlayStore.clear();
+        justfatlard.pandorical.client.renderer.HeadRingStore.clear();
         justfatlard.pandorical.client.entitymodel.ClientEntityModels.clear();
         justfatlard.pandorical.client.entitymodel.ClientDisguises.clear();
         justfatlard.pandorical.client.body.Ragdolls.clear();

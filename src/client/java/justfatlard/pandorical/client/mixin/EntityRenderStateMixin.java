@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(EntityRenderState.class)
-public class EntityRenderStateMixin implements OverlayTextureHolder,
+public class EntityRenderStateMixin implements OverlayTextureHolder, justfatlard.pandorical.client.renderer.HeadRingHolder,
 		AnimationHolder, justfatlard.pandorical.client.renderer.EntityModelHolder,
 		justfatlard.pandorical.client.renderer.OrientationHolder,
 		justfatlard.pandorical.client.body.RagdollHolder {
@@ -92,6 +92,19 @@ public class EntityRenderStateMixin implements OverlayTextureHolder,
 	public long pandorical$getAnimationElapsed() {
 		return this.pandorical$animationElapsed;
 	}
+	@Unique
+	private Identifier pandorical$headRing;
+
+	@Override
+	public void pandorical$setHeadRing(Identifier texture) {
+		this.pandorical$headRing = texture;
+	}
+
+	@Override
+	public Identifier pandorical$getHeadRing() {
+		return this.pandorical$headRing;
+	}
+
 	@Unique
 	private Identifier pandorical$overlayTexture;
 

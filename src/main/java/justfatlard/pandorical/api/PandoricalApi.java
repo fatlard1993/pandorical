@@ -422,6 +422,9 @@ public final class PandoricalApi {
 
     public static EntityOverlayApi entityOverlays() { return ENTITY_OVERLAYS; }
 
+    /** A ring round the top of any creature's head, fitted to its model: a flower crown, say. New in 15.65. */
+    public static HeadRingApi headRings() { return justfatlard.pandorical.push.HeadRings.INSTANCE; }
+
     /** Entities drawn with a model a mod ships, for a client that can. New in 15.16. */
     public static EntityModelApi entityModels() { return justfatlard.pandorical.entitymodel.EntityModelRegistry.INSTANCE; }
 

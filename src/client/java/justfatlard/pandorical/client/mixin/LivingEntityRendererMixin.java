@@ -44,6 +44,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
 	private void pandorical$addOverlayLayer(EntityRendererProvider.Context context, M model,
 			float shadowRadius, CallbackInfo ci) {
 		this.addLayer(new EntityOverlayLayer<>((RenderLayerParent<S, M>) this));
+		this.addLayer(new justfatlard.pandorical.client.renderer.HeadRingLayer<>((RenderLayerParent<S, M>) this));
 	}
 
 	@Inject(
@@ -51,9 +52,11 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
 		at = @At("TAIL")
 	)
 	private void pandorical$extractOverlay(T entity, S state, float partialTick, CallbackInfo ci) {
-		// Both written every time, null included: render states are pooled and reused.
+		// All written every time, null included: render states are pooled and reused.
 		((OverlayTextureHolder) state).pandorical$setOverlayTexture(
 			EntityOverlayStore.get(entity.getId()));
+		((justfatlard.pandorical.client.renderer.HeadRingHolder) state).pandorical$setHeadRing(
+			justfatlard.pandorical.client.renderer.HeadRingStore.get(entity.getId()));
 
 		EntityAnimations.Active animation = EntityAnimations.playing(entity.getId());
 		AnimationHolder holder = (AnimationHolder) state;
