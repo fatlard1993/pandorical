@@ -88,7 +88,7 @@ public class TeleportCommandGuardMixin {
 		throw PANDORICAL$REFUSED.create(refused);
 	}
 
-	/** "Teleported Benny to ..." is not said of a player who was only asked. */
+	/** "Teleported Alex to ..." is not said of a player who was only asked. */
 	@WrapOperation(method = {"teleportToPos", "teleportToEntity"}, at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/server/commands/CommandResponseTracker;sendFeedback(Lnet/minecraft/commands/CommandSourceStack;ZLnet/minecraft/server/commands/CommandResponseTracker$MessagesWithArg;Ljava/lang/Object;)I"))
 	private static int pandorical$onlyAsked(CommandResponseTracker<?> tracker, CommandSourceStack source, boolean broadcast,

@@ -84,7 +84,7 @@ public interface VisitApi {
 
 		/**
 		 * Why a teleport may not take this player across a realm's edge to {@code at} in {@code to},
-		 * put to whoever asked for it, naming the right way: "Benny is in the classroom. Leaving is its
+		 * put to whoever asked for it, naming the right way: "Alex is in the classroom. Leaving is its
 		 * own step: /learn leave". Null to say nothing. Asked of every keeper, for a player it holds or not.
 		 */
 		default @Nullable Component refuseTeleport(ServerPlayer player, ServerLevel to, Vec3 at) {
@@ -136,7 +136,7 @@ public interface VisitApi {
 	 * teleport out of a doors-only realm, and a mod blocking its own move (a teleport menu, a trip
 	 * home) offers the same.
 	 *
-	 * @param asker who wants them moved, worded "Benny wants to bring you to ..."; null for a move
+	 * @param asker who wants them moved, worded "Alex wants to bring you to ..."; null for a move
 	 *              the player asked for
 	 * @return false, offering nothing, where no keeper holds them or one would not let them go
 	 *         ({@link Keeper#mayLeave}): say no the way you did before
