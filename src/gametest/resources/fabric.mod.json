@@ -50,6 +50,7 @@
 			"justfatlard.pandorical.gametest.EndReturns",
 			"justfatlard.pandorical.gametest.ImmersiveCrossing",
 			"justfatlard.pandorical.gametest.PortalViewsShow",
+			"justfatlard.pandorical.gametest.FarSideWaitsForNoLand",
 			"justfatlard.pandorical.gametest.ActionMenusWork",
 			"justfatlard.pandorical.gametest.ActionMenusSeeded",
 			"justfatlard.pandorical.gametest.QuickActionsOpenMenus",

@@ -46,6 +46,8 @@ public final class FarSides {
 	private static final int TALL = 8;
 	private static final int SEARCH = 16;
 	private static final int EVERY = 10;
+	/** How many chunks round the far portal are held while somebody looks: its reach and the sheet's own width. */
+	private static final int HELD = 2;
 	/** A cave on both sides is the worst case; past this the rest is left out rather than the packet grown. */
 	private static final int MOST_BLOCKS = 16000;
 	/**
@@ -87,16 +89,20 @@ public final class FarSides {
 
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
-			if (server.getTickCount() % EVERY != 0) return;
-			boolean on = ImmersivePortals.enabled(server);
-			try {
-				for (ServerPlayer player : server.getPlayerList().getPlayers()) update(server, player, on);
-			} finally {
-				farSides.clear();
-				nearSheets.clear();
-			}
+			if (server.getTickCount() % EVERY == 0) pass(server);
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> sent.remove(handler.player.getUUID())));
+	}
+
+	/** One look for everybody. */
+	public static void pass(MinecraftServer server) {
+		boolean on = ImmersivePortals.enabled(server);
+		try {
+			for (ServerPlayer player : server.getPlayerList().getPlayers()) update(server, player, on);
+		} finally {
+			farSides.clear();
+			nearSheets.clear();
+		}
 	}
 
 	private static void update(MinecraftServer server, ServerPlayer player, boolean on) {
@@ -127,6 +133,7 @@ public final class FarSides {
 			.findClosest(type -> type.is(PoiTypes.NETHER_PORTAL), player.blockPosition(), SEARCH, PoiManager.Occupancy.ANY)
 			.orElse(null);
 		if (near == null) return Look.NONE;
+		if (!finished(level, near, 1)) return null;
 		PortalApi.FarEnd farEnd = farEndOf(player, level, near);
 		if (farEnd == null) return Look.NONE;
 		GlobalPos partner = farEnd.portal();
@@ -134,8 +141,8 @@ public final class FarSides {
 		if (farLevel == null) return Look.NONE;
 
 		// Held loaded while somebody looks, the way vanilla holds a portal's far end for a traveller
-		farLevel.getChunkSource().addTicketWithRadius(TicketType.PORTAL, ChunkPos.containing(partner.pos()), 2);
-		if (!farLevel.hasChunkAt(partner.pos())) return null;
+		farLevel.getChunkSource().addTicketWithRadius(TicketType.PORTAL, ChunkPos.containing(partner.pos()), HELD);
+		if (!finished(farLevel, partner.pos(), HELD)) return null;
 
 		PortalViewS2C.Sheet nearSheet = nearSheets.computeIfAbsent(GlobalPos.of(level.dimension(), near.immutable()),
 			at -> Optional.ofNullable(sheet(level, near))).orElse(null);
@@ -147,6 +154,21 @@ public final class FarSides {
 		return new Look(view, 31 * nearSheet.hashCode() + far.hash());
 	}
 
+	/**
+	 * Whether the land this many chunks round is there to read. {@code hasChunkAt} says yes to land only asked
+	 * for, and reading that holds the whole server until it is made: the far side's was asked for just above.
+	 */
+	private static boolean finished(ServerLevel level, BlockPos around, int chunks) {
+		return ChunkPos.rangeClosed(ChunkPos.containing(around), chunks)
+			.allMatch(land -> level.getChunkSource().getChunkNow(land.x(), land.z()) != null);
+	}
+
+	/** Whether a block and the ones beside it are on the land held for this portal: a wide one can look past it. */
+	private static boolean held(BlockPos portal, BlockPos at) {
+		return Math.abs((at.getX() - 1 >> 4) - (portal.getX() >> 4)) <= HELD && Math.abs((at.getX() + 1 >> 4) - (portal.getX() >> 4)) <= HELD
+			&& Math.abs((at.getZ() - 1 >> 4) - (portal.getZ() >> 4)) <= HELD && Math.abs((at.getZ() + 1 >> 4) - (portal.getZ() >> 4)) <= HELD;
+	}
+
 	private static FarSide farSide(ServerLevel farLevel, FarKey key) {
 		BlockPos partner = key.portal().pos();
 		PortalViewS2C.Sheet farSheet = sheet(farLevel, partner);
@@ -156,7 +178,7 @@ public final class FarSides {
 		if (face != null && (face.getAxis() == Direction.Axis.Y || (face.getAxis() == Direction.Axis.Z) != farSheet.alongX())) face = null;
 		int sky = sky(farLevel);
 		String biome = biome(farLevel, partner);
-		List<PortalViewS2C.Block> blocks = blocks(farLevel, farSheet, face);
+		List<PortalViewS2C.Block> blocks = blocks(farLevel, partner, farSheet, face);
 		return new FarSide(farSheet, face, sky, biome, blocks, java.util.Objects.hash(farSheet, face, sky, biome, blocks));
 	}
 
@@ -176,7 +198,7 @@ public final class FarSides {
 	}
 
 	/** Every block in front of the sheet with a face open to the air, nearest rows first: both sides, or only {@code face}'s. */
-	private static List<PortalViewS2C.Block> blocks(ServerLevel level, PortalViewS2C.Sheet sheet, Direction face) {
+	private static List<PortalViewS2C.Block> blocks(ServerLevel level, BlockPos portal, PortalViewS2C.Sheet sheet, Direction face) {
 		List<PortalViewS2C.Block> out = new ArrayList<>();
 		boolean skyless = !level.dimensionType().hasSkyLight();
 		BlockPos corner = sheet.corner();
@@ -186,6 +208,7 @@ public final class FarSides {
 				for (int across = -WIDE; across < sheet.width() + WIDE; across++) {
 					for (int up = -TALL; up < sheet.height() + TALL; up++) {
 						BlockPos at = sheet.alongX() ? corner.offset(across, up, side) : corner.offset(side, up, across);
+						if (!held(portal, at)) continue;
 						BlockState state = level.getBlockState(at);
 						if (state.isAir()) continue;
 						int light = openLight(level, at, skyless);
