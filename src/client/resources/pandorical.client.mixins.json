@@ -78,6 +78,7 @@
     "BodyHidesBlockMixin",
     "BodyHidesEntityMixin",
     "InhabitedMixin",
+    "InhabitedCameraMixin",
     "InhabitedSmokeMixin",
     "BodyKeepsPuffMixin",
     "FlipDegreesInvoker",

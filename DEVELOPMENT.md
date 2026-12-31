@@ -969,7 +969,8 @@ PandoricalApi.disguises().inhabit(player, mob);
 PandoricalApi.disguises().inhabit(player, null);
 ```
 
-Their game leaves the mob out in first person and their own figure out in third. Say it before the mob is
+Their game leaves the mob out in first person and their own figure out in third. From outside, the view of a
+low mob swings about a point above it, and one pressed into the mob by a wall or the ground leaves the mob out. Say it before the mob is
 sent to them. Where `canInhabit(player)` is false nothing is sent: keep the mob from that player instead.
 
 
