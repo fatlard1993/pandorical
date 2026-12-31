@@ -77,6 +77,8 @@
     "BodyCastsNoDiscMixin",
     "BodyHidesBlockMixin",
     "BodyHidesEntityMixin",
+    "InhabitedMixin",
+    "InhabitedSmokeMixin",
     "BodyKeepsPuffMixin",
     "FlipDegreesInvoker",
     "ModelPartChildrenAccessor",

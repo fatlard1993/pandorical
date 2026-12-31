@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import justfatlard.pandorical.api.DisguiseApi;
 import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.protocol.EntityDisguiseS2C;
+import justfatlard.pandorical.protocol.InhabitS2C;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -37,6 +38,7 @@ public final class EntityDisguises implements DisguiseApi {
     /** Once on each side, before any player connects: it registers the payload type. */
     public static void register() {
         PayloadTypeRegistry.clientboundPlay().register(EntityDisguiseS2C.TYPE, EntityDisguiseS2C.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(InhabitS2C.TYPE, InhabitS2C.STREAM_CODEC);
         EntityTrackingEvents.START_TRACKING.register((entity, player) -> INSTANCE.sendTo(entity, player));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) ->
             INSTANCE.assigned.computeIfPresent(entity.getUUID(), (uuid, a) -> a.entity() == entity ? null : a));
@@ -66,6 +68,16 @@ public final class EntityDisguises implements DisguiseApi {
     public @Nullable EntityType<?> get(LivingEntity entity) {
         Assigned a = entity == null ? null : assigned.get(entity.getUUID());
         return a == null || a.entity() != entity ? null : a.as();
+    }
+
+    @Override
+    public void inhabit(ServerPlayer player, @Nullable Entity body) {
+        if (canInhabit(player)) ServerPlayNetworking.send(player, body == null ? InhabitS2C.NOBODY : new InhabitS2C(body.getId()));
+    }
+
+    @Override
+    public boolean canInhabit(ServerPlayer player) {
+        return ServerPlayNetworking.canSend(player, InhabitS2C.TYPE);
     }
 
     /** @hidden Every disguise, as the server stops: entities are not unloaded as a level closes. */

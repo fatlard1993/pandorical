@@ -247,6 +247,8 @@ public final class ProtocolFrozen implements FabricClientGameTest {
 		out.put("entity_head_ring", encode(justfatlard.pandorical.protocol.EntityHeadRingS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.EntityHeadRingS2C(7, "mymod:textures/entity/circlet.png")));
 		out.put("entity_model", encode(EntityModelS2C.STREAM_CODEC, new EntityModelS2C(7, "mymod:robot", "", 2F)));
+		out.put("inhabit", encode(justfatlard.pandorical.protocol.InhabitS2C.STREAM_CODEC,
+			new justfatlard.pandorical.protocol.InhabitS2C(300)));
 		out.put("entity_disguise", encode(justfatlard.pandorical.protocol.EntityDisguiseS2C.STREAM_CODEC,
 			new justfatlard.pandorical.protocol.EntityDisguiseS2C(7, "minecraft:pillager")));
 		out.put("ambience_value", encode(justfatlard.pandorical.protocol.AmbienceValueS2C.STREAM_CODEC,

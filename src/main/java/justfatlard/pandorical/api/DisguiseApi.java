@@ -1,5 +1,7 @@
 package justfatlard.pandorical.api;
 
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
@@ -28,4 +30,19 @@ public interface DisguiseApi {
 
     /** The mob it is drawn as on this server, or null. */
     @Nullable EntityType<?> get(LivingEntity entity);
+
+    /**
+     * To this player, this entity is them: their game leaves it out while they look out of it, and draws
+     * it in place of their own figure when they look on from outside, with F5. For a player put behind a
+     * mob's eyes, who should see the very mob they are and not the inside of its head. Only what this one
+     * player is drawn, and only on their own screen: hide the player from everybody else yourself.
+     *
+     * <p>Say it before the entity is sent to them, or it is drawn round their eyes until they hear. Lasts
+     * until told otherwise or they leave. Null for themselves again. Nothing happens where
+     * {@link #canInhabit} is false, and there the entity is best not sent to them at all. New in 15.65.
+     */
+    void inhabit(ServerPlayer player, @Nullable Entity body);
+
+    /** Whether this player's client can be told so. New in 15.65. */
+    boolean canInhabit(ServerPlayer player);
 }

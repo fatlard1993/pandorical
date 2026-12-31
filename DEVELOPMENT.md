@@ -961,6 +961,17 @@ Set over an entity model, the disguise is what is drawn.
 Kept, sent and dropped as entity models are: broadcast off tracking, kept by UUID, dropped on unload,
 so set it again when the entity loads. Sent only to clients that registered `pandorical:entity_disguise`.
 
+A player put behind a mob's eyes can be shown that very mob, coat, size and all, when they look on from
+outside, for clients with Pandorical 15.65 or later:
+
+```java
+PandoricalApi.disguises().inhabit(player, mob);
+PandoricalApi.disguises().inhabit(player, null);
+```
+
+Their game leaves the mob out in first person and their own figure out in third. Say it before the mob is
+sent to them. Where `canInhabit(player)` is false nothing is sent: keep the mob from that player instead.
+
 
 ## Bodies
 

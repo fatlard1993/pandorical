@@ -200,6 +200,7 @@ public class PandoricalClient implements ClientModInitializer {
         if (!skipped("pictures")) ClientPictures.register();
         if (!skipped("entitymodels")) justfatlard.pandorical.client.entitymodel.ClientEntityModels.register();
         if (!skipped("disguises")) justfatlard.pandorical.client.entitymodel.ClientDisguises.register();
+        if (!skipped("inhabited")) justfatlard.pandorical.client.entitymodel.Inhabited.register();
         if (!skipped("ragdolls")) justfatlard.pandorical.client.body.Ragdolls.register();
         if (!skipped("maprelief")) ClientMapReliefs.register();
         if (!skipped("captures")) {
@@ -757,6 +758,7 @@ public class PandoricalClient implements ClientModInitializer {
         justfatlard.pandorical.client.renderer.HeadRingStore.clear();
         justfatlard.pandorical.client.entitymodel.ClientEntityModels.clear();
         justfatlard.pandorical.client.entitymodel.ClientDisguises.clear();
+        justfatlard.pandorical.client.entitymodel.Inhabited.clear();
         justfatlard.pandorical.client.body.Ragdolls.clear();
         ChestOverlayStore.clear();
         KeybindManager.clear();
