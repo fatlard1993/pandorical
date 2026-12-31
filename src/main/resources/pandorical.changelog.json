@@ -5,6 +5,13 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.64.1": [
+      "A mod that disguises you to yourself no longer crashes your game: you see yourself as you are.",
+      "Windows can frost over at the edges where it is cold.",
+      "Mods can put a ring round any creature's head, a flower crown or a circlet, fitted to that creature's own shape.",
+      "Standing near a portal no longer stalls the server while the land on its far side is made.",
+      "A mod that puts you behind a mob's eyes can have you see that mob, and not yourself, from outside."
+    ],
     "15.64.0": [
       "A dream another mod adds can happen in the world you fell asleep in, near other people, and not only in a world of its own.",
       "Waking from a dream you had aboard a ship puts you back on the same spot on her, wherever she has sailed since.",
@@ -12,8 +19,8 @@
       "A server that asks for a password remembers each of your accounts, so switching between them no longer asks again."
     ],
     "15.63.1": [
-    	"Falling asleep into a dream no longer freezes the server for everyone for up to ten seconds.",
-    	"Arriving in new land no longer stops the server while it asks which structures are near."
+      "Falling asleep into a dream no longer freezes the server for everyone for up to ten seconds.",
+      "Arriving in new land no longer stops the server while it asks which structures are near."
     ],
     "15.63.0": [
       "Bodies that fall limp lie on the ground: arms, legs, heads and the back ends of animals no longer sink into it.",
