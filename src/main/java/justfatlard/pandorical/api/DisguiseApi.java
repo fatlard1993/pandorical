@@ -39,10 +39,10 @@ public interface DisguiseApi {
      *
      * <p>Say it before the entity is sent to them, or it is drawn round their eyes until they hear. Lasts
      * until told otherwise or they leave. Null for themselves again. Nothing happens where
-     * {@link #canInhabit} is false, and there the entity is best not sent to them at all. New in 15.65.
+     * {@link #canInhabit} is false, and there the entity is best not sent to them at all. New in 15.64.1.
      */
     void inhabit(ServerPlayer player, @Nullable Entity body);
 
-    /** Whether this player's client can be told so. New in 15.65. */
+    /** Whether this player's client can be told so. New in 15.64.1. */
     boolean canInhabit(ServerPlayer player);
 }

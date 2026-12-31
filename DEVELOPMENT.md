@@ -962,7 +962,7 @@ Kept, sent and dropped as entity models are: broadcast off tracking, kept by UUI
 so set it again when the entity loads. Sent only to clients that registered `pandorical:entity_disguise`.
 
 A player put behind a mob's eyes can be shown that very mob, coat, size and all, when they look on from
-outside, for clients with Pandorical 15.65 or later:
+outside, for clients with Pandorical 15.64.1 or later:
 
 ```java
 PandoricalApi.disguises().inhabit(player, mob);
