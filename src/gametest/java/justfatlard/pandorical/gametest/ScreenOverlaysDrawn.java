@@ -2,9 +2,12 @@ package justfatlard.pandorical.gametest;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -24,6 +27,7 @@ import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.client.player.ItemActivation;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,6 +47,8 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 	private static double distortion = 1.0;
 	/** A channel this far apart, out of 255, is a pixel that changed rather than shimmered. */
 	private static final int SHARP = 40;
+	/** Half a picture's size each way and every pixel read: as many points as every other one of a whole picture, in a quarter of the writing and reading. */
+	private static final int WIDTH = Pictures.WIDTH / 2, HEIGHT = Pictures.HEIGHT / 2;
 
 	/** Part of the frame to compare, as fractions of its width and height. */
 	private record Region(double left, double top, double right, double bottom) {
@@ -177,7 +183,7 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 				}, c -> {
 					letGo(c);
 					equip(server, connection, EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-				}),
+				}, new Region(0.2, 0.75, 0.8, 1)),
 				new Case("overlay_hand_with_hud_hidden", "true", c -> c.runOnClient(client -> {
 					if (!client.gui.hud.isHidden()) client.gui.hud.toggle();
 				}), c -> c.runOnClient(client -> {
@@ -189,16 +195,26 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 				new Case("shield_hidden_until_raised", "true",
 					c -> equip(server, connection, EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)),
 					c -> equip(server, connection, EquipmentSlot.OFFHAND, ItemStack.EMPTY)),
+				// Stone on every side too: out of a single block the game pushes you, and the view is of the sky.
 				new Case("overlay_in_block_brightness", "100", c -> {
-					server.runCommand("execute at @p anchored eyes positioned ^ ^ ^ run setblock ~ ~ ~ minecraft:stone");
+					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~3 ~2 minecraft:stone");
 					context.waitTicks(5);
-				}, c -> server.runCommand("execute at @p anchored eyes positioned ^ ^ ^ run setblock ~ ~ ~ minecraft:air")),
+					context.runOnClient(client -> check(client.player.isInWall(), "the player is not inside the stone, so nothing of it is drawn"));
+				}, c -> server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~3 ~2 minecraft:air")),
 				// Sealed in stone so nothing moves behind the faint overlay: water shows no surface against stone.
+				// With night vision, or there is next to no light for it to darken, and with eyes long used to
+				// water: they take half a minute to get so, and the view brightens by more than it all the while.
 				new Case("overlay_water", "false", c -> {
+					server.runCommand("effect give @a night_vision infinite 0 true");
 					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~4 ~2 minecraft:stone");
 					server.runCommand("execute at @p run fill ~-1 ~ ~-1 ~1 ~3 ~1 minecraft:water");
+					holding(client -> usedToWater(client.player));
 					context.waitTicks(10);
-				}, c -> server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~4 ~2 minecraft:air"), Region.WHOLE, Measure.MEAN),
+				}, c -> {
+					letGo(c);
+					server.runCommand("execute at @p run fill ~-2 ~-1 ~-2 ~2 ~4 ~2 minecraft:air");
+					server.runCommand("effect clear @a");
+				}, Region.WHOLE, Measure.MEAN),
 				// Held halfway through its pop, where the totem is nearest and largest.
 				new Case("overlay_totem_size", "0", c -> holding(client -> {
 					ItemActivation pop = client.player.itemActivation();
@@ -254,6 +270,7 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 			for (Case each : cases) {
 				ClientSettings.SettingImpl setting = setting(context, each.key);
 				String vanilla = setting.value();
+				READ.clear();
 				try {
 					Path bare = each.ready == null ? null : shot(context, each.key + "-bare");
 					Path bareAgain = each.ready == null ? null : shot(context, each.key + "-bare-again");
@@ -267,10 +284,11 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 						}
 					}
 					Path one = shot(context, each.key + "-default");
-					Path two = shot(context, each.key + "-default-again");
 					offer(context, setting, each.changed);
 					Path changed = shot(context, each.key + "-changed");
 					Path changedAgain = shot(context, each.key + "-changed-again");
+					offer(context, setting, vanilla);
+					Path two = shot(context, each.key + "-default-again");
 					String said = changes(each.key + " = " + each.changed, one, two, changed, changedAgain, each.region, each.measure);
 					if (said != null) wrong.add(said);
 				} finally {
@@ -283,19 +301,21 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 			}
 
 			// The elder guardian's face lasts a second and a half, so each shot is of a face of its own at the same age.
+			READ.clear();
 			ClientSettings.SettingImpl elder = setting(context, "overlay_elder_guardian_scale");
 			Path fullSize = elderGuardian(context, server, connection, "elder-guardian-default");
-			Path fullAgain = elderGuardian(context, server, connection, "elder-guardian-default-again");
 			offer(context, elder, "10");
 			Path small = elderGuardian(context, server, connection, "elder-guardian-small");
 			Path smallAgain = elderGuardian(context, server, connection, "elder-guardian-small-again");
 			offer(context, elder, "100");
+			Path fullAgain = elderGuardian(context, server, connection, "elder-guardian-default-again");
 			String said = changes("a tenth-size elder guardian", fullSize, fullAgain, small, smallAgain, Region.WHOLE, Measure.SHARP);
 			if (said != null) wrong.add(said);
 
 			check(wrong.isEmpty(), String.join("; ", wrong));
 		} finally {
 			hold = client -> {};
+			READ.clear();
 		}
 		System.out.println("[pandorical test] PASSED ScreenOverlaysDrawn");
 	}
@@ -314,6 +334,16 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 		});
 	}
 
+	private static void usedToWater(LocalPlayer player) {
+		try {
+			Field time = LocalPlayer.class.getDeclaredField("waterVisionTime");
+			time.setAccessible(true);
+			time.setInt(player, 600);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError("the player's eyes could not be got used to water", e);
+		}
+	}
+
 	private static void equip(TestServerContext server, TestServerConnection connection, EquipmentSlot slot, ItemStack stack) {
 		server.runOnServer(s -> connection.getServerPlayer().setItemSlot(slot, stack.copy()));
 		connection.waitForClientboundPackets();
@@ -324,7 +354,8 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 		server.runOnServer(s -> connection.getServerPlayer().connection.send(
 			new ClientboundGameEventPacket(ClientboundGameEventPacket.GUARDIAN_ELDER_EFFECT, 1F)));
 		context.waitTicks(15);
-		Path shot = context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
+		context.runOnClient(ScreenOverlaysDrawn::clear);
+		Path shot = context.takeScreenshot(TestScreenshotOptions.of(name).withSize(WIDTH, HEIGHT).disableCounterPrefix());
 		context.waitTicks(20);
 		return shot;
 	}
@@ -369,14 +400,25 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 	/** Animation frames to step through looking for one that shows the overlay: two turns of the flames' 32. */
 	private static final int ANIMATION_FRAMES = 64;
 
+	/** What the game says of this test's own commands and items slides in and out over the frames being compared. */
+	private static void clear(Minecraft client) {
+		client.gui.hud.getChat().clearMessages(false);
+		client.gui.toastManager().clear();
+	}
+
 	private static Path shot(ClientGameTestContext context, String name) {
 		context.waitTicks(3);
 		// Hold the state once more just before the frame is drawn, in the same client turn as the shot,
 		// so no tick of the client's own can come between and wear it off.
 		context.runOnClient(client -> {
 			if (client.player != null) hold.accept(client);
+			clear(client);
+			// Bubbles drift by. The elder guardian's face is a particle too, and is not shot here.
+			client.particleEngine.clearParticles();
 		});
-		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
+		Path taken = context.takeScreenshot(TestScreenshotOptions.of(name).withSize(WIDTH, HEIGHT).disableCounterPrefix());
+		READ.remove(taken);
+		return taken;
 	}
 
 	private static ClientSettings.SettingImpl setting(ClientGameTestContext context, String key) {
@@ -392,13 +434,15 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 
 	/**
 	 * Why the change did not show, or null when it did: the default and changed frames at least twice
-	 * as far apart as either pair is from itself. The overlays animate, so two frames of the same
+	 * as far apart as either pair is from itself. {@code one} is from before the change and {@code two}
+	 * from after it was taken back, and both must differ: a spyglass still opening in the first frame
+	 * has moved by the next, setting or none. The overlays animate, so two frames of the same
 	 * drawing are not alike; the steadier pair is the measure, since a setting that takes an overlay
 	 * away leaves nothing there to move.
 	 */
 	private static String changes(String what, Path one, Path two, Path changed, Path changedAgain, Region region, Measure measure) {
 		double noise = Math.min(difference(one, two, region, measure), difference(changed, changedAgain, region, measure));
-		double moved = difference(one, changed, region, measure);
+		double moved = Math.min(difference(one, changed, region, measure), difference(two, changedAgain, region, measure));
 		if (measure == Measure.TINT) {
 			// A tint belongs to the whole drawing, not to one frame of its animation: every frame with
 			// it is told from every frame without it, by twice what the livelier pair moves on its own.
@@ -417,29 +461,36 @@ public final class ScreenOverlaysDrawn implements FabricClientGameTest {
 	 * over it, or how far apart the region's average colours are, per channel.
 	 */
 	private static double difference(Path a, Path b, Region region, Measure measure) {
-		try {
-			BufferedImage one = ImageIO.read(a.toFile()), two = ImageIO.read(b.toFile());
-			int width = one.getWidth(), height = one.getHeight();
-			long total = 0;
-			int count = 0;
-			long[] tint = new long[3];
-			for (int x = (int) (region.left * width); x < (int) (region.right * width); x += 2) {
-				for (int y = (int) (region.top * height); y < (int) (region.bottom * height); y += 2) {
-					int p = one.getRGB(x, y), q = two.getRGB(x, y);
-					int most = 0, sum = 0;
-					for (int shift = 0; shift <= 16; shift += 8) {
-						int apart = Math.abs(((p >> shift) & 0xFF) - ((q >> shift) & 0xFF));
-						most = Math.max(most, apart);
-						sum += apart;
-						tint[shift / 8] += ((p >> shift) & 0xFF) - ((q >> shift) & 0xFF);
-					}
-					if (measure == Measure.MEAN) total += sum;
-					else if (most > SHARP) total++;
-					count += measure == Measure.MEAN ? 3 : 1;
+		BufferedImage one = READ.computeIfAbsent(a, ScreenOverlaysDrawn::read), two = READ.computeIfAbsent(b, ScreenOverlaysDrawn::read);
+		int width = one.getWidth(), height = one.getHeight();
+		long total = 0;
+		int count = 0;
+		long[] tint = new long[3];
+		for (int x = (int) (region.left * width); x < (int) (region.right * width); x++) {
+			for (int y = (int) (region.top * height); y < (int) (region.bottom * height); y++) {
+				int p = one.getRGB(x, y), q = two.getRGB(x, y);
+				int most = 0, sum = 0;
+				for (int shift = 0; shift <= 16; shift += 8) {
+					int apart = Math.abs(((p >> shift) & 0xFF) - ((q >> shift) & 0xFF));
+					most = Math.max(most, apart);
+					sum += apart;
+					tint[shift / 8] += ((p >> shift) & 0xFF) - ((q >> shift) & 0xFF);
 				}
+				if (measure == Measure.MEAN) total += sum;
+				else if (most > SHARP) total++;
+				count += measure == Measure.MEAN ? 3 : 1;
 			}
-			if (measure == Measure.TINT) return (double) (Math.abs(tint[0]) + Math.abs(tint[1]) + Math.abs(tint[2])) / (3.0 * count);
-			return (double) total / count;
+		}
+		if (measure == Measure.TINT) return (double) (Math.abs(tint[0]) + Math.abs(tint[1]) + Math.abs(tint[2])) / (3.0 * count);
+		return (double) total / count;
+	}
+
+	/** Each frame is compared with several others. One shot again under its name is taken out first. */
+	private static final Map<Path, BufferedImage> READ = new HashMap<>();
+
+	private static BufferedImage read(Path shot) {
+		try {
+			return ImageIO.read(shot.toFile());
 		} catch (IOException e) {
 			throw new AssertionError("could not read the shots", e);
 		}
