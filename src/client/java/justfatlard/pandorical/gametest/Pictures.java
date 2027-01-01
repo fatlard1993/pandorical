@@ -154,7 +154,8 @@ public final class Pictures {
 	 * terrain varies least, above sea level, searched {@code reach} blocks round {@code from}.
 	 *
 	 * <p>Asked of the world generator, which knows how high the land will be without building any
-	 * of it, so the search costs nothing however far it looks. A subject set on it stands on level
+	 * of it. Each height still costs a fraction of a millisecond, so a far reach through a common
+	 * biome is seconds. A subject set on it stands on level
 	 * ground with room round it, instead of against a hillside or among other trees that a scene
 	 * then has to work around - the ancient code reads the logs near a tree, and a spruce beside an
 	 * oak grew it into a spruce. Null if the biome is not found.
@@ -164,25 +165,29 @@ public final class Pictures {
 		var generator = level.getChunkSource().getGenerator();
 		var random = level.getChunkSource().randomState();
 		int sea = generator.getSeaLevel();
+		// Neighbouring squares overlap, and a height is the dear part of the search.
+		var heights = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
 		BlockPos best = null;
 		int bestSpread = Integer.MAX_VALUE;
 		int step = Math.max(8, size / 2);
 		for (int x = from.getX() - reach; x <= from.getX() + reach; x += step) {
+			square:
 			for (int z = from.getZ() - reach; z <= from.getZ() + reach; z += step) {
 				if (!level.getBiome(new BlockPos(x, sea, z)).is(key)) continue;
 				int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
 				for (int dx = -size / 2; dx <= size / 2; dx += 4) {
 					for (int dz = -size / 2; dz <= size / 2; dz += 4) {
-						int h = generator.getFirstFreeHeight(x + dx, z + dz, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
+						int atX = x + dx, atZ = z + dz;
+						int h = heights.computeIfAbsent(BlockPos.asLong(atX, 0, atZ),
+							at -> generator.getFirstFreeHeight(atX, atZ, Heightmap.Types.OCEAN_FLOOR_WG, level, random));
 						low = Math.min(low, h);
 						high = Math.max(high, h);
+						if (low <= sea + 1 || high - low >= bestSpread) continue square;
 					}
 				}
-				if (low <= sea + 1) continue;
-				if (high - low < bestSpread) {
-					bestSpread = high - low;
-					best = new BlockPos(x, high, z);
-				}
+				bestSpread = high - low;
+				best = new BlockPos(x, high, z);
+				if (bestSpread == 0) return best;
 			}
 		}
 		return best;
