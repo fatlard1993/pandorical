@@ -5,6 +5,9 @@
     "Press N for questions waiting on you, J for action menus, /pandorical mods for the rest."
   ],
   "versions": {
+    "15.64.2": [
+      "From outside, a player who is being a mob never sees the inside of it."
+    ],
     "15.64.1": [
       "A mod that disguises you to yourself no longer crashes your game: you see yourself as you are.",
       "Windows can frost over at the edges where it is cold.",
