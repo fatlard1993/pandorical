@@ -67,9 +67,15 @@ public final class PortalViewsShow implements FabricClientGameTest {
 			travel(context, server, connection, Level.NETHER, nether, Level.OVERWORLD);
 
 			Pictures.stage(context, server, Pictures.MORNING);
+			// Nothing read here is further off than the portal; only a picture shows the land behind it.
+			if (!Pictures.wanted()) context.runOnClient(client -> {
+				client.options.renderDistance().set(4);
+				client.options.broadcastOptions();
+			});
 			Vec3 middle = Vec3.atBottomCenterOf(base).add(0.5, 2, 0);
 			Pictures.look(server, middle.add(0, -1.2, -5), middle);
 			waitForView(context, true);
+			still(context);
 			Path on = take(context, connection, "portal-view-front");
 			double plane = base.getZ() + 0.5;
 			Vec3 front = new Vec3(middle.x, middle.y, plane - 5), back = new Vec3(middle.x, middle.y, plane + 5);
@@ -100,10 +106,22 @@ public final class PortalViewsShow implements FabricClientGameTest {
 			Pictures.look(server, middle.add(0, -1.2, -5), middle);
 			server.runOnServer(s -> ImmersivePortals.choose(s, false));
 			waitForView(context, false);
-			Path off = take(context, connection, "portal-view-off");
+			Path off = take(context, connection, "portal-view-off"), offAgain = take(context, connection, "portal-view-off-again");
+			double swirl = difference(off, offAgain);
+			if (swirl > 0.5) throw new AssertionError("the swirl moved the frame by " + swirl + " on average while held still");
 			double changed = difference(on, off);
+			System.out.println("[pandorical test] the view moved the frame by " + changed + ", the swirl by " + swirl);
 			if (changed < 6.0) throw new AssertionError("the view changed the portal by only " + changed + " on average: it is not showing");
 		}
+	}
+
+	/**
+	 * Holds the portal's swirl for the rest of the world: caught at two moments it moves a frame nearly as much as a view
+	 * behind it does. Only the client's level clock turns it.
+	 */
+	private static void still(ClientGameTestContext context) {
+		context.runOnClient(client -> client.level.tickRateManager().setFrozen(true));
+		context.waitTicks(2);
 	}
 
 	/** Settled and taken, left in the run folder: the readme shows none of these, and this test reads two. */
