@@ -83,7 +83,8 @@ public final class AmbienceListens implements FabricClientGameTest {
 				run(server, "time set noon");
 			});
 			context.runOnClient(client -> offer("ambience", "true"));
-			session.waitTicks(60);
+			hears(context, session, 60, () -> Ambience.surroundings().is("overworld") && Ambience.surroundings().get("daylight") > 0.8F
+				&& Ambience.surroundings().get("open") > 0.5F && Ambience.beds().contains("pandorical:wind"));
 			Surroundings noon = context.computeOnClient(client -> Ambience.surroundings());
 			if (!noon.is("overworld")) throw new AssertionError("in the overworld the ambience does not know it");
 			if (!(noon.get("daylight") > 0.8F)) throw new AssertionError("at noon the ambience reads daylight " + noon.get("daylight"));
@@ -108,7 +109,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 				run(server, "pandorical ambience zone mute quiet pandorical:wind");
 				run(server, "pandorical ambience zone hush quiet 0.8");
 			});
-			session.waitTicks(160);
+			hears(context, session, 160, () -> !Ambience.beds().contains("pandorical:wind") && Ambience.surroundings().get("hush") >= 0.79F);
 			if (context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
 				throw new AssertionError("in a zone muting the wind, the wind bed still sounds");
 			}
@@ -116,7 +117,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 				throw new AssertionError("in a zone hushed to 0.8, the hush is " + context.computeOnClient(client -> Ambience.surroundings().get("hush")));
 			}
 			session.onServer(server -> run(server, "pandorical ambience zone remove quiet"));
-			session.waitTicks(80);
+			hears(context, session, 80, () -> Ambience.beds().contains("pandorical:wind"));
 			if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
 				throw new AssertionError("the zone gone, the wind doesn't come back");
 			}
@@ -139,7 +140,9 @@ public final class AmbienceListens implements FabricClientGameTest {
 				run(server, "execute at @a run fill ~2 ~ ~3 ~5 ~4 ~3 minecraft:crying_obsidian");
 				run(server, "execute at @a run fill ~3 ~1 ~3 ~4 ~3 ~3 minecraft:nether_portal[axis=x]");
 			});
-			session.waitTicks(60);
+			hears(context, session, 60, () -> Ambience.surroundings().far() != null && Ambience.surroundings().far().is("nether")
+				&& Ambience.surroundings().get("weeping") > 0.9F && Ambience.surroundings().get("portal") > 0.5F
+				&& Ambience.beds().contains("pandorical:portal_nether_wastes"));
 			Surroundings beside = context.computeOnClient(client -> Ambience.surroundings());
 			Surroundings past = beside.far();
 			if (past == null) throw new AssertionError("beside a lit portal the ambience hears none");
@@ -152,7 +155,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 			session.onServer(server -> run(server, "execute at @a run fill ~2 ~ ~3 ~5 ~4 ~3 minecraft:air"));
 
 			session.onServer(server -> run(server, "time set midnight"));
-			session.waitTicks(60);
+			hears(context, session, 60, () -> Ambience.surroundings().get("daylight") < 0.3F);
 			Surroundings midnight = context.computeOnClient(client -> Ambience.surroundings());
 			if (!(midnight.get("daylight") < 0.3F)) throw new AssertionError("at midnight the ambience reads daylight " + midnight.get("daylight"));
 
@@ -195,13 +198,13 @@ public final class AmbienceListens implements FabricClientGameTest {
 			run(server, "execute as @a at @s run pandorical ambience zone add hushed ~-8 ~-8 ~-8 ~8 ~8 ~8");
 			run(server, "pandorical ambience zone mood hushed silent");
 		});
-		session.waitTicks(160);
+		hears(context, session, 160, () -> Ambience.sent("zone|mute:pandorical:wind") == 1.0F && !Ambience.beds().contains("pandorical:wind"));
 		expectSent(context, "zone|mute:pandorical:wind", 1.0F);
 		if (context.computeOnClient(client -> Ambience.beds()).contains("pandorical:wind")) {
 			throw new AssertionError("in a zone of the silent mood, the wind bed still sounds");
 		}
 		session.onServer(server -> run(server, "pandorical ambience zone remove hushed"));
-		session.waitTicks(40);
+		hears(context, session, 40, () -> Ambience.sent("zone|mute:pandorical:wind") == 0.0F);
 		expectSent(context, "zone|mute:pandorical:wind", 0.0F);
 	}
 
@@ -215,13 +218,13 @@ public final class AmbienceListens implements FabricClientGameTest {
 				run(server, "execute at @a run summon minecraft:villager ~" + (4 + i % 3 * 2) + " ~ ~" + (-3 + i / 3 * 3) + " {NoAI:1b,Silent:1b}");
 			}
 		});
-		session.waitTicks(80);
+		hears(context, session, 80, () -> Ambience.surroundings().count("minecraft:villager") >= 9 && Ambience.amount("pandorical:village_bustle") > 1.0);
 		float counted = context.computeOnClient(client -> Ambience.surroundings().count("minecraft:villager"));
 		if (counted < 9) throw new AssertionError("nine villagers beside the player are counted " + counted);
 		double busy = context.computeOnClient(client -> Ambience.amount("pandorical:village_bustle"));
 		if (!(busy > 1.0)) throw new AssertionError("nine villagers about bustle only " + busy + " a minute");
 		session.onServer(server -> run(server, "kill @e[type=minecraft:villager]"));
-		session.waitTicks(60);
+		hears(context, session, 60, () -> Ambience.amount("pandorical:village_bustle") == 0.0);
 		if (context.computeOnClient(client -> Ambience.amount("pandorical:village_bustle")) != 0.0) {
 			throw new AssertionError("the villagers gone, the bustle goes on");
 		}
@@ -244,7 +247,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 			session.player().getBoundingBox().inflate(100), e -> true).size()));
 		if (wardens.get() != 1) throw new AssertionError("the test warden 60 blocks off was not summoned: " + wardens.get());
 		int before = context.computeOnClient(client -> Ambience.farHeard(heartbeat));
-		session.waitTicks(120);
+		hears(context, session, 120, () -> Ambience.farHeard(heartbeat) >= before + 2);
 		int during = context.computeOnClient(client -> Ambience.farHeard(heartbeat));
 		if (during < before + 2) throw new AssertionError("a warden 60 blocks off sent " + (during - before) + " far heartbeats in six seconds");
 		session.onServer(server -> run(server, "kill @e[type=minecraft:warden]"));
@@ -266,6 +269,9 @@ public final class AmbienceListens implements FabricClientGameTest {
 
 	/** The End's own strands. */
 	private static final String[] END_EVERYWHERE = {"pandorical:end_drone", "pandorical:end_void_deep", "pandorical:end_void_gusts", "pandorical:end_tones"};
+	/** Each from one thing standing in the End. */
+	private static final String[] END_THINGS = {"pandorical:end_chorus_creak", "pandorical:end_chorus_pop", "pandorical:end_gateway_hum",
+		"pandorical:end_exit_portal", "pandorical:end_crystal_ring", "pandorical:end_murmur", "pandorical:end_shimmer"};
 	/** An end city's, heard only inside one. */
 	private static final String[] END_CITY = {"pandorical:end_city_hollow", "pandorical:end_city_settling", "pandorical:end_city_chime"};
 
@@ -292,7 +298,8 @@ public final class AmbienceListens implements FabricClientGameTest {
 			run(server, "execute in minecraft:the_end run fill -2 63 598 2 63 602 minecraft:end_stone");
 			run(server, "execute in minecraft:the_end run tp @a 0.5 64 600.5 0 0");
 		});
-		session.waitTicks(100);
+		hears(context, session, 100, () -> Ambience.surroundings().is("end") && amounts(END_EVERYWHERE, true) && amounts(END_CITY, false)
+			&& Ambience.beds().contains("pandorical:end_drone") && Ambience.amount("pandorical:end_void_deep") > 0.8);
 		Surroundings floating = context.computeOnClient(client -> Ambience.surroundings());
 		if (!floating.is("end")) throw new AssertionError("in the End the ambience does not know it");
 		for (String id : END_EVERYWHERE) expectAmount(context, id, true, "in the End");
@@ -306,7 +313,7 @@ public final class AmbienceListens implements FabricClientGameTest {
 
 		// Land beneath: an island quiets the void.
 		session.onServer(server -> run(server, "execute in minecraft:the_end run fill -14 56 586 14 63 614 minecraft:end_stone"));
-		session.waitTicks(60);
+		hears(context, session, 60, () -> Ambience.amount("pandorical:end_void_deep") < 0.2);
 		double onLand = context.computeOnClient(client -> Ambience.amount("pandorical:end_void_deep"));
 		if (!(onLand < 0.2)) throw new AssertionError("on an island the void beneath is still " + onLand);
 
@@ -321,9 +328,8 @@ public final class AmbienceListens implements FabricClientGameTest {
 				run(server, "execute in minecraft:the_end run summon minecraft:enderman " + (-6 + i * 6) + " 64 608 {NoAI:1b,Silent:1b,NoGravity:1b,PersistenceRequired:1b}");
 			}
 		});
-		session.waitTicks(80);
-		for (String id : new String[] {"pandorical:end_chorus_creak", "pandorical:end_chorus_pop", "pandorical:end_gateway_hum",
-				"pandorical:end_exit_portal", "pandorical:end_crystal_ring", "pandorical:end_murmur", "pandorical:end_shimmer"}) {
+		hears(context, session, 80, () -> amounts(END_THINGS, true) && Ambience.beds().contains("pandorical:end_gateway_hum"));
+		for (String id : END_THINGS) {
 			expectAmount(context, id, true, "beside what it sounds from in the End");
 		}
 		if (!context.computeOnClient(client -> Ambience.beds()).contains("pandorical:end_gateway_hum")) {
@@ -354,8 +360,20 @@ public final class AmbienceListens implements FabricClientGameTest {
 			run(server, "execute in minecraft:the_end run forceload remove -32 568 32 632");
 			run(server, "difficulty " + difficulty.get());
 		});
-		session.waitTicks(60);
+		hears(context, session, 60, () -> amounts(END_EVERYWHERE, false));
 		for (String id : END_EVERYWHERE) expectAmount(context, id, false, "back in the overworld");
+	}
+
+	/**
+	 * Goes on once the client hears {@code so}, or after {@code most} ticks: what follows says what is missing.
+	 * Only for what is to come. What is to stay away has to be given its whole time.
+	 */
+	private static void hears(ClientGameTestContext context, Smoke.Session session, int most, java.util.function.BooleanSupplier so) {
+		for (int waited = 0; waited < most && !context.computeOnClient(client -> so.getAsBoolean()); waited += 2) session.waitTicks(2);
+	}
+
+	private static boolean amounts(String[] strands, boolean sounding) {
+		return java.util.Arrays.stream(strands).allMatch(id -> Ambience.amount(id) > 0.0 == sounding);
 	}
 
 	private static void expectAmount(ClientGameTestContext context, String strand, boolean sounding, String where) {
