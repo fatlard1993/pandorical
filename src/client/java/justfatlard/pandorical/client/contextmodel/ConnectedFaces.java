@@ -201,7 +201,7 @@ public final class ConnectedFaces implements ContextModels.Provider {
 		List<BlockStateModel> frost = new ArrayList<>();
 		for (Direction face : Direction.values()) {
 			if (!open[face.ordinal()]) continue;
-			boolean[] framed = new boolean[6];
+			boolean[] framed = new boolean[6], ends = new boolean[6];
 			for (Direction toward : Direction.values()) {
 				if (toward.getAxis() == face.getAxis()) continue;
 				// Carried on flat, or folding inward over the edge or outward round it: still one sheet.
@@ -210,6 +210,7 @@ public final class ConnectedFaces implements ContextModels.Provider {
 				if (level.getBlockState(past.relative(face)).getBlock() == block) continue;
 				if (level.getBlockState(past.relative(face.getOpposite())).getBlock() == block) continue;
 				String piece = edge(face, toward);
+				ends[toward.ordinal()] = true;
 				if (beyond[toward.ordinal()] || beyond[face.ordinal()]) {
 					if (add(models, pieces, block, piece + "_faint", Quadrant.R0)) {
 						if (cold != Frost.Cold.NONE) Frost.add(models, frost, block, pos, piece + "_faint", Quadrant.R0);
@@ -220,7 +221,7 @@ public final class ConnectedFaces implements ContextModels.Provider {
 				framed[toward.ordinal()] = true;
 				if (cold != Frost.Cold.NONE) Frost.add(models, frost, block, pos, piece, Quadrant.R0);
 			}
-			if (cold != Frost.Cold.SNOWY) continue;
+			if (cold != Frost.Cold.SNOWY || narrow(ends)) continue;
 			for (Direction toward : Direction.values()) {
 				for (Direction beside : Direction.values()) {
 					if (!framed[toward.ordinal()] || !framed[beside.ordinal()] || !meet(face, toward, beside)) continue;
@@ -246,6 +247,17 @@ public final class ConnectedFaces implements ContextModels.Provider {
 	/** A face with its streaks, or the bare one where it has none to spare and the block ships it. */
 	private static void sheetFace(ContextModels.Lookup models, List<BlockStateModel> pieces, Block block, String part, Quadrant turn, boolean streaked) {
 		if (streaked || !add(models, pieces, block, part + "_bare", turn)) add(models, pieces, block, part, turn);
+	}
+
+	/**
+	 * Whether a sheet ending on these sides is one block across. Frost thick in both corners of so small a
+	 * window would meet in the middle of it and leave nothing to see through.
+	 */
+	private static boolean narrow(boolean[] ends) {
+		for (Direction side : Direction.values()) {
+			if (ends[side.ordinal()] && ends[side.getOpposite().ordinal()]) return true;
+		}
+		return false;
 	}
 
 	/** Whether these two edges of a face meet in a corner, each corner named once. */
@@ -303,7 +315,9 @@ public final class ConnectedFaces implements ContextModels.Provider {
 				if (!armAbove) Frost.add(models, frost, block, pos, a.model() + "_top", a.turn());
 				if (!armBelow) Frost.add(models, frost, block, pos, a.model() + "_bottom", a.turn());
 				if (end) Frost.add(models, frost, block, pos, a.model() + "_end", a.turn());
-				if (cold != Frost.Cold.SNOWY || !end) continue;
+				if (cold != Frost.Cold.SNOWY || !end || !armAbove && !armBelow) continue;
+				// An arm is half a pane: with none going on the other way, this is all the window there is.
+				if (level.getBlockState(pos.relative(side.getOpposite())).getBlock() != block) continue;
 				if (!armAbove) Frost.add(models, frost, block, pos, "corner_" + a.model() + "_top", a.turn());
 				if (!armBelow) Frost.add(models, frost, block, pos, "corner_" + a.model() + "_bottom", a.turn());
 			} else {

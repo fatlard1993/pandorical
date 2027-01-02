@@ -1434,7 +1434,8 @@ the pieces, `{"frost": "<namespace>:block/<name>"}`, so many blocks can share on
 frame piece goes its frost, `<name>_<face>_<toward>[_faint]`, or for a pane
 `<name>_<side|side_alt>_<top|bottom|end>` and `<name>_<noside|noside_alt>_<top|bottom>`. Where it
 snows, a corner takes a piece more: `<name>_corner_<face>_<toward>_<beside>`, the two edges in
-`Direction` order, or `<name>_corner_<side|side_alt>_<top|bottom>`. Any piece may ship `_2`, `_3` and
+`Direction` order, or `<name>_corner_<side|side_alt>_<top|bottom>`, except on a window one
+block across, which the corners would fill. Any piece may ship `_2`, `_3` and
 on, one picked per block by position. Biomes at a base temperature of 0.3 or under count as cold.
 
 **Strands.** A web strung between whatever holds it. A side holds the block when the same block
