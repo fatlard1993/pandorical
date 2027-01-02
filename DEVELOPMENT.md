@@ -1323,6 +1323,14 @@ arrives, and drawn only there. Send a player the marks for the world they are in
 and after a change of world), and they keep those of the world they left for when they
 come back.
 
+## A block that glows in part
+
+The game turns smooth lighting off for the whole of any block that gives off light. For a block made
+of a lamp and something plain, name it by shipping
+`assets/<its namespace>/pandorical/shaded/<block>.json` holding `{}`: each part is then shaded as its
+own model says, so a torch (`"ambientocclusion": false`) stays flat and the slab under it matches the
+slabs beside it. New in 15.65.0.
+
 ## Context models
 
 A block can be drawn differently for what stands beside it. Each case is a provider that names

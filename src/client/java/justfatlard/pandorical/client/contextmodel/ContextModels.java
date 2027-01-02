@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.SimpleUnbakedExtraModel;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
+import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
@@ -112,6 +113,8 @@ public final class ContextModels {
 				Set<Block> covered = Collections.newSetFromMap(new IdentityHashMap<>());
 				repainted = Repainted.scan(shared.resourceManager());
 				covered.addAll(repainted);
+				shaded = Repainted.named(shared.resourceManager(), "pandorical/shaded");
+				covered.addAll(shaded);
 				if (!wanted.isEmpty()) {
 					for (Block block : BuiltInRegistries.BLOCK) {
 						for (Provider provider : PROVIDERS) {
@@ -188,6 +191,13 @@ public final class ContextModels {
 	/** The blocks that take a look from the server; read by the chunk builders, replaced whole on a reload. */
 	private static volatile Set<Block> repainted = Set.of();
 
+	/**
+	 * The blocks that give off light and are smoothly shaded all the same, where their models are. The
+	 * game draws every face of a block that glows flat, which is right for a torch and wrong for
+	 * the plain slab it stands on when both are one block.
+	 */
+	private static volatile Set<Block> shaded = Set.of();
+
 	/** Whether a look sent for this block would change how it is drawn. */
 	public static boolean repaints(BlockState state) {
 		return repainted.contains(state.getBlock());
@@ -219,7 +229,20 @@ public final class ContextModels {
 	private record Contextual(BlockStateModel own) implements BlockStateModel {
 		@Override
 		public void emitQuads(QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, Predicate<@Nullable Direction> cullTest) {
-			pick(own, state, level, pos).emitQuads(emitter, level, pos, state, random, cullTest);
+			BlockStateModel drawn = pick(own, state, level, pos);
+			if (!shaded.contains(state.getBlock())) {
+				drawn.emitQuads(emitter, level, pos, state, random, cullTest);
+				return;
+			}
+			emitter.pushTransform(quad -> {
+				if (quad.ambientOcclusion() == TriState.DEFAULT) quad.ambientOcclusion(TriState.TRUE);
+				return true;
+			});
+			try {
+				drawn.emitQuads(emitter, level, pos, state, random, cullTest);
+			} finally {
+				emitter.popTransform();
+			}
 		}
 
 		@Override

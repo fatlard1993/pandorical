@@ -42,10 +42,15 @@ public record Repainted(BlockStateModel model, Identifier look) implements Block
 	private static final String FOLDER = "pandorical/repainted";
 
 	static Set<Block> scan(ResourceManager resources) {
+		return named(resources, FOLDER);
+	}
+
+	/** The blocks with a file of their own in this folder, each under its own namespace. */
+	static Set<Block> named(ResourceManager resources, String folder) {
 		Set<Block> blocks = new HashSet<>();
-		for (Identifier file : resources.listResources(FOLDER, path -> path.getPath().endsWith(".json")).keySet()) {
+		for (Identifier file : resources.listResources(folder, path -> path.getPath().endsWith(".json")).keySet()) {
 			String path = file.getPath();
-			BuiltInRegistries.BLOCK.getOptional(file.withPath(path.substring(FOLDER.length() + 1, path.length() - ".json".length())))
+			BuiltInRegistries.BLOCK.getOptional(file.withPath(path.substring(folder.length() + 1, path.length() - ".json".length())))
 				.ifPresent(blocks::add);
 		}
 		return blocks;
