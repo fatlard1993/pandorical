@@ -64,6 +64,7 @@ public final class BuildsMatchBlocks implements FabricClientGameTest {
 			context.waitTicks(60);
 
 			List<String> wrong = new ArrayList<>();
+			BufferedImage last = picture(context, "land-nothing");
 			for (Block block : List.of(Blocks.SPRUCE_PLANKS, Blocks.GRASS_BLOCK, Blocks.OAK_LEAVES, Blocks.ICE, Blocks.OAK_LOG)) {
 				BlockState state = block.defaultBlockState();
 				String name = BuiltInRegistries.BLOCK.getKey(block).getPath();
@@ -71,9 +72,7 @@ public final class BuildsMatchBlocks implements FabricClientGameTest {
 					PandoricalApi.blockCells().clearCells(s.overworld(), at);
 					s.overworld().setBlockAndUpdate(at, state);
 				});
-				context.waitTicks(60);
-				connection.waitForChunksRender();
-				BufferedImage real = picture(context, "land-" + name + "-block");
+				BufferedImage real = last = drawn(context, connection, at, "land-" + name + "-block", last);
 				for (int n : new int[] {1, 4}) {
 					// Sixty-four leaves or blocks of ice are not one: they show the faces between them.
 					if (n > 1 && !state.isSolidRender()) continue;
@@ -105,9 +104,7 @@ public final class BuildsMatchBlocks implements FabricClientGameTest {
 					if (night) s.overworld().setBlockAndUpdate(at.offset(2, 0, 0), Blocks.TORCH.defaultBlockState());
 				});
 				if (night) server.runCommand("time set 18000");
-				context.waitTicks(80);
-				connection.waitForChunksRender();
-				BufferedImage real = picture(context, "land-" + name + "-block");
+				BufferedImage real = last = drawn(context, connection, at, "land-" + name + "-block", last);
 				server.runOnServer(s -> {
 					s.overworld().setBlockAndUpdate(at, hollow.defaultBlockState().setValue(GateContent.CLEAR, true));
 					PandoricalApi.blockShapes().setShape(s.overworld(), at, List.of(new AABB(0, 0, 0, 1, 0.5, 1), new AABB(0, 0.5, 0, 0.5, 1, 1)));
@@ -126,6 +123,23 @@ public final class BuildsMatchBlocks implements FabricClientGameTest {
 			if (!wrong.isEmpty()) throw new AssertionError("builds in the land do not look like the blocks they are made of:\n  " + String.join("\n  ", wrong));
 		}
 		System.out.println("[pandorical-test] builds match blocks passed");
+	}
+
+	/**
+	 * The block itself, once it is what is on the screen: no longer the picture of whatever stood
+	 * there before, and the same twice over. A busy machine is seconds late building the chunk again.
+	 */
+	private static BufferedImage drawn(ClientGameTestContext context, TestServerConnection connection, BlockPos at, String name, BufferedImage before) {
+		context.waitFor(client -> LandCells.drawnIn(at) == 0);
+		BufferedImage one = picture(context, name);
+		for (int tries = 0; tries < 30; tries++) {
+			context.waitTicks(20);
+			connection.waitForChunksRender();
+			BufferedImage two = picture(context, name);
+			if (compare(before, two) != null && compare(one, two) == null) return two;
+			one = two;
+		}
+		throw new AssertionError(name + " never came onto the screen");
 	}
 
 	private static BufferedImage picture(ClientGameTestContext context, String name) {
