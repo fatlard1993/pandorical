@@ -41,6 +41,17 @@ public abstract class ContainerHabitsMixin {
 	private final Set<Integer> pandorical$swept = new HashSet<>();
 
 	/**
+	 * The button last pressed on this screen, or -1. The click that opens a chest is often still
+	 * down when its screen comes up, and the game hands that over as a drag too.
+	 */
+	private int pandorical$pressedHere = -1;
+
+	@Inject(method = "mouseClicked", at = @At("HEAD"))
+	private void pandorical$startSweep(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+		pandorical$pressedHere = event.button();
+	}
+
+	/**
 	 * Left quick-moves each slot crossed, right moves one item from each. Vanilla's drag only acts
 	 * with a stack on the cursor, so an empty hand does not collide with it.
 	 */
@@ -48,6 +59,7 @@ public abstract class ContainerHabitsMixin {
 	private void pandorical$dragMoves(MouseButtonEvent event, double dragX, double dragY,
 			CallbackInfoReturnable<Boolean> cir) {
 		if (!ContainerHabits.enabled()) return;
+		if (event.button() != pandorical$pressedHere) return;
 		if (!pandorical$menu().getCarried().isEmpty()) return;
 		SlotWidget widget = getHoveredSlot();
 		Slot hovered = widget == null ? null : widget.slot();
@@ -120,5 +132,6 @@ public abstract class ContainerHabitsMixin {
 	@Inject(method = "mouseReleased", at = @At("HEAD"))
 	private void pandorical$endSweep(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
 		pandorical$swept.clear();
+		pandorical$pressedHere = -1;
 	}
 }

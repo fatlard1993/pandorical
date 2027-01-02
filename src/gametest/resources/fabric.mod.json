@@ -144,6 +144,7 @@
 			"justfatlard.pandorical.gametest.ClicksMoveBetweenFields",
 			"justfatlard.pandorical.gametest.ButtonsBetweenSlots",
 			"justfatlard.pandorical.gametest.DeepStacksDrag",
+			"justfatlard.pandorical.gametest.OpenedByAHeldClick",
 			"justfatlard.pandorical.gametest.GiftsAsTheGames",
 			"justfatlard.pandorical.gametest.LinesBreakWhereWritten",
 			"justfatlard.pandorical.gametest.MountsSteerLikeBoats"
