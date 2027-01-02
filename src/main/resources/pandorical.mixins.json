@@ -37,6 +37,7 @@
 		"OrientedRiderMixin",
 		"SlotMixin",
 		"InventoryMenuMixin",
+		"LidOpenersMixin",
 		"FlyerSteeringMixin",
 		"HorseSteeringMixin",
 		"HorsePillionMixin",

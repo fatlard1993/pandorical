@@ -2,6 +2,8 @@ package justfatlard.pandorical.screen;
 
 import justfatlard.pandorical.Pandorical;
 import justfatlard.pandorical.protocol.OpenScreenS2C;
+import net.minecraft.world.level.Level;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
@@ -13,7 +15,6 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.Set;
 import java.util.function.IntSupplier;
@@ -71,11 +72,7 @@ public class PandoricalMenu extends AbstractContainerMenu {
         this.modContainer = serverContainer;
         this.readOnlySlots = readOnlySlots != null ? readOnlySlots : Set.of();
 
-        // A mod's container is told it was opened and closed; a block's own is not. Vanilla
-        // recounts a chest's openers through menus it recognises, which this is not, and the lid
-        // count would fight itself.
-        if (playerInventory.player instanceof ServerPlayer opener
-                && serverContainer != null && !ownsItsOwnLid(serverContainer)) {
+        if (playerInventory.player instanceof ServerPlayer opener && serverContainer != null) {
             serverContainer.startOpen(opener);
             this.ranContainerLifecycle = true;
         }
@@ -158,9 +155,10 @@ public class PandoricalMenu extends AbstractContainerMenu {
         if (slotChangeCallback != null) slotChangeCallback.run();
     }
 
-    /** A double chest arrives as a {@link CompoundContainer}, which is not a block entity. */
-    private static boolean ownsItsOwnLid(Container container) {
-        return container instanceof BlockEntity || container instanceof CompoundContainer;
+    /** Whether what this screen shows is the block here, or a double chest with the block here as one half. */
+    public boolean shows(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof Container here
+            && (modContainer == here || modContainer instanceof CompoundContainer both && both.contains(here));
     }
 
     @Override
