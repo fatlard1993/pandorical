@@ -21,6 +21,7 @@ import java.util.List;
 public final class ChestMarksByWorld implements FabricClientGameTest {
 	private static final Identifier OVERWORLD_MARK = Identifier.parse("minecraft:entity/chest/christmas");
 	private static final Identifier NETHER_MARK = Identifier.parse("minecraft:entity/chest/trapped");
+	private static final Identifier LOOK = Identifier.parse("minecraft:block/barrel");
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -53,6 +54,19 @@ public final class ChestMarksByWorld implements FabricClientGameTest {
 			Identifier back = context.computeOnClient(client -> ChestOverlayStore.get(chest));
 			check(OVERWORLD_MARK.equals(back),
 				"back in the overworld, the chest wore " + back + " instead of the mark sent there");
+
+			// A look and a mark at one place are two mods' doing, and neither takes off the other's.
+			server.runOnServer(s -> PandoricalApi.chestOverlays().add(connection.getServerPlayer(), LOOK, List.of(chest, chest.above())));
+			context.waitFor(client -> LOOK.equals(ChestOverlayStore.look(chest)));
+			check(OVERWORLD_MARK.equals(context.computeOnClient(client -> ChestOverlayStore.get(chest))), "a look took a chest's mark off");
+			server.runOnServer(s -> PandoricalApi.chestOverlays().replace(connection.getServerPlayer(), LOOK, List.of(chest)));
+			context.waitFor(client -> ChestOverlayStore.look(chest.above()) == null);
+			check(LOOK.equals(context.computeOnClient(client -> ChestOverlayStore.look(chest))), "replacing a look's places lost one still among them");
+			server.runOnServer(s -> PandoricalApi.chestOverlays().replace(connection.getServerPlayer(), OVERWORLD_MARK, List.of()));
+			context.waitFor(client -> ChestOverlayStore.get(chest) == null);
+			check(LOOK.equals(context.computeOnClient(client -> ChestOverlayStore.look(chest))), "clearing a mark took a look off");
+			server.runOnServer(s -> PandoricalApi.chestOverlays().remove(connection.getServerPlayer(), List.of(chest)));
+			context.waitFor(client -> ChestOverlayStore.look(chest) == null);
 		}
 	}
 

@@ -1308,6 +1308,14 @@ appends those itself for each half of a double chest. Ship all three files
 (`<name>.png`, `<name>_left.png`, `<name>_right.png`) under
 `assets/<yourmod>/textures/entity/chest/`.
 
+**A block that is no chest wears a look**, through the same three calls: an id outside `entity/`,
+`<yourmod>:block/barrel/red`, is a folder of textures, and each texture of the block's own model is
+swapped for the one of the same name there (`textures/block/barrel/red/barrel_side.png`), so facings,
+open lids and break particles follow without a model of your own. Name the block by shipping
+`assets/<its namespace>/pandorical/repainted/<block>.json` holding `{}`. Looks and chest marks are kept
+apart. Blocks aboard a structure or in a miniature are drawn without one. New in 15.65.0; an older
+client draws the block plain.
+
 Nothing is persisted across a reconnect. Send the marks again on join.
 
 Marks are kept per world: a position is read in the world the player is in when it

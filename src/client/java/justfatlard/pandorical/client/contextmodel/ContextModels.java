@@ -1,5 +1,7 @@
 package justfatlard.pandorical.client.contextmodel;
 
+import justfatlard.pandorical.client.cells.CellsView;
+import justfatlard.pandorical.client.structure.StructureMeshView;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
@@ -108,6 +110,8 @@ public final class ContextModels {
 				// Asked once per block here rather than once per state at bake: a provider's
 				// answer can cost a walk of everything it scanned, and there are far more states.
 				Set<Block> covered = Collections.newSetFromMap(new IdentityHashMap<>());
+				repainted = Repainted.scan(shared.resourceManager());
+				covered.addAll(repainted);
 				if (!wanted.isEmpty()) {
 					for (Block block : BuiltInRegistries.BLOCK) {
 						for (Provider provider : PROVIDERS) {
@@ -126,7 +130,7 @@ public final class ContextModels {
 				for (Wanted w : wanted) {
 					context.addModel(w.key(), SimpleUnbakedExtraModel.blockStateModel(w.model(), w.state()));
 				}
-				if (wanted.isEmpty()) return;
+				if (covered.isEmpty()) return;
 				context.modifyBlockModelAfterBake().register((model, baked) -> {
 					return covered.contains(baked.state().getBlock()) ? new Contextual(model) : model;
 				});
@@ -181,6 +185,18 @@ public final class ContextModels {
 		return true;
 	}
 
+	/** The blocks that take a look from the server; read by the chunk builders, replaced whole on a reload. */
+	private static volatile Set<Block> repainted = Set.of();
+
+	/** Whether a look sent for this block would change how it is drawn. */
+	public static boolean repaints(BlockState state) {
+		return repainted.contains(state.getBlock());
+	}
+
+	private static boolean inWorld(BlockAndTintGetter level) {
+		return level != BlockAndTintGetter.EMPTY && !(level instanceof Displaced) && !(level instanceof CellsView) && !(level instanceof StructureMeshView);
+	}
+
 	private static BlockStateModel pick(BlockStateModel own, BlockState state, BlockAndTintGetter level, BlockPos pos) {
 		Displaced among = level instanceof Displaced displaced ? displaced : level == BlockAndTintGetter.EMPTY ? AMONG.get() : null;
 		if (among != null) {
@@ -190,9 +206,13 @@ public final class ContextModels {
 		Lookup lookup = key -> ((FabricModelManager) Minecraft.getInstance().getModelManager()).getModel(key);
 		for (Provider provider : PROVIDERS) {
 			BlockStateModel chosen = provider.pick(state, level, pos, lookup);
-			if (chosen != null) return chosen;
+			if (chosen != null) {
+				own = chosen;
+				break;
+			}
 		}
-		return own;
+		// A look is for a place in the world, which a block of a structure or a build is not at.
+		return among == null && inWorld(level) && repaints(state) ? Repainted.of(own, pos) : own;
 	}
 
 	/** A block's own model wherever no provider picks another; out of the world, its own unless drawn among neighbours. */
@@ -200,6 +220,11 @@ public final class ContextModels {
 		@Override
 		public void emitQuads(QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, Predicate<@Nullable Direction> cullTest) {
 			pick(own, state, level, pos).emitQuads(emitter, level, pos, state, random, cullTest);
+		}
+
+		@Override
+		public Material.Baked particleMaterial(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+			return (inWorld(level) && repaints(state) ? Repainted.of(own, pos) : own).particleMaterial(level, pos, state);
 		}
 
 		@Override
